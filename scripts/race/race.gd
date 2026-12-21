@@ -70,6 +70,8 @@ func begin() -> void:
 	car.launch_hold = true
 	car.controls_enabled = true
 	hud.set_start_lights(0)
+	if InputSetup.has_wheel() and not InputSetup.wheel_profile.calibrated:
+		hud.toast(I18n.t("Wheel detected · press F3 to calibrate pedals"))
 	await get_tree().create_timer(0.8, false).timeout
 	for i in range(1, 6):
 		hud.set_start_lights(i)
@@ -140,6 +142,8 @@ func _align_sun(sun: DirectionalLight3D, sky_mat: ShaderMaterial, sun_uv: Vector
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if InputSetup.is_controller_setup_open():
+		return  # 控制器設定開著時（它會暫停遊戲）不處理比賽按鍵
 	if event.is_action_pressed(&"pause"):
 		get_tree().paused = not get_tree().paused
 		hud.set_paused(get_tree().paused)

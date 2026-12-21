@@ -12,6 +12,7 @@ const CAR_SELECT_SCENE := "res://scenes/menu/car_select.tscn"
 
 var _tracks: Array[TrackDefinition] = []
 var lang_button: Button
+var controllers_button: Button
 
 
 func _ready() -> void:
@@ -42,6 +43,9 @@ func _apply_language() -> void:
 	($Margin/VBox/Hint as Label).text = I18n.t("↑↓ SELECT · ENTER / A NEXT · F2 LANGUAGE · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)")
 	start_button.text = I18n.t("NEXT  ▶")
 	lang_button.text = "EN  ·  中文"
+	controllers_button.text = I18n.t("CONTROLLERS  F3")
+	controllers_button.add_theme_color_override(&"font_color", UiStyle.TEXT)
+	_place_controllers_button.call_deferred()
 	lang_button.add_theme_color_override(&"font_color", UiStyle.TEXT)
 	var sel := list.get_selected_items()
 	if not sel.is_empty():
@@ -66,6 +70,16 @@ func _build_language_button() -> void:
 	lang_button.tooltip_text = "F2"
 	lang_button.pressed.connect(I18n.toggle)
 	add_child(lang_button)
+	# 控制器設定（手把 / 方向盤），放在語言按鈕左邊
+	controllers_button = lang_button.duplicate(0) as Button  # 0 = 不複製訊號連線
+	controllers_button.tooltip_text = "F3"
+	controllers_button.pressed.connect(InputSetup.open_controller_setup)
+	add_child(controllers_button)
+	controllers_button.resized.connect(_place_controllers_button)
+
+
+func _place_controllers_button() -> void:
+	controllers_button.position = Vector2(lang_button.position.x - controllers_button.size.x - 12.0, lang_button.position.y)
 
 
 func _style_static() -> void:

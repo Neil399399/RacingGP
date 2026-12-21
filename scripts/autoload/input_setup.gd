@@ -1,20 +1,78 @@
 extends Node
-## 在啟動時以程式碼註冊所有 InputMap 動作（鍵盤 + 遊戲手把 / 方向盤），
+## 在啟動時以程式碼註冊所有 InputMap 動作（鍵盤 + 遊戲手把 + 方向盤），
 ## 不依賴 project.godot 裡手動設定的 input 區段，方便版本控管與執行期重設。
+##
+## 裝置分兩類：
+## - 手把（Xbox / PlayStation / Switch Pro…）：SDL 有標準對應，按鍵與軸用 JOY_BUTTON_* / JOY_AXIS_*。
+## - 方向盤（Logitech G923 / G29 / G920、Thrustmaster、Fanatec…）：沒有標準對應，
+##   軸與按鍵編號依驅動而定，所以轉向 / 踏板直接讀原始軸值，再用 WheelProfile（校正結果）換算。
+## 手把的按鍵綁定「只綁到手把裝置」，避免方向盤的踏板軸（放開時常是 ±1）被誤認成扳機或搖桿。
+## F3 在任何畫面都能開啟控制器設定（校正方向盤、轉向角度、震動）。
 
 signal device_changed(kind: StringName)
 signal settings_changed
+signal joypads_changed
 
 const SETTINGS_PATH := "res://resources/input/input_settings.tres"
+const CONTROLLER_SETUP_SCRIPT := "res://scripts/ui/controller_setup.gd"
 
 const KEYBOARD := &"keyboard"
 const JOYPAD := &"joypad"
+const WHEEL := &"wheel"
 
 const STEER_ACTIONS := [&"steer_left", &"steer_right"]
 const PEDAL_ACTIONS := [&"accelerate", &"brake"]
 
+## 名稱含這些字就當成方向盤（小寫比對）。
+const WHEEL_NAME_HINTS := [
+	"wheel", "g923", "g920", "g29", "g27", "g25", "driving force", "logitech racing",
+	"thrustmaster", "t300", "t150", "tmx", "t248", "t-gt", "fanatec", "clubsport", "csl",
+	"moza", "simucube", "simagic", "cammus", "asetek", "pxn",
+]
+
+const MAX_AXES := 10  # JOY_AXIS_MAX
+
+## 動作表：[動作, 死區種類(steer/pedal/button), 鍵盤, 手把按鍵, 手把軸 [[axis, 方向]]]
+const ACTIONS := [
+	# 駕駛（類比）
+	[&"accelerate", &"pedal", [KEY_W, KEY_UP], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
+	[&"brake", &"pedal", [KEY_S, KEY_DOWN], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]],
+	[&"steer_left", &"steer", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]]],
+	[&"steer_right", &"steer", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]]],
+	# 變速箱
+	[&"gear_up", &"button", [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER], []],
+	[&"gear_down", &"button", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], []],
+	[&"toggle_gearbox", &"button", [KEY_M], [JOY_BUTTON_LEFT_STICK], []],
+	# 功能
+	[&"toggle_drivetrain", &"button", [KEY_X], [JOY_BUTTON_X], []],
+	[&"toggle_camera", &"button", [KEY_C], [JOY_BUTTON_Y], []],
+	[&"reset_car", &"button", [KEY_R], [JOY_BUTTON_BACK], []],
+	[&"pause", &"button", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], []],
+	[&"back_to_menu", &"button", [KEY_BACKSPACE], [JOY_BUTTON_B], []],
+	[&"toggle_line", &"button", [KEY_L], [], []],
+	[&"toggle_hud", &"button", [KEY_H], [], []],
+	[&"toggle_language", &"button", [KEY_F2], [], []],
+	[&"controller_setup", &"button", [KEY_F3], [], []],
+	# 電子設定面板（TC / 煞車平衡 / 死區）
+	[&"elec_next_tab", &"button", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK], []],
+	[&"elec_decrease", &"button", [KEY_BRACKETLEFT, KEY_MINUS], [JOY_BUTTON_DPAD_DOWN], []],
+	[&"elec_increase", &"button", [KEY_BRACKETRIGHT, KEY_EQUAL], [JOY_BUTTON_DPAD_UP], []],
+]
+
+## 方向盤上可以綁定的動作（校正精靈依序詢問）。
+const WHEEL_BUTTON_ACTIONS := [&"gear_up", &"gear_down", &"toggle_camera", &"reset_car", &"pause"]
+
 var settings: InputSettings
+var wheel_profile: WheelProfile
 var last_device: StringName = KEYBOARD
+var last_joy_device := -1
+## 目前使用的方向盤裝置編號，-1 = 沒有。
+var wheel_device := -1
+
+var _kinds := {}            ## device id -> JOYPAD / WHEEL
+var _axis_cache := {}       ## Vector2i(device, axis) -> float
+var _ui_joy_templates := {} ## ui_* 動作原本綁在「所有裝置」的手把事件
+var _overlay: Node
 
 
 func _enter_tree() -> void:
@@ -22,35 +80,183 @@ func _enter_tree() -> void:
 	settings = load(SETTINGS_PATH) as InputSettings
 	if settings == null:
 		settings = InputSettings.new()
+	wheel_profile = WheelProfile.load_saved()
+	_capture_ui_templates()
+	_scan_joypads()
 	register_actions()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
 func register_actions() -> void:
-	var s := settings.steer_deadzone
-	var p := settings.pedal_deadzone
-	# 駕駛（類比）
-	_define(&"accelerate", p, [KEY_W, KEY_UP], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])
-	_define(&"brake", p, [KEY_S, KEY_DOWN], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]])
-	_define(&"steer_left", s, [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]])
-	_define(&"steer_right", s, [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]])
-	# 變速箱
-	_define(&"gear_up", 0.5, [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER], [])
-	_define(&"gear_down", 0.5, [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], [])
-	_define(&"toggle_gearbox", 0.5, [KEY_M], [JOY_BUTTON_LEFT_STICK], [])
-	# 功能
-	_define(&"toggle_drivetrain", 0.5, [KEY_X], [JOY_BUTTON_X], [])
-	_define(&"toggle_camera", 0.5, [KEY_C], [JOY_BUTTON_Y], [])
-	_define(&"reset_car", 0.5, [KEY_R], [JOY_BUTTON_BACK], [])
-	_define(&"pause", 0.5, [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [])
-	_define(&"back_to_menu", 0.5, [KEY_BACKSPACE], [JOY_BUTTON_B], [])
-	_define(&"toggle_line", 0.5, [KEY_L], [], [])
-	_define(&"toggle_hud", 0.5, [KEY_H], [], [])
-	_define(&"toggle_language", 0.5, [KEY_F2], [], [])
-	# 電子設定面板（TC / 煞車平衡 / 死區）
-	_define(&"elec_next_tab", 0.5, [KEY_TAB], [JOY_BUTTON_RIGHT_STICK], [])
-	_define(&"elec_decrease", 0.5, [KEY_BRACKETLEFT, KEY_MINUS], [JOY_BUTTON_DPAD_DOWN], [])
-	_define(&"elec_increase", 0.5, [KEY_BRACKETRIGHT, KEY_EQUAL], [JOY_BUTTON_DPAD_UP], [])
+	for a in ACTIONS:
+		var action: StringName = a[0]
+		var dz := 0.5
+		match a[1]:
+			&"steer":
+				dz = settings.steer_deadzone
+			&"pedal":
+				dz = settings.pedal_deadzone
+		_define(action, dz, a[2], a[3], a[4])
+	_rebind_ui_actions()
 
+
+# --- 裝置 -------------------------------------------------------------------
+
+func joypad_kind(device: int) -> StringName:
+	return _kinds.get(device, JOYPAD)
+
+
+func is_wheel_name(joy_name: String) -> bool:
+	var n := joy_name.to_lower()
+	if wheel_profile and wheel_profile.device_name != "" and n == wheel_profile.device_name.to_lower():
+		return true
+	for hint in WHEEL_NAME_HINTS:
+		if n.contains(hint):
+			return true
+	return false
+
+
+## 手動把某個裝置當成方向盤（名稱判斷不到的時候由控制器設定畫面呼叫）。
+func set_device_kind(device: int, kind: StringName) -> void:
+	_kinds[device] = kind
+	if kind == WHEEL:
+		wheel_device = device
+	elif wheel_device == device:
+		wheel_device = -1
+		_pick_wheel()
+	register_actions()
+	joypads_changed.emit()
+
+
+func has_wheel() -> bool:
+	return wheel_device >= 0
+
+
+func is_using_joypad() -> bool:
+	return last_device == JOYPAD
+
+
+func is_using_wheel() -> bool:
+	return last_device == WHEEL and has_wheel()
+
+
+func device_label(kind: StringName = last_device) -> String:
+	match kind:
+		WHEEL:
+			return "WHEEL"
+		JOYPAD:
+			return "GAMEPAD"
+	return "KEYBOARD"
+
+
+func _scan_joypads() -> void:
+	_kinds.clear()
+	wheel_device = -1
+	for d in Input.get_connected_joypads():
+		_kinds[d] = WHEEL if is_wheel_name(Input.get_joy_name(d)) else JOYPAD
+	_pick_wheel()
+
+
+func _pick_wheel() -> void:
+	# 優先選校正過的那支
+	for d in _kinds:
+		if _kinds[d] == WHEEL and Input.get_joy_name(d) == wheel_profile.device_name:
+			wheel_device = d
+			return
+	for d in _kinds:
+		if _kinds[d] == WHEEL:
+			wheel_device = d
+			return
+
+
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if connected:
+		_kinds[device] = WHEEL if is_wheel_name(Input.get_joy_name(device)) else JOYPAD
+		if _kinds[device] == WHEEL and wheel_device < 0:
+			wheel_device = device
+	else:
+		_kinds.erase(device)
+		if wheel_device == device:
+			wheel_device = -1
+			_pick_wheel()
+		if last_joy_device == device and last_device != KEYBOARD:
+			last_device = KEYBOARD
+			device_changed.emit(KEYBOARD)
+	register_actions()
+	joypads_changed.emit()
+
+
+# --- 方向盤讀值 ---------------------------------------------------------------
+
+func raw_axis(device: int, axis: int) -> float:
+	var key := Vector2i(device, axis)
+	if _axis_cache.has(key):
+		return _axis_cache[key]
+	return Input.get_joy_axis(device, axis)
+
+
+func wheel_steer() -> float:
+	if wheel_device < 0:
+		return 0.0
+	return wheel_profile.steer_from_raw(raw_axis(wheel_device, wheel_profile.steer_axis))
+
+
+func wheel_throttle() -> float:
+	if wheel_device < 0 or not wheel_profile.calibrated or wheel_profile.throttle_axis < 0:
+		return 0.0
+	var p := wheel_profile
+	return p.pedal_from_raw(raw_axis(wheel_device, p.throttle_axis), p.throttle_rest, p.throttle_full)
+
+
+func wheel_brake() -> float:
+	if wheel_device < 0 or not wheel_profile.calibrated or wheel_profile.brake_axis < 0:
+		return 0.0
+	var p := wheel_profile
+	return p.pedal_from_raw(raw_axis(wheel_device, p.brake_axis), p.brake_rest, p.brake_full)
+
+
+func wheel_clutch() -> float:
+	if wheel_device < 0 or not wheel_profile.calibrated or wheel_profile.clutch_axis < 0:
+		return 0.0
+	var p := wheel_profile
+	return p.pedal_from_raw(raw_axis(wheel_device, p.clutch_axis), p.clutch_rest, p.clutch_full)
+
+
+## 校正完成後套用新的方向盤設定並存檔。
+func apply_wheel_profile(profile: WheelProfile, device: int) -> void:
+	wheel_profile = profile
+	if device >= 0:
+		profile.device_name = Input.get_joy_name(device)
+		_kinds[device] = WHEEL
+		wheel_device = device
+	profile.save()
+	register_actions()
+	settings_changed.emit()
+	joypads_changed.emit()
+
+
+func save_wheel_profile() -> void:
+	wheel_profile.save()
+	settings_changed.emit()
+
+
+# --- 震動 -------------------------------------------------------------------
+
+## 對目前使用中的手把送出震動（weak = 高頻小馬達、strong = 低頻大馬達，0..1）。
+## 方向盤不支援 Godot 的 rumble（力回饋需要 SDK），送了也不會有作用。
+func rumble(weak: float, strong: float, duration: float) -> void:
+	if settings.rumble_strength <= 0.0 or last_device != JOYPAD or last_joy_device < 0:
+		return
+	var k := settings.rumble_strength
+	Input.start_joy_vibration(last_joy_device, clampf(weak * k, 0.0, 1.0), clampf(strong * k, 0.0, 1.0), duration)
+
+
+func stop_rumble() -> void:
+	for d in Input.get_connected_joypads():
+		Input.stop_joy_vibration(d)
+
+
+# --- 死區 -------------------------------------------------------------------
 
 ## 執行期調整轉向死區（會同步更新 InputMap）。
 func set_steer_deadzone(value: float) -> void:
@@ -67,21 +273,74 @@ func set_pedal_deadzone(value: float) -> void:
 	settings_changed.emit()
 
 
-func is_using_joypad() -> bool:
-	return last_device == JOYPAD
+# --- 控制器設定畫面 -----------------------------------------------------------
+
+func open_controller_setup() -> void:
+	if is_instance_valid(_overlay):
+		return
+	var script := load(CONTROLLER_SETUP_SCRIPT) as GDScript
+	_overlay = script.new()
+	get_tree().root.add_child(_overlay)
+
+
+func is_controller_setup_open() -> bool:
+	return is_instance_valid(_overlay)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"controller_setup"):
+		open_controller_setup()
+		get_viewport().set_input_as_handled()
 
 
 func _input(event: InputEvent) -> void:
 	var kind := last_device
-	if event is InputEventKey:
+	var device := last_joy_device
+	if event is InputEventKey or event is InputEventMouseButton:
 		kind = KEYBOARD
 	elif event is InputEventJoypadButton:
-		kind = JOYPAD
-	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.3:
-		kind = JOYPAD
-	if kind != last_device:
+		device = event.device
+		kind = joypad_kind(device)
+	elif event is InputEventJoypadMotion:
+		var m := event as InputEventJoypadMotion
+		var key := Vector2i(m.device, m.axis)
+		var prev: float = _axis_cache.get(key, m.axis_value)
+		_axis_cache[key] = m.axis_value
+		if joypad_kind(m.device) == WHEEL:
+			# 方向盤：只有明顯轉動方向盤或踩下踏板才切換（踏板放開時的雜訊不算）
+			if m.device == wheel_device and _is_wheel_activity(m, prev):
+				kind = WHEEL
+				device = m.device
+		elif absf(m.axis_value) > 0.3:
+			kind = JOYPAD
+			device = m.device
+	if kind != last_device or device != last_joy_device:
+		var changed_kind := kind != last_device
 		last_device = kind
-		device_changed.emit(kind)
+		last_joy_device = device
+		if changed_kind:
+			device_changed.emit(kind)
+
+
+func _is_wheel_activity(m: InputEventJoypadMotion, prev: float) -> bool:
+	var p := wheel_profile
+	if m.axis == p.steer_axis:
+		return absf(m.axis_value - prev) > 0.004 and absf(p.steer_from_raw(m.axis_value)) > 0.05
+	if p.calibrated and m.axis == p.throttle_axis:
+		return p.pedal_from_raw(m.axis_value, p.throttle_rest, p.throttle_full) > 0.2
+	if p.calibrated and m.axis == p.brake_axis:
+		return p.pedal_from_raw(m.axis_value, p.brake_rest, p.brake_full) > 0.2
+	return false
+
+
+# --- InputMap ---------------------------------------------------------------
+
+func _gamepads() -> Array:
+	var out := []
+	for d in _kinds:
+		if _kinds[d] == JOYPAD:
+			out.append(d)
+	return out
 
 
 func _define(action: StringName, deadzone: float, keys: Array, buttons: Array, axes: Array) -> void:
@@ -92,14 +351,48 @@ func _define(action: StringName, deadzone: float, keys: Array, buttons: Array, a
 		var ev := InputEventKey.new()
 		ev.physical_keycode = key  # 用實體按鍵位置，非 QWERTY 鍵盤也能用 WASD
 		InputMap.action_add_event(action, ev)
-	for button in buttons:
-		var jb := InputEventJoypadButton.new()
-		jb.button_index = button
-		jb.device = -1  # 所有裝置
-		InputMap.action_add_event(action, jb)
-	for axis_def in axes:
-		var jm := InputEventJoypadMotion.new()
-		jm.axis = axis_def[0]
-		jm.axis_value = axis_def[1]
-		jm.device = -1
-		InputMap.action_add_event(action, jm)
+	# 手把：每支手把各綁一份（不綁 -1 = 所有裝置，避免方向盤誤觸）
+	for device in _gamepads():
+		for button in buttons:
+			var jb := InputEventJoypadButton.new()
+			jb.button_index = button
+			jb.device = device
+			InputMap.action_add_event(action, jb)
+		for axis_def in axes:
+			var jm := InputEventJoypadMotion.new()
+			jm.axis = axis_def[0]
+			jm.axis_value = axis_def[1]
+			jm.device = device
+			InputMap.action_add_event(action, jm)
+	# 方向盤：校正時綁的按鍵
+	if wheel_device >= 0 and wheel_profile.buttons.has(action):
+		var wb := InputEventJoypadButton.new()
+		wb.button_index = int(wheel_profile.buttons[action])
+		wb.device = wheel_device
+		InputMap.action_add_event(action, wb)
+
+
+func _capture_ui_templates() -> void:
+	for action in InputMap.get_actions():
+		if not String(action).begins_with("ui_"):
+			continue
+		var joy := []
+		for ev in InputMap.action_get_events(action):
+			if (ev is InputEventJoypadButton or ev is InputEventJoypadMotion) and ev.device == -1:
+				joy.append(ev)
+		if not joy.is_empty():
+			_ui_joy_templates[action] = joy
+
+
+## 內建 ui_* 動作（選單導覽）預設綁在所有裝置；改成只綁手把，
+## 不然方向盤放開的踏板軸會一直觸發 ui_up / ui_down。
+func _rebind_ui_actions() -> void:
+	for action in _ui_joy_templates:
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				InputMap.action_erase_event(action, ev)
+		for device in _gamepads():
+			for tmpl in _ui_joy_templates[action]:
+				var copy: InputEvent = tmpl.duplicate()
+				copy.device = device
+				InputMap.action_add_event(action, copy)

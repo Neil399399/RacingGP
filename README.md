@@ -83,12 +83,13 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 
 ## Controls
 
-| Action | Keyboard | Gamepad / wheel |
-| --- | --- | --- |
-| Throttle (analog) | W / ↑ | RT |
-| Brake (analog) / reverse when stopped | S / ↓ | LT |
-| Steer | A D / ← → | Left stick X |
-| Shift up / down (switches to manual) | E / Q | RB / LB |
+| Action | Keyboard | Gamepad | Wheel (e.g. Logitech G923) |
+| --- | --- | --- | --- |
+| Throttle (analog) | W / ↑ | RT | Throttle pedal |
+| Brake (analog) / reverse when stopped | S / ↓ | LT | Brake pedal |
+| Steer | A D / ← → | Left stick X | Wheel |
+| Shift up / down (switches to manual) | E / Q | RB / LB | Right / left paddle |
+| Controller setup (calibrate wheel, steering lock, rumble) | F3 | | |
 | Automatic / manual gearbox | M | Left stick press |
 | RWD / AWD | X | X |
 | Chase / T-cam | C | Y |
@@ -101,7 +102,19 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 | Pause | Esc / P | Start |
 | Back to menu (while paused) | Backspace | B |
 
-All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings.
+All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Camera, reset and pause can also be put on wheel buttons during calibration.
+
+### Gamepads and wheels
+
+- **Gamepads** (Xbox, PlayStation, Switch Pro…) work with no setup. They rumble on kerbs, grass / gravel and when the tyres slide or lock (strength in F3, 0 = off).
+- **Wheels** are detected by name (Logitech G923 / G29 / G920, Thrustmaster, Fanatec, Moza…). If yours is not, open F3 and press *Set as wheel*. Steering works straight away; open **F3 → Calibrate wheel** once so the game learns the pedals and paddles:
+  1. turn the wheel about 90° right and hold, then back to centre;
+  2. press each pedal (throttle, brake, optional clutch) all the way and hold, then release;
+  3. pull the right and left paddles, then optionally pick buttons for camera, reset and pause (Enter skips).
+  The result is saved to `user://wheel_profile.tres`.
+- **Steering lock**: set *Wheel rotation* to the rotation set in Logitech G HUB (G923 default 900°) and *Steering lock* to how far you want to turn for full lock (an F1 car is about 360°). The wheel is passed straight through, with no smoothing.
+- Gamepad bindings are bound per gamepad, so a wheel's pedal axes (which often rest at ±1) never act as triggers or menu navigation.
+- Force feedback on wheels is not supported yet: Godot only exposes simple rumble, so true wheel FFB would need a native plug-in (for example the Logitech SDK).
 
 ## Driving HUD
 
@@ -142,7 +155,7 @@ tests/       smoke_test.tscn (headless autopilot lap)
 **Input**
 - Analog triggers map directly to linear throttle / brake. Throttle then goes through an adjustable pedal curve (`CarSetup.throttle_curve`) for easier throttle control on corner exit.
 - Deadzones are set on the InputMap actions (Godot rescales from the deadzone edge to 0–1). Adjust them in `input_settings.tres` or in game with the DZ tab of the electronics panel.
-- Steering speed depends on vehicle speed: large, fast steering at low speed; at high speed the maximum angle narrows to about 4.5° and the steering rate slows. For wheels, set `analog_steer_rate_multiplier` to 0 for direct passthrough.
+- Steering speed depends on vehicle speed: large, fast steering at low speed; at high speed the maximum angle narrows to about 4.5° and the steering rate slows. Wheels skip this and are passed straight through (see Gamepads and wheels).
 
 **Vehicle physics** (`car_controller.gd`, a custom RigidBody3D rather than VehicleBody3D)
 - Per-wheel raycast suspension → wheel load Fz → grip limit μ·Fz (μ includes the tyre compound, temperature and wear). Longitudinal (drive / brake) and lateral (slip angle curve) forces share a friction circle.
@@ -169,6 +182,7 @@ godot --headless --import
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922   # circuit id; exits after one lap
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
+godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
 ```
 
 On 4.8 the autopilot completes a valid timed lap on all 25 circuits.

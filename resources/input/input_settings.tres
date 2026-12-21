@@ -9,3 +9,4 @@ pedal_deadzone = 0.04
 steer_linearity = 1.4
 analog_steer_rate_multiplier = 2.5
 keyboard_return_multiplier = 2.0
+rumble_strength = 0.8

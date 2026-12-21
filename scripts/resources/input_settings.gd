@@ -16,3 +16,7 @@ extends Resource
 @export_range(0.0, 10.0, 0.1) var analog_steer_rate_multiplier := 2.5
 ## 鍵盤放開方向鍵時回正速度的倍率。
 @export_range(1.0, 5.0, 0.1) var keyboard_return_multiplier := 2.0
+
+@export_group("Rumble")
+## 手把震動強度（0 = 關閉）。路肩、草地、輪胎打滑 / 鎖死時震動。
+@export_range(0.0, 1.0, 0.05) var rumble_strength := 0.8
