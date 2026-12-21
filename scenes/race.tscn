@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/race/race.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/track/track.tscn" id="2"]
@@ -6,12 +6,17 @@
 [ext_resource type="Script" path="res://scripts/camera/race_camera.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/race/lap_timer.gd" id="5"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="6"]
+[ext_resource type="Shader" path="res://resources/shaders/hdri_sky.gdshader" id="7"]
+[ext_resource type="Texture2D" path="res://assets/sky/kloofendal_48d_partly_cloudy_puresky_4k.hdr" id="8"]
 
-[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
-sky_top_color = Color(0.25, 0.45, 0.8, 1)
-sky_horizon_color = Color(0.7, 0.78, 0.88, 1)
-ground_bottom_color = Color(0.2, 0.25, 0.2, 1)
-ground_horizon_color = Color(0.6, 0.66, 0.6, 1)
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("7")
+shader_parameter/panorama = ExtResource("8")
+shader_parameter/exposure = 0.9
+shader_parameter/rotation = 0.0
+shader_parameter/ground_color = Color(0.18, 0.17, 0.15, 1)
+shader_parameter/horizon_blend = 0.04
+shader_parameter/max_luminance = 24.0
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("sky_mat")
@@ -29,6 +34,7 @@ fog_enabled = true
 fog_light_color = Color(0.7, 0.76, 0.85, 1)
 fog_density = 0.0006
 fog_sky_affect = 0.0
+fog_aerial_perspective = 0.5
 
 [node name="Race" type="Node3D"]
 script = ExtResource("1")

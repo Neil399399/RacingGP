@@ -32,8 +32,28 @@ The menu has the 24 real circuits of the 2026 calendar plus one test circuit.
   - Permanent circuits: grass, run-off, barriers, trees
   - Street circuits: concrete walls hugging the road and city buildings along the track
   - Desert: sand and palm trees
-  - Night races: darker sky and trackside lighting
+  - Night races: starry night sky, floodlight-style lighting and trackside lamps
   - All: main grandstand, corner grandstands, pit buildings
+
+## Materials and sky
+
+Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and roughness maps). All of them are CC0, so they can live in this public repo; see `assets/CREDITS-environment.md`.
+
+| Surface | Asset | Source |
+|---|---|---|
+| Track asphalt | Asphalt Track | Poly Haven |
+| Run-off | Asphalt Pit Lane | Poly Haven |
+| Grass (permanent circuits) | Grass 004 | ambientCG |
+| Sand (desert) | Aerial Sand | Poly Haven |
+| Ground (street circuits) | Concrete Floor 02 | Poly Haven |
+| Kerbs, barriers, grandstands, pits (surface detail) | Concrete Floor 02 | Poly Haven |
+| Day sky | Kloofendal 48d Partly Cloudy (Pure Sky), 4K HDRI | Poly Haven |
+| Night sky | Qwantani Night (Pure Sky), 2K HDRI | Poly Haven |
+
+- `resources/shaders/terrain_pbr.gdshader` maps textures in world XZ (no mesh UVs needed) and breaks up tiling by blending a second rotated, rescaled sample with a low-frequency noise mask, plus large-scale brightness and colour variation.
+- `resources/shaders/painted_detail.gdshader` keeps the vertex colours of procedural meshes (red/white kerbs, barrier colours) and adds concrete grain, normals and roughness with a triplanar projection.
+- `resources/shaders/hdri_sky.gdshader` draws the equirectangular HDRI. `race.gd` rotates it so the sun in the sky lines up with the `Sun` light and sets the light's elevation to match the HDRI, so shadows agree with the sky. The sun disc is clamped in the sky so ambient light does not count the sun twice.
+- To swap a texture, replace the three JPGs in `assets/textures/<name>/` (OpenGL-style normal maps) and adjust `tile_size` (metres per tile) in the matching `resources/materials/*.tres`.
 
 ## Controls
 
@@ -84,7 +104,8 @@ scripts/
   camera/    race_camera.gd   chase cam (speed-based FOV) / T-cam
   ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, hud/ (timing card, delta, map, dash, electronics, start lights)
   resources/ car_setup.gd, input_settings.gd (custom Resource classes)
-resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/
+resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/, shaders/
+assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies)
 tools/       convert_f1_circuits.py (GeoJSON → track resources)
 ui/          hud.tscn, fonts/
 tests/       smoke_test.tscn (headless autopilot lap)

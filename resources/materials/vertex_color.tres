@@ -1,5 +1,19 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://resources/shaders/painted_detail.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_ground/concrete_ground_albedo.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_ground/concrete_ground_normal.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/concrete_ground/concrete_ground_roughness.jpg" id="4"]
 
 [resource]
-vertex_color_use_as_albedo = true
-roughness = 0.6
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/detail_albedo = ExtResource("2")
+shader_parameter/detail_normal = ExtResource("3")
+shader_parameter/detail_roughness = ExtResource("4")
+shader_parameter/tile_size = 2.0
+shader_parameter/detail_mean = 0.42
+shader_parameter/detail_strength = 0.35
+shader_parameter/normal_strength = 0.6
+shader_parameter/paint_roughness = 0.55
+shader_parameter/roughness_detail = 0.5

@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://resources/shaders/terrain_pbr.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/sand/sand_albedo.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/sand/sand_normal.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/sand/sand_roughness.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://resources/materials/variation_noise.tres" id="5"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/albedo_tex = ExtResource("2")
+shader_parameter/normal_tex = ExtResource("3")
+shader_parameter/roughness_tex = ExtResource("4")
+shader_parameter/variation_tex = ExtResource("5")
+shader_parameter/tile_size = 15.0
+shader_parameter/macro_strength = 0.2
+shader_parameter/tint = Color(1.12, 1.0, 0.8, 1)
+shader_parameter/variation_size = 150.0
+shader_parameter/detail_scale = 0.41
+shader_parameter/specular_amount = 0.35
