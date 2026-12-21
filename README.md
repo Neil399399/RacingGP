@@ -3,7 +3,7 @@
 Formula 1 風格的桌面版 3D 賽車原型（Godot 4 · GDScript · Forward+）。
 目標：高幀率、低延遲、進賽道零卡頓。
 
-> 需求：**Godot 4.4 以上**（開發 / 測試使用 4.5.1）。使用了 Jolt 物理、3D 物理插值與 `CSGShape3D.bake_static_mesh()`。
+> 需求：**Godot 4.8**（開發 / 測試使用 4.8-stable）。使用了 Jolt 物理、3D 物理插值與 `CSGShape3D.bake_static_mesh()`。
 
 ## 執行
 
@@ -78,4 +78,4 @@ godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 120 rwd   # 或 
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass   # 草地極速
 ```
 
-在 4.5.1 上自動駕駛 RWD / AWD 都能完成計時圈（約 50 秒），RWD 直線較快、AWD 出彎不打滑。
+在 4.8 上自動駕駛 RWD / AWD 都能完成計時圈（約 50 秒），RWD 直線較快、AWD 出彎不打滑。
