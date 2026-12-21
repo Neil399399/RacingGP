@@ -45,7 +45,7 @@ func _draw() -> void:
 		return
 	var wide := UiStyle.mono_wide()
 	var sector := clampi(int(timer.progress / (track.length / 3.0)), 0, 2)
-	draw_string(wide, Vector2(24, H - 26), "SECTOR %d" % (sector + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiStyle.SECTOR_COLORS[sector])
+	draw_string(wide, Vector2(24, H - 26), I18n.f("SECTOR %d", sector + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiStyle.SECTOR_COLORS[sector])
 	var corner := track.corner_at(timer.progress)
-	var right := "T%d  TURN %d" % [corner, corner] if corner > 0 else "STRAIGHT"
+	var right := I18n.f("T%d  TURN %d", [corner, corner]) if corner > 0 else I18n.t("STRAIGHT")
 	draw_string(wide, Vector2(W - 24 - (260), H - 26), right, HORIZONTAL_ALIGNMENT_RIGHT, 260, 14, UiStyle.TEXT)

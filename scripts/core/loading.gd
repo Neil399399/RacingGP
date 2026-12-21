@@ -32,7 +32,7 @@ func _ready() -> void:
 	_build_ui()
 	var err := ResourceLoader.load_threaded_request(target_scene, "", true)
 	if err != OK:
-		_fail("無法開始載入：%s" % error_string(err))
+		_fail(I18n.f("Could not start loading: %s", error_string(err)))
 
 
 func _process(delta: float) -> void:
@@ -41,13 +41,13 @@ func _process(delta: float) -> void:
 	var st := ResourceLoader.load_threaded_get_status(target_scene, _progress)
 	match st:
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			_set_progress(_progress[0] * 70.0, "Loading circuit")
+			_set_progress(_progress[0] * 70.0, I18n.t("Loading circuit"))
 		ResourceLoader.THREAD_LOAD_LOADED:
-			_set_progress(70.0, "Warming up shaders")
+			_set_progress(70.0, I18n.t("Warming up shaders"))
 			_phase = Phase.WARMUP
 			_warmup_and_start()
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_fail("載入失敗：" + target_scene)
+			_fail(I18n.f("Loading failed: %s", target_scene))
 
 
 func _set_progress(value: float, text: String) -> void:
@@ -67,7 +67,7 @@ func _fail(msg: String) -> void:
 
 func _warmup_and_start() -> void:
 	var packed := ResourceLoader.load_threaded_get(target_scene) as PackedScene
-	status.text = "Building circuit & surroundings"
+	status.text = I18n.t("Building circuit & surroundings")
 	await get_tree().process_frame  # 先畫出文字，再做較重的生成
 	await get_tree().process_frame
 	var scene := packed.instantiate()
@@ -113,14 +113,14 @@ func _warmup_and_start() -> void:
 		# 每個 process_frame 之後引擎都會繪製一幀；不用 frame_post_draw，
 		# 因為在 headless / 視窗最小化時它可能不會觸發
 		await get_tree().process_frame
-		_set_progress(70.0 + 30.0 * float(f + 1) / warmup_frames, "Warming up shaders · %d materials · %d particle systems" % [materials.size(), particles.size()])
+		_set_progress(70.0 + 30.0 * float(f + 1) / warmup_frames, I18n.f("Warming up shaders · %d materials · %d particle systems", [materials.size(), particles.size()]))
 
 	warm.queue_free()
 	_scene = scene
 	var track := scene.get_node_or_null(^"Track") as Track
 	if track:
-		footer.text = "%s, %.2f km, %d turns" % [def.display_name, track.length / 1000.0, track.corners.size()]
-	_set_progress(100.0, "Ready")
+		footer.text = I18n.f("%s, %.2f km, %d turns", [def.display_name, track.length / 1000.0, track.corners.size()])
+	_set_progress(100.0, I18n.t("Ready"))
 	enter_box.visible = true
 	_phase = Phase.READY
 
@@ -181,7 +181,7 @@ func _build_ui() -> void:
 		dash.custom_minimum_size = Vector2(16, 4)
 		dash.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		sub.add_child(dash)
-	sub.add_child(UiStyle.label("  DESKTOP FORMULA RACING PROTOTYPE", UiStyle.mono_wide(), 13, UiStyle.TEXT_DIM))
+	sub.add_child(UiStyle.label(I18n.t("  DESKTOP FORMULA RACING PROTOTYPE"), UiStyle.mono_wide(), 13, UiStyle.TEXT_DIM))
 	col.add_child(sub)
 
 	pct_label = UiStyle.label("0%", UiStyle.display(), 180, UiStyle.TEXT)
@@ -196,7 +196,7 @@ func _build_ui() -> void:
 	spacer.custom_minimum_size = Vector2(0, 40)
 	col.add_child(spacer)
 	var row := HBoxContainer.new()
-	status = UiStyle.label("Loading", UiStyle.body(), 18)
+	status = UiStyle.label(I18n.t("Loading"), UiStyle.body(), 18)
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(status)
 	pct_right = UiStyle.label("0%", UiStyle.mono(), 14)
@@ -211,8 +211,8 @@ func _build_ui() -> void:
 
 	enter_box = VBoxContainer.new()
 	enter_box.visible = false
-	enter_box.add_child(UiStyle.label("PRESS ANY KEY TO ENTER THE TRACK", UiStyle.display(), 40, UiStyle.LIME))
-	enter_box.add_child(UiStyle.label("任意鍵、滑鼠點擊或手把按鍵", UiStyle.body(), 16, UiStyle.TEXT_DIM))
+	enter_box.add_child(UiStyle.label(I18n.t("PRESS ANY KEY TO ENTER THE TRACK"), UiStyle.display(), 40, UiStyle.LIME))
+	enter_box.add_child(UiStyle.label(I18n.t("Any key, mouse click or gamepad button"), UiStyle.body(), 16, UiStyle.TEXT_DIM))
 	col.add_child(enter_box)
 
 	var line := ColorRect.new()
@@ -231,7 +231,7 @@ func _build_ui() -> void:
 	footer.offset_right = 1200
 	bg.add_child(footer)
 	if def:
-		footer.text = "%s, %.2f km" % [def.display_name, def.official_length_m / 1000.0]
+		footer.text = I18n.f("%s, %.2f km", [def.display_name, def.official_length_m / 1000.0])
 
 
 ## 2 x 5 的進度燈（依載入進度亮起）。

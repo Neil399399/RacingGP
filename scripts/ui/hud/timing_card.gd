@@ -30,10 +30,10 @@ func _draw() -> void:
 	# 白色標題列
 	UiStyle.draw_round_rect(self, Rect2(4, 4, W - 8, 58), UiStyle.TEXT, 16)
 	var running := timer.state == LapTimer.State.RUNNING
-	var head := mode_text
+	var head := I18n.t(mode_text)
 	draw_string(disp, Vector2(26, 44), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, UiStyle.BG)
 	var hw := disp.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	var lap_txt := " · LAP %d" % timer.lap if running else " · OUT LAP"
+	var lap_txt := I18n.f(" · LAP %d", timer.lap) if running else I18n.t(" · OUT LAP")
 	draw_string(disp, Vector2(26 + hw, 44), lap_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(UiStyle.BG, 0.45))
 	draw_string(wide, Vector2(W - 26 - (120), 40), car.setup.drivetrain_name() if car else "", HORIZONTAL_ALIGNMENT_RIGHT, 120, 14, Color(UiStyle.BG, 0.6))
 
@@ -42,9 +42,9 @@ func _draw() -> void:
 	var col := UiStyle.TEXT if timer.lap_valid or not running else UiStyle.RED
 	draw_string(mono, Vector2(26, 132), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 58, col)
 	if running and not timer.lap_valid:
-		draw_string(wide, Vector2(W - 26 - (200), 128), "INVALID", HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, UiStyle.RED)
+		draw_string(wide, Vector2(W - 26 - (200), 128), I18n.t("INVALID"), HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, UiStyle.RED)
 	elif not running:
-		draw_string(wide, Vector2(W - 26 - (260), 128), "CROSS THE LINE", HORIZONTAL_ALIGNMENT_RIGHT, 260, 13, UiStyle.TEXT_DIM)
+		draw_string(wide, Vector2(W - 26 - (260), 128), I18n.t("CROSS THE LINE"), HORIZONTAL_ALIGNMENT_RIGHT, 260, 13, UiStyle.TEXT_DIM)
 
 	# 分段方塊
 	var gap := 10.0
@@ -72,9 +72,9 @@ func _draw() -> void:
 		draw_string(wide, r.position + Vector2(10, 44), "S%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, label_col)
 
 	# BEST / LAST
-	draw_string(wide, Vector2(26, 244), "BEST", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
+	draw_string(wide, Vector2(26, 244), I18n.t("BEST"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
 	draw_string(mono, Vector2(80, 244), UiStyle.fmt_time(timer.best_lap), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiStyle.PURPLE if timer.best_lap < INF else UiStyle.TEXT_DIM)
-	draw_string(wide, Vector2(W - 150 - (60), 244), "LAST", HORIZONTAL_ALIGNMENT_RIGHT, 60, 13, UiStyle.TEXT_DIM)
+	draw_string(wide, Vector2(W - 150 - (60), 244), I18n.t("LAST"), HORIZONTAL_ALIGNMENT_RIGHT, 60, 13, UiStyle.TEXT_DIM)
 	draw_string(mono, Vector2(W - 26 - (140), 244), UiStyle.fmt_time(timer.last_lap), HORIZONTAL_ALIGNMENT_RIGHT, 140, 16, UiStyle.TEXT)
 
 

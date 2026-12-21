@@ -22,6 +22,8 @@ var toast_label: Label
 var warn_panel: PanelContainer
 var warn_label: Label
 var pause_layer: Control
+var pause_title: Label
+var pause_sub: Label
 
 var _center_time := 0.0
 var _toast_time := 0.0
@@ -115,18 +117,28 @@ func _build_pause() -> void:
 	pause_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pause_layer.visible = false
 	root.add_child(pause_layer)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_layer.add_child(center)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override(&"separation", 14)
-	pause_layer.add_child(box)
-	var title := UiStyle.label("PAUSED", UiStyle.display(), 96)
+	center.add_child(box)
+	pause_title = UiStyle.label("", UiStyle.display(), 96)
+	var title := pause_title
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var sub := UiStyle.label("ESC  繼續      BACKSPACE  回選單      R  重置車輛", UiStyle.mono_wide(), 16, UiStyle.TEXT_DIM)
+	pause_sub = UiStyle.label("", UiStyle.mono_wide(), 16, UiStyle.TEXT_DIM)
+	var sub := pause_sub
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
-	box.position = Vector2(-box.get_combined_minimum_size().x * 0.5, -80)
+	_update_pause_text()
+	I18n.changed.connect(func(_l): _update_pause_text())
+
+
+func _update_pause_text() -> void:
+	pause_title.text = I18n.t("PAUSED")
+	pause_sub.text = I18n.t("ESC  RESUME      BACKSPACE  MENU      R  RESET CAR      F2  中文 / EN")
 
 
 func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void:
@@ -181,12 +193,12 @@ func _process(delta: float) -> void:
 	_fps_accum += delta
 	if _fps_accum > 0.25:
 		_fps_accum = 0.0
-		status_label.text = "%s · %s · %s · %d FPS" % [car.setup.drivetrain_name(), "AUTO" if car.auto_gearbox else "MANUAL", camera.mode_name(), Engine.get_frames_per_second()]
+		status_label.text = "%s · %s · %s · %d FPS" % [car.setup.drivetrain_name(), I18n.t("AUTO" if car.auto_gearbox else "MANUAL"), I18n.t(camera.mode_name()), Engine.get_frames_per_second()]
 
 	var off := car.wheels_off_track >= 2
 	warn_panel.visible = off
 	if off:
-		var txt := "GRASS · LOW GRIP" if car.wheels_on_grass >= 2 else ("SAND · LOW GRIP" if _on_sand() else "RUN-OFF")
+		var txt := I18n.t("GRASS · LOW GRIP" if car.wheels_on_grass >= 2 else ("SAND · LOW GRIP" if _on_sand() else "RUN-OFF"))
 		if warn_label.text != txt:
 			warn_label.text = txt
 			warn_panel.reset_size()
@@ -210,8 +222,8 @@ func _on_sand() -> bool:
 func _on_lap_completed(lap_time: float, is_best: bool, valid: bool) -> void:
 	var msg := UiStyle.fmt_time(lap_time)
 	if not valid:
-		show_center(msg + "  INVALID", 2.0, UiStyle.RED)
+		show_center(I18n.f("%s  INVALID", msg), 2.0, UiStyle.RED)
 	elif is_best:
-		show_center("BEST LAP  " + msg, 2.5, UiStyle.PURPLE)
+		show_center(I18n.f("BEST LAP  %s", msg), 2.5, UiStyle.PURPLE)
 	else:
 		show_center(msg, 2.0)

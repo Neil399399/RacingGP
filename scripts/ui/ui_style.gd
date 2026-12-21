@@ -62,9 +62,15 @@ static func mono_wide() -> Font:
 	if _mono_wide == null:
 		var fv := FontVariation.new()
 		fv.base_font = mono()
-		fv.spacing_glyph = 3
+		fv.spacing_glyph = 1 if I18n.is_zh() else 3
 		_mono_wide = fv
 	return _mono_wide
+
+
+## 中文字距不需要拉那麼開。
+static func update_language() -> void:
+	if _mono_wide:
+		(_mono_wide as FontVariation).spacing_glyph = 1 if I18n.is_zh() else 3
 
 
 static func panel(radius := 18, color := PANEL, border := true) -> StyleBoxFlat:

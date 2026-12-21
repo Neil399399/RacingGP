@@ -51,7 +51,7 @@ func _draw() -> void:
 	draw_circle(icon_c, 26, Color(0, 0, 0, 0.35))
 	draw_arc(icon_c, 26, 0, TAU, 32, UiStyle.LIME if cutting else (UiStyle.TEXT if tc_on else UiStyle.TEXT_FAINT), 3.0, true)
 	draw_string(wide, icon_c + Vector2(-26, 6), "TC", HORIZONTAL_ALIGNMENT_CENTER, 52, 15, UiStyle.LIME if cutting else (UiStyle.TEXT if tc_on else UiStyle.TEXT_FAINT))
-	draw_string(mono, Vector2(110, 84), str(car.tc_level) if tc_on else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiStyle.TEXT if tc_on else UiStyle.TEXT_DIM)
+	draw_string(mono, Vector2(110, 84), str(car.tc_level) if tc_on else I18n.t("OFF"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiStyle.TEXT if tc_on else UiStyle.TEXT_DIM)
 	draw_string(wide, Vector2(110, 110), car.setup.drivetrain_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
 	draw_line(Vector2(190, 44), Vector2(190, 136), UiStyle.LINE, 1.0)
 
@@ -78,19 +78,19 @@ func _draw() -> void:
 
 	# 煞車平衡 + 變速箱
 	var bias := car.setup.brake_bias_front
-	draw_string(wide, Vector2(612, 62), "BIAS", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
+	draw_string(wide, Vector2(612, 62), I18n.t("BIAS"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
 	draw_string(mono, Vector2(752 - (80), 62), "%d%%" % int(round(bias * 100.0)), HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, UiStyle.TEXT)
 	var br := Rect2(612, 74, 140, 6)
 	UiStyle.draw_round_rect(self, br, Color(1, 1, 1, 0.1), 3)
 	UiStyle.draw_round_rect(self, Rect2(br.position, Vector2(br.size.x * inverse_lerp(0.45, 0.7, bias), br.size.y)), UiStyle.CYAN, 3)
 	var pill := Rect2(612, 96, 140, 30)
 	UiStyle.draw_round_rect(self, pill, Color(1, 1, 1, 0.06), 15, UiStyle.LINE)
-	draw_string(wide, Vector2(pill.position.x, pill.position.y + 20), "AUTO" if car.auto_gearbox else "MANUAL", HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, 13, UiStyle.TEXT)
+	draw_string(wide, Vector2(pill.position.x, pill.position.y + 20), I18n.t("AUTO" if car.auto_gearbox else "MANUAL"), HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, 13, UiStyle.TEXT)
 
 	# Delta
 	var dr := Rect2(776, 34, 140, 108)
 	UiStyle.draw_round_rect(self, dr, UiStyle.PANEL_INNER, 16)
-	draw_string(wide, dr.position + Vector2(16, 30), "DELTA", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
+	draw_string(wide, dr.position + Vector2(16, 30), I18n.t("DELTA"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
 	var d := timer.delta_to_best if timer else NAN
 	var dc := UiStyle.TEXT_DIM if is_nan(d) else (UiStyle.GREEN if d < 0.0 else UiStyle.RED)
 	draw_string(mono, dr.position + Vector2(0, 78), UiStyle.fmt_delta(d), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x, 26, dc)

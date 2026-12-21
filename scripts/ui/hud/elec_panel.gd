@@ -40,7 +40,7 @@ func _process(_d: float) -> void:
 func _value_text() -> String:
 	match tab:
 		0:
-			return "OFF" if car.tc_level == 0 else str(car.tc_level)
+			return I18n.t("OFF") if car.tc_level == 0 else str(car.tc_level)
 		1:
 			return "%d" % int(round(car.setup.brake_bias_front * 100.0))
 	return "%.2f" % InputSetup.settings.steer_deadzone
@@ -78,8 +78,8 @@ func _draw() -> void:
 	# 內卡
 	var card := Rect2(16, 62, W - 32, 150)
 	UiStyle.draw_round_rect(self, card, Color(0, 0, 0, 0.35), 16, UiStyle.LINE)
-	draw_string(wide, card.position + Vector2(18, 30), TITLES[tab], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiStyle.TEXT)
-	var range_txt := "OF %d" % CarController.TC_MAX if tab == 0 else ("FRONT %" if tab == 1 else "0 - 0.50")
+	draw_string(wide, card.position + Vector2(18, 30), I18n.t(TITLES[tab]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiStyle.TEXT)
+	var range_txt := I18n.f("OF %d", CarController.TC_MAX) if tab == 0 else (I18n.t("FRONT %") if tab == 1 else "0 - 0.50")
 	draw_string(wide, card.position + Vector2(card.size.x - 18 - (200), 30), range_txt, HORIZONTAL_ALIGNMENT_RIGHT, 200, 12, UiStyle.TEXT_DIM)
 	var cy := card.position.y + 82
 	for k in 2:
@@ -99,13 +99,13 @@ func _draw() -> void:
 	var foot_val := ""
 	match tab:
 		0:
-			foot = "CUT"
+			foot = I18n.t("CUT")
 			foot_val = "%d%%" % int(round(car.tc_cut * 100.0))
 		1:
-			foot = "REAR"
+			foot = I18n.t("REAR")
 			foot_val = "%d%%" % int(round((1.0 - car.setup.brake_bias_front) * 100.0))
 		2:
-			foot = "INPUT"
-			foot_val = "KEYBOARD" if not InputSetup.is_using_joypad() else "GAMEPAD"
+			foot = I18n.t("INPUT")
+			foot_val = I18n.t("KEYBOARD" if not InputSetup.is_using_joypad() else "GAMEPAD")
 	draw_string(wide, Vector2(26, H - 20), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiStyle.TEXT_DIM)
 	draw_string(mono, Vector2(W - 26 - (200), H - 20), foot_val, HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, UiStyle.LIME if tab == 0 and car.tc_cut > 0.03 else UiStyle.TEXT)

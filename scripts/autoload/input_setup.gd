@@ -45,6 +45,7 @@ func register_actions() -> void:
 	_define(&"back_to_menu", 0.5, [KEY_BACKSPACE], [JOY_BUTTON_B], [])
 	_define(&"toggle_line", 0.5, [KEY_L], [], [])
 	_define(&"toggle_hud", 0.5, [KEY_H], [], [])
+	_define(&"toggle_language", 0.5, [KEY_F2], [], [])
 	# 電子設定面板（TC / 煞車平衡 / 死區）
 	_define(&"elec_next_tab", 0.5, [KEY_TAB], [JOY_BUTTON_RIGHT_STICK], [])
 	_define(&"elec_decrease", 0.5, [KEY_BRACKETLEFT, KEY_MINUS], [JOY_BUTTON_DPAD_DOWN], [])

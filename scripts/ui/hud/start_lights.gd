@@ -30,4 +30,4 @@ func _draw() -> void:
 			draw_circle(c, 26, UiStyle.RED if on else Color(0.25, 0.05, 0.07))
 	var cap := Rect2(-40, H + 16, W + 80, 50)
 	UiStyle.draw_round_rect(self, cap, UiStyle.PANEL, 25, UiStyle.LINE)
-	draw_string(UiStyle.display(), Vector2(cap.position.x, cap.position.y + 34), "HOLD THE THROTTLE · GO WHEN THE LIGHTS GO OUT", HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 22, UiStyle.TEXT)
+	draw_string(UiStyle.display(), Vector2(cap.position.x, cap.position.y + 34), I18n.t("HOLD THE THROTTLE · GO WHEN THE LIGHTS GO OUT"), HORIZONTAL_ALIGNMENT_CENTER, cap.size.x, 22, UiStyle.TEXT)

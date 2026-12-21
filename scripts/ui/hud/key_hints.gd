@@ -14,6 +14,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	InputSetup.device_changed.connect(func(_k): queue_redraw())
+	I18n.changed.connect(func(_l): queue_redraw())
 
 
 func _draw() -> void:
@@ -25,7 +26,7 @@ func _draw() -> void:
 	var parts := []
 	for it in items:
 		var kw := wide.get_string_size(it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0
-		var lw := body.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var lw := body.get_string_size(I18n.t(it[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		parts.append([x, kw, lw])
 		x += kw + 8.0 + lw + 14.0
 	UiStyle.draw_round_rect(self, Rect2(0, 0, x, 52), UiStyle.PANEL, 26, UiStyle.LINE)
@@ -34,4 +35,4 @@ func _draw() -> void:
 		var kr := Rect2(p[0], 12, p[1], 28)
 		UiStyle.draw_round_rect(self, kr, Color(1, 1, 1, 0.08), 14, UiStyle.LINE)
 		draw_string(wide, Vector2(kr.position.x, 31), items[i][0], HORIZONTAL_ALIGNMENT_CENTER, kr.size.x, 12, UiStyle.TEXT)
-		draw_string(body, Vector2(kr.end.x + 8.0, 32), items[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiStyle.TEXT)
+		draw_string(body, Vector2(kr.end.x + 8.0, 32), I18n.t(items[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiStyle.TEXT)

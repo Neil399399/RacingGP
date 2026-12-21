@@ -28,7 +28,7 @@ enum Style { PARK, CITY, DESERT }
 func style_name() -> String:
 	match style:
 		Style.CITY:
-			return "街道賽"
+			return I18n.t("STREET")
 		Style.DESERT:
-			return "沙漠"
-	return "常設賽道"
+			return I18n.t("DESERT")
+	return I18n.t("PERMANENT")
