@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxo0tyer7s2tl"
 path.s3tc="res://.godot/imported/asphalt_runoff_roughness.jpg-050d20b7eb5b61245a6ff1d460c59b6f.s3tc.ctex"
+path.etc2="res://.godot/imported/asphalt_runoff_roughness.jpg-050d20b7eb5b61245a6ff1d460c59b6f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/asphalt_runoff/asphalt_runoff_roughness.jpg"
-dest_files=["res://.godot/imported/asphalt_runoff_roughness.jpg-050d20b7eb5b61245a6ff1d460c59b6f.s3tc.ctex"]
+dest_files=["res://.godot/imported/asphalt_runoff_roughness.jpg-050d20b7eb5b61245a6ff1d460c59b6f.s3tc.ctex", "res://.godot/imported/asphalt_runoff_roughness.jpg-050d20b7eb5b61245a6ff1d460c59b6f.etc2.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3a0gxtsexu5f"
 path.s3tc="res://.godot/imported/asphalt_runoff_albedo.jpg-f5f51cb302c4c214171ff5b1dba8a751.s3tc.ctex"
+path.etc2="res://.godot/imported/asphalt_runoff_albedo.jpg-f5f51cb302c4c214171ff5b1dba8a751.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/asphalt_runoff/asphalt_runoff_albedo.jpg"
-dest_files=["res://.godot/imported/asphalt_runoff_albedo.jpg-f5f51cb302c4c214171ff5b1dba8a751.s3tc.ctex"]
+dest_files=["res://.godot/imported/asphalt_runoff_albedo.jpg-f5f51cb302c4c214171ff5b1dba8a751.s3tc.ctex", "res://.godot/imported/asphalt_runoff_albedo.jpg-f5f51cb302c4c214171ff5b1dba8a751.etc2.ctex"]
 
 [params]
 

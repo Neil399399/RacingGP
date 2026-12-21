@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwcmji256li8b"
 path.s3tc="res://.godot/imported/concrete_ground_roughness.jpg-2048d4bc4654d779ba7e129ee9d5bf5b.s3tc.ctex"
+path.etc2="res://.godot/imported/concrete_ground_roughness.jpg-2048d4bc4654d779ba7e129ee9d5bf5b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/concrete_ground/concrete_ground_roughness.jpg"
-dest_files=["res://.godot/imported/concrete_ground_roughness.jpg-2048d4bc4654d779ba7e129ee9d5bf5b.s3tc.ctex"]
+dest_files=["res://.godot/imported/concrete_ground_roughness.jpg-2048d4bc4654d779ba7e129ee9d5bf5b.s3tc.ctex", "res://.godot/imported/concrete_ground_roughness.jpg-2048d4bc4654d779ba7e129ee9d5bf5b.etc2.ctex"]
 
 [params]
 

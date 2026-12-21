@@ -29,6 +29,11 @@ func _ready() -> void:
 	timer.setup(track, car)
 	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo())
 	hud.bind(car, timer, camera)
+	if TouchControls.wanted():
+		var touch := TouchControls.new()
+		touch.name = "TouchControls"
+		touch.bind(car, hud)
+		add_child(touch)
 	if get_tree().current_scene == self:
 		begin.call_deferred()
 

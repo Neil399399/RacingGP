@@ -173,6 +173,13 @@ const ZH := {
 	"Braking line: %s": "煞車參考線：%s",
 	"Car reset (lap invalidated)": "車輛已重置（本圈不計）",
 	"Language: English": "語言：中文",
+	# Touch controls (iPad)
+	"◀  STEER  ▶": "◀  轉向  ▶",
+	"CAM": "視角",
+	"RESET": "重置",
+	"RESUME": "繼續",
+	"RESET CAR": "重置賽車",
+	"MENU": "回選單",
 }
 
 var lang := EN

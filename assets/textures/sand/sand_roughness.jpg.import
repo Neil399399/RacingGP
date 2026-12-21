@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dehlc7edk2rm1"
 path.s3tc="res://.godot/imported/sand_roughness.jpg-cbd51d1f45d58da6f7c525e8de15eabd.s3tc.ctex"
+path.etc2="res://.godot/imported/sand_roughness.jpg-cbd51d1f45d58da6f7c525e8de15eabd.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/sand/sand_roughness.jpg"
-dest_files=["res://.godot/imported/sand_roughness.jpg-cbd51d1f45d58da6f7c525e8de15eabd.s3tc.ctex"]
+dest_files=["res://.godot/imported/sand_roughness.jpg-cbd51d1f45d58da6f7c525e8de15eabd.s3tc.ctex", "res://.godot/imported/sand_roughness.jpg-cbd51d1f45d58da6f7c525e8de15eabd.etc2.ctex"]
 
 [params]
 
