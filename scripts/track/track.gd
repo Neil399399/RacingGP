@@ -140,12 +140,12 @@ func get_progress_near(global_pos: Vector3, last_progress: float, window_m := 80
 	return fposmod(off - start_offset, length)
 
 
-## 俯視中心線（x, z），給小地圖用。
+## 俯視中心線（x, z），從起終點線開始依行駛方向排列，給小地圖 / 環境用。
 func centerline_2d(step := 10.0) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var o := 0.0
 	while o < length:
-		var p := path.curve.sample_baked(o, true)
+		var p := path.curve.sample_baked(fposmod(o + start_offset, length), true)
 		out.append(Vector2(p.x, p.z))
 		o += step
 	return out
@@ -159,6 +159,64 @@ func centerline_3d(step := 10.0) -> PackedVector3Array:
 		out.append(path.curve.sample_baked(o, true))
 		o += step
 	return out
+
+
+## 彎道清單（依進度排序）：每個元素 Vector2(開始進度, 結束進度)。
+## 曲率半徑 < 160m 的連續路段算一個彎，轉向方向改變就拆成新的彎（例如減速彎）。
+var corners: Array[Vector2] = []
+
+
+func _detect_corners() -> void:
+	corners.clear()
+	var step := 5.0
+	var threshold := 1.0 / 160.0
+	var in_corner := false
+	var start := 0.0
+	var sign_cur := 0.0
+	var o := 0.0
+	while o < length:
+		var a := _heading(o - 10.0)
+		var b := _heading(o + 10.0)
+		var rate := a.angle_to(b) / 20.0
+		var on := absf(rate) > threshold
+		if on and in_corner and signf(rate) != sign_cur and o - start > 30.0:
+			corners.append(Vector2(start, o))
+			start = o
+			sign_cur = signf(rate)
+		elif on and not in_corner:
+			in_corner = true
+			start = o
+			sign_cur = signf(rate)
+		elif not on and in_corner:
+			in_corner = false
+			if o - start >= 10.0:
+				# 與前一個同方向且間隔很短的彎合併
+				if not corners.is_empty() and start - corners[-1].y < 25.0 and _corner_sign(corners[-1]) == sign_cur:
+					corners[-1].y = o
+				else:
+					corners.append(Vector2(start, o))
+		o += step
+	if in_corner:
+		corners.append(Vector2(start, length))
+
+
+func _heading(progress: float) -> Vector2:
+	var t := transform_at_progress(progress)
+	return Vector2(-t.basis.z.x, -t.basis.z.z)
+
+
+func _corner_sign(c: Vector2) -> float:
+	var mid := (c.x + c.y) * 0.5
+	return signf(_heading(mid - 10.0).angle_to(_heading(mid + 10.0)))
+
+
+## 目前所在或前方 look_ahead 公尺內的彎道編號（1 起算），沒有則回傳 0。
+func corner_at(progress: float, look_ahead := 60.0) -> int:
+	for i in corners.size():
+		var c := corners[i]
+		if progress >= c.x - look_ahead and progress <= c.y:
+			return i + 1
+	return 0
 
 
 ## 找離某位置最近的賽道中心（重置車輛用）。
@@ -235,6 +293,8 @@ func _build_decorations() -> void:
 	length = path.curve.get_baked_length()
 	_build_kerbs()
 	_build_start_line()
+	_detect_corners()
+	_build_speed_line()
 	_build_sector_marker(length / 3.0, "S1", Color(0.95, 0.8, 0.1))
 	_build_sector_marker(length * 2.0 / 3.0, "S2", Color(0.95, 0.8, 0.1))
 	var env := TrackEnvironment.new()
@@ -257,6 +317,84 @@ func _curvature(off: float) -> float:
 	f1.y = 0.0
 	f2.y = 0.0
 	return f1.angle_to(f2) / 12.0  # 1/半徑
+
+
+## 賽道上的煞車參考線（虛線）：綠 = 全油門，紅 = 煞車區，黃 = 彎中。
+## 速度曲線用彎道半徑估算過彎極速，再做前後向加減速推算。
+var speed_line: MeshInstance3D
+
+
+func _build_speed_line() -> void:
+	var step := 2.0
+	var n := int(length / step)
+	if n < 10:
+		return
+	var g := 9.81
+	var vmax := 95.0
+	var radius := PackedFloat32Array()
+	radius.resize(n)
+	for i in n:
+		var a := _heading(i * step - 8.0)
+		var b := _heading(i * step + 8.0)
+		var ang := absf(a.angle_to(b))
+		radius[i] = 16.0 / maxf(ang, 0.0001)
+	var v_corner := PackedFloat32Array()
+	v_corner.resize(n)
+	for i in n:
+		var r := radius[i]
+		var denom := 1.0 - 0.0045 * r  # 下壓力讓高速彎可以更快
+		v_corner[i] = vmax if denom <= 0.05 else minf(vmax, sqrt(1.55 * g * r / denom))
+	# 前向（加速）與後向（煞車）推算，各跑兩圈處理閉合
+	var fwd := v_corner.duplicate()
+	for k in 2 * n:
+		var i := k % n
+		var j := (k + 1) % n
+		var acc := maxf(1.5, 12.0 - fwd[i] * 0.11)
+		fwd[j] = minf(fwd[j], sqrt(fwd[i] * fwd[i] + 2.0 * acc * step))
+	var bwd := fwd.duplicate()
+	for k in 2 * n:
+		var i := n - 1 - (k % n)
+		var j := (i + 1) % n
+		var dec := 2.6 * g + 0.004 * bwd[j] * bwd[j]
+		bwd[i] = minf(bwd[i], sqrt(bwd[j] * bwd[j] + 2.0 * dec * step))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var green := Color(0.2, 0.95, 0.55)
+	var red := Color(1.0, 0.16, 0.24)
+	var yellow := Color(1.0, 0.85, 0.1)
+	var half := 0.4
+	var dash := 3  # 每 3 段（6m）畫 2 段
+	for i in n:
+		if i % dash == dash - 1:
+			continue
+		var braking := bwd[i] < fwd[i] - 0.5
+		var col := green
+		if braking:
+			col = red
+		elif v_corner[i] < vmax * 0.85 and absf(bwd[i] - v_corner[i]) < 2.0:
+			col = yellow
+		var a: Array = _frame(start_offset + i * step)
+		var b: Array = _frame(start_offset + (i + 1) * step)
+		var y := ROAD_TOP + 0.012
+		var p0: Vector3 = a[0] - a[2] * half
+		var p1: Vector3 = a[0] + a[2] * half
+		var p2: Vector3 = b[0] + b[2] * half
+		var p3: Vector3 = b[0] - b[2] * half
+		p0.y = y; p1.y = y; p2.y = y; p3.y = y
+		_quad(st, p0, p1, p2, p3, col)
+	st.generate_normals()
+	var mesh := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1, 1, 1, 0.75)
+	mesh.surface_set_material(0, mat)
+	speed_line = MeshInstance3D.new()
+	speed_line.name = "SpeedLine"
+	speed_line.mesh = mesh
+	speed_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decor.add_child(speed_line)
 
 
 func _build_kerbs() -> void:

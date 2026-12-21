@@ -1,11 +1,11 @@
-extends SceneTree
+extends Node
 ## 檢查每條賽道的高低起伏：地形不會凸出路面 / 緩衝區、路面可被射線打到、坡度合理。
-## 用法：godot --headless -s res://tests/elevation_check.gd [賽道 id ...]
+## 用法：godot --headless res://tests/elevation_check.tscn [-- 賽道 id ...]
 
 var _ids: Array[String] = []
 
 
-func _initialize() -> void:
+func _ready() -> void:
 	var catalog: TrackCatalog = load("res://resources/tracks/track_catalog.tres")
 	var filter := OS.get_cmdline_user_args()
 	for t in catalog.tracks:
@@ -17,20 +17,20 @@ func _initialize() -> void:
 
 func _next() -> void:
 	if _ids.is_empty():
-		quit()
+		get_tree().quit()
 		return
 	var path: String = _ids.pop_front()
 	var def: TrackDefinition = load(path)
 	var track: Track = (load("res://scenes/track/track.tscn") as PackedScene).instantiate()
 	track.definition = def
-	root.add_child(track)
+	add_child(track)
 	# 等 CSG 烘焙 + 物理同步
-	await process_frame
-	await physics_frame
-	await physics_frame
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	_check(track, def)
 	track.queue_free()
-	await process_frame
+	await get_tree().process_frame
 	_next()
 
 

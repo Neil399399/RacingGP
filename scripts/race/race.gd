@@ -38,17 +38,24 @@ func _place_on_grid() -> void:
 	camera.snap()
 
 
-## 倒數後開跑。
+## 起跑燈：五組紅燈每秒亮一組，全亮後隨機 0.4~1.6 秒熄滅即起跑。
+## 亮燈期間可以踩油門拉轉速，但車子不會前進。
 func begin() -> void:
 	if started:
 		return
 	started = true
 	car.freeze = false
-	for i in [3, 2, 1]:
-		hud.show_center(str(i), 0.9)
-		await get_tree().create_timer(1.0, false).timeout
-	hud.show_center("GO!", 0.8)
+	car.launch_hold = true
 	car.controls_enabled = true
+	hud.set_start_lights(0)
+	await get_tree().create_timer(0.8, false).timeout
+	for i in range(1, 6):
+		hud.set_start_lights(i)
+		await get_tree().create_timer(1.0, false).timeout
+	await get_tree().create_timer(randf_range(0.4, 1.6), false).timeout
+	hud.set_start_lights(-1)
+	car.launch_hold = false
+	hud.show_center(I18n.t("GO!"), 0.8, UiStyle.LIME)
 
 
 ## 依賽道設定日 / 夜與天空顏色。
@@ -84,27 +91,41 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.set_paused(get_tree().paused)
 		return
 	if get_tree().paused:
-		if event.is_action_pressed(&"back_to_menu"):
+		if event.is_action_pressed(&"reset_car"):
+			get_tree().paused = false
+			hud.set_paused(false)
+			_reset_car()
+		elif event.is_action_pressed(&"back_to_menu"):
 			get_tree().paused = false
 			get_tree().change_scene_to_file("res://scenes/menu/track_select.tscn")
 		return
 	if event.is_action_pressed(&"toggle_camera"):
 		camera.toggle_mode()
-		hud.toast("視角：" + camera.mode_name())
+		hud.toast(I18n.f("Camera: %s", I18n.t(camera.mode_name())))
 	elif event.is_action_pressed(&"toggle_drivetrain"):
 		car.toggle_drivetrain()
-		hud.toast("驅動：" + car.setup.drivetrain_name())
+		hud.toast(I18n.f("Drivetrain: %s", car.setup.drivetrain_name()))
 	elif event.is_action_pressed(&"toggle_gearbox"):
 		car.toggle_gearbox()
-		hud.toast("變速箱：" + ("自排" if car.auto_gearbox else "手排"))
+		hud.toast(I18n.f("Gearbox: %s", I18n.t("AUTO" if car.auto_gearbox else "MANUAL")))
 	elif event.is_action_pressed(&"reset_car"):
-		car.teleport(track.reset_transform_near(car.global_position))
-		camera.snap()
-		timer.invalidate_lap()
-		hud.toast("車輛已重置（本圈不計）")
-	elif event.is_action_pressed(&"deadzone_down"):
-		InputSetup.set_steer_deadzone(InputSetup.settings.steer_deadzone - 0.01)
-		hud.toast("轉向死區 %.2f" % InputSetup.settings.steer_deadzone)
-	elif event.is_action_pressed(&"deadzone_up"):
-		InputSetup.set_steer_deadzone(InputSetup.settings.steer_deadzone + 0.01)
-		hud.toast("轉向死區 %.2f" % InputSetup.settings.steer_deadzone)
+		_reset_car()
+	elif event.is_action_pressed(&"toggle_line"):
+		if track.speed_line:
+			track.speed_line.visible = not track.speed_line.visible
+			hud.toast(I18n.f("Braking line: %s", I18n.t("ON" if track.speed_line.visible else "OFF")))
+	elif event.is_action_pressed(&"toggle_hud"):
+		hud.toggle_visible()
+	elif event.is_action_pressed(&"elec_next_tab"):
+		hud.elec.next_tab()
+	elif event.is_action_pressed(&"elec_decrease"):
+		hud.elec.adjust(-1)
+	elif event.is_action_pressed(&"elec_increase"):
+		hud.elec.adjust(1)
+
+
+func _reset_car() -> void:
+	car.teleport(track.reset_transform_near(car.global_position))
+	camera.snap()
+	timer.invalidate_lap()
+	hud.toast(I18n.t("Car reset (lap invalidated)"))
