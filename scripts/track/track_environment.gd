@@ -13,6 +13,13 @@ extends Node3D
 
 const CELL := 40.0           ## 距離查詢用空間雜湊格大小
 const CHUNK := 300.0         ## MultiMesh 分塊大小
+const PAINTED_MAT_PATH := "res://resources/materials/vertex_color.tres"
+## 各風格的地面 PBR 材質（Poly Haven / ambientCG，CC0）
+const GROUND_MATS := {
+	TrackDefinition.Style.PARK: "res://resources/materials/grass.tres",
+	TrackDefinition.Style.DESERT: "res://resources/materials/sand.tres",
+	TrackDefinition.Style.CITY: "res://resources/materials/concrete_ground.tres",
+}
 
 var track: Track
 var def: TrackDefinition
@@ -20,7 +27,7 @@ var rng := RandomNumberGenerator.new()
 
 var _grid := {}              ## Vector2i -> PackedVector2Array
 var _samples := PackedVector2Array()
-var _vc_mat: StandardMaterial3D
+var _vc_mat: Material
 var _vc_mat_double: StandardMaterial3D
 var _bounds := Rect2()
 
@@ -29,10 +36,12 @@ func build(p_track: Track, p_def: TrackDefinition) -> void:
 	track = p_track
 	def = p_def
 	rng.seed = def.env_seed
-	_vc_mat = StandardMaterial3D.new()
-	_vc_mat.vertex_color_use_as_albedo = true
-	_vc_mat.roughness = 0.85
-	_vc_mat_double = _vc_mat.duplicate()
+	# 護牆 / 看台 / 維修區：顏色來自頂點色，表面細節來自混凝土 PBR 貼圖
+	_vc_mat = load(PAINTED_MAT_PATH)
+	# 棕櫚葉是單面三角形，需要雙面顯示
+	_vc_mat_double = StandardMaterial3D.new()
+	_vc_mat_double.vertex_color_use_as_albedo = true
+	_vc_mat_double.roughness = 0.85
 	_vc_mat_double.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	_index_centerline()
@@ -101,11 +110,6 @@ func _turn_rate(progress: float) -> float:
 # ---------------------------------------------------------------- 地面
 
 func _build_ground() -> void:
-	var colors := {
-		TrackDefinition.Style.PARK: Color(0.3, 0.55, 0.22),
-		TrackDefinition.Style.DESERT: Color(0.78, 0.66, 0.45),
-		TrackDefinition.Style.CITY: Color(0.42, 0.42, 0.44),
-	}
 	var surfaces := {
 		TrackDefinition.Style.PARK: Surfaces.GRASS,
 		TrackDefinition.Style.DESERT: Surfaces.SAND,
@@ -118,8 +122,7 @@ func _build_ground() -> void:
 	body.set_meta(&"surface", surfaces[def.style])
 	body.position = Vector3(center.x, 0.0, center.y)
 	add_child(body)
-	var mat := (load("res://resources/materials/grass.tres") as StandardMaterial3D).duplicate()
-	mat.albedo_color = colors[def.style]
+	var mat: Material = load(GROUND_MATS[def.style])
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(size, size)
 	plane.material = mat
@@ -141,6 +144,7 @@ func _build_ground() -> void:
 func _build_walls() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)  # 平面著色：方塊邊緣不要被平滑成圓弧
 	var city := def.style == TrackDefinition.Style.CITY
 	var h := 1.2 if city else 1.0
 	var thick := 0.5
@@ -171,7 +175,7 @@ func _build_walls() -> void:
 	var mesh := st.commit()
 	if mesh.get_surface_count() == 0:
 		return
-	mesh.surface_set_material(0, _vc_mat_double)
+	mesh.surface_set_material(0, _vc_mat)
 	var body := StaticBody3D.new()
 	body.name = "Walls"
 	body.set_meta(&"surface", Surfaces.RUNOFF)
@@ -205,6 +209,7 @@ func _wall_segment(st: SurfaceTool, a_in: Vector2, b_in: Vector2, a_out: Vector2
 func _grandstand_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)  # 平面著色：方塊邊緣不要被平滑成圓弧
 	var length := 40.0
 	var tiers := 7
 	var seat_cols := [Color(0.1, 0.3, 0.75), Color(0.85, 0.85, 0.85), Color(0.8, 0.1, 0.1)]
@@ -258,6 +263,7 @@ func _build_pit_building() -> void:
 	var side := _pit_side()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)  # 平面著色：方塊邊緣不要被平滑成圓弧
 	var building_off := track.wall_offset + 16.0
 	var lane_off := track.wall_offset + 6.0
 	var any := false
@@ -343,7 +349,7 @@ func _tree_mesh(palm: bool) -> ArrayMesh:
 		_cone(st, Vector3(0, 3.8, 0), 1.9, 3.2, 8, Color(0.2, 0.46, 0.17))
 	st.generate_normals()
 	var mesh := st.commit()
-	mesh.surface_set_material(0, _vc_mat_double if palm else _vc_mat)
+	mesh.surface_set_material(0, _vc_mat_double)
 	return mesh
 
 
@@ -409,6 +415,7 @@ func _build_city() -> void:
 func _build_lights() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)  # 平面著色：方塊邊緣不要被平滑成圓弧
 	_prism(st, Vector3.ZERO, 0.15, 0.12, 10.0, 6, Color(0.35, 0.35, 0.38))
 	_box(st, Vector3(0, 10.0, 1.2), Vector3(0.2, 0.2, 2.6), Color(0.35, 0.35, 0.38))
 	st.generate_normals()
