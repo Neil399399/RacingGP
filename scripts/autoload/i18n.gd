@@ -29,6 +29,9 @@ const ZH := {
 	# Pre-race setup (car & tyres)
 	"PRE-RACE SETUP": "賽前設定",
 	"TYRES": "輪胎配方",
+	"NO 3D MODEL": "沒有 3D 模型",
+	"LOADING 3D MODEL…": "3D 模型載入中…",
+	"DRAG TO ROTATE": "拖曳旋轉",
 	"◀  BACK": "◀  返回",
 	"↑↓ CAR · ←→ TYRES · X DRIVETRAIN · ENTER / A START · ESC / B BACK · F2 LANGUAGE":
 		"↑↓ 選車 · ←→ 輪胎 · X 驅動方式 · ENTER / A 開始 · ESC / B 返回 · F2 語言",
@@ -177,6 +180,13 @@ const ZH := {
 	"Braking line: %s": "煞車參考線：%s",
 	"Car reset (lap invalidated)": "車輛已重置（本圈不計）",
 	"Language: English": "語言：中文",
+	# Touch controls (iPad)
+	"◀  STEER  ▶": "◀  轉向  ▶",
+	"CAM": "視角",
+	"RESET": "重置",
+	"RESUME": "繼續",
+	"RESET CAR": "重置賽車",
+	"MENU": "回選單",
 }
 
 var lang := EN

@@ -1,6 +1,6 @@
 # RacingGP
 
-A desktop 3D Formula 1-style racing prototype (Godot 4 · GDScript · Forward+).
+A 3D Formula 1-style racing prototype for Windows, macOS and iPad (Godot 4 · GDScript · Forward+ / Mobile).
 Goals: high frame rate, low input latency, and no stutter when entering the track.
 
 > Requires **Godot 4.8** (developed and tested on 4.8-stable). Uses Jolt physics, 3D physics interpolation and `CSGShape3D.bake_static_mesh()`.
@@ -11,6 +11,12 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 2. Press F5: track select menu → pick a circuit → pre-race setup (car, tyre compound, RWD/AWD) → loading screen (background load, environment generation, shader warmup) → press any key to enter the track → five-light start (the lights go out after a random delay; the brakes release when they do).
 3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres, controllers, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
 4. You can also open `scenes/race.tscn` and press F6 (uses the test circuit).
+
+## macOS and iPad
+
+GitHub Actions builds a macOS installer (`.dmg`) and an iPad app (`.ipa`) on every push to `master` and
+attaches them to the release when a `v*` tag is pushed. Install steps, iPad sideloading and the iPad
+touch controls are in [docs/APPLE.md](docs/APPLE.md).
 
 ## Language
 
@@ -171,7 +177,7 @@ resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_setti
 assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies)
 tools/       convert_f1_circuits.py (GeoJSON → track resources)
 ui/          hud.tscn, fonts/
-tests/       smoke_test.tscn (headless autopilot lap), lap_records_check.gd
+tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn (on/off keyboard-style driver), lap_records_check.gd
 ```
 
 ## Design notes
@@ -186,7 +192,8 @@ tests/       smoke_test.tscn (headless autopilot lap), lap_records_check.gd
 - When driven-wheel demand exceeds grip the wheels spin and lateral grip drops sharply.
   - **RWD**: all drive on the rear wheels with efficient transmission → higher top speed, but easy to spin with full throttle in low gears.
   - **AWD**: drive split 40/60 across all four wheels → stable on exit, grip on grass / run-off ×1.45, but more drivetrain loss and a lower top speed.
-- Traction control (0–10) limits driven-wheel demand relative to available grip.
+- Traction control (0–10, default 5) limits driven-wheel demand against the tyre's friction circle: the more lateral grip a tyre is already using mid-corner, the less power it gets, so full throttle on exit no longer snaps the rear. Set it to OFF in the electronics panel for raw RWD behaviour.
+- Keyboard throttle is digital, so it ramps to full over ~0.3 s (`keyboard_throttle_ramp_time` in `resources/input/input_settings.tres`) and releases in ~0.1 s; triggers and pedals stay linear.
 - Surface detection: the collider's `surface` metadata (asphalt / kerb / runoff / grass) sets grip, rolling resistance and a speed cap (about 140 km/h on grass).
 - Downforce and drag scale with v²; front / rear downforce split is adjustable.
 - All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` (APEX GP-1) and one setup per car.
@@ -206,9 +213,11 @@ godot --headless --import
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922   # circuit id; exits after one lap
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
+godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
+godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
 ```
 
 On 4.8 the autopilot completes a valid timed lap on all 25 circuits.

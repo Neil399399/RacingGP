@@ -179,6 +179,19 @@ func set_paused(p: bool) -> void:
 	pause_menu.open(track_name, best)
 
 
+## 觸控版面（iPad）：藏起鍵盤提示與電子設定面板（位置被踏板佔用），輪胎卡移到計時卡下方。
+func set_touch_layout(on: bool) -> void:
+	hints.visible = not on
+	elec.visible = not on
+	pause_sub.visible = not on
+	var y := 28.0 + HudTimingCard.H + 16.0 if on else -52.0 - 28.0 - 16.0 - HudTyreCard.H
+	tyres.set_anchors_preset(Control.PRESET_TOP_LEFT if on else Control.PRESET_BOTTOM_LEFT, true)
+	tyres.offset_left = 28.0
+	tyres.offset_top = y
+	tyres.offset_right = 28.0 + tyres.custom_minimum_size.x
+	tyres.offset_bottom = y + tyres.custom_minimum_size.y
+
+
 func toggle_visible() -> void:
 	root.visible = not root.visible
 

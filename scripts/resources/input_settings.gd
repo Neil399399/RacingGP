@@ -16,6 +16,10 @@ extends Resource
 @export_range(0.0, 10.0, 0.1) var analog_steer_rate_multiplier := 2.5
 ## 鍵盤放開方向鍵時回正速度的倍率。
 @export_range(1.0, 5.0, 0.1) var keyboard_return_multiplier := 2.0
+## 鍵盤油門從 0 踩到全開所需時間（秒）。0 = 立即全開。
+@export_range(0.0, 1.0, 0.05) var keyboard_throttle_ramp_time := 0.3
+## 鍵盤放開油門時的收油速度（每秒），10 = 0.1 秒收完。
+@export_range(1.0, 50.0, 0.5) var keyboard_throttle_release_rate := 10.0
 
 @export_group("Rumble")
 ## 手把震動強度（0 = 關閉）。路肩、草地、輪胎打滑 / 鎖死時震動。

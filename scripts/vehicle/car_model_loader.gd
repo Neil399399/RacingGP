@@ -9,6 +9,8 @@ extends Node3D
 ## - 輪子：Sketchfab 的模型通常依材質合併網格（四顆輪胎在同一個網格裡），
 ##   所以依材質名稱（wheel_hub / sidewall / tread / tyre / discs …）把這些面
 ##   依前後左右切成四份，各自跟著懸吊上下、轉向、滾動。
+## - 前輪的立柱、煞車導風罩、卡鉗等跟車身共用材質，所以改用位置判斷：整個
+##   三角形落在輪子圓柱（含往內一點）裡的就切出來，跟輪子一起轉向，但不滾動。
 
 ## 預設模型（race 沒指定車款時使用）
 @export_file("*.glb", "*.gltf", "*.tscn", "*.scn") var model_path := "res://assets/cars/2026_redbull_rb22/scene.gltf"
@@ -25,11 +27,16 @@ extends Node3D
 ## 材質名稱含這些字（不分大小寫）就當成輪子的一部分
 @export var wheel_material_keywords: PackedStringArray = ["wheel_hub", "sidewall", "tread", "tyre", "tire", "disc", "rim"]
 
+## 前輪內側的立柱、煞車導風罩等（非輪子材質）往車身內縮多少公尺也算轉向組件
+@export var carrier_inboard_margin := 0.1
+
 const WHEEL_SLOTS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
+## 會轉向的輪子（把輪圈內側的立柱等一起切出來）
+const STEERED_SLOTS := ["WheelFL", "WheelFR"]
 
 var model: Node3D
 var _car: Node3D
-var _wheels: Array[Dictionary] = []   ## {pivot, node, spin, rest_center}
+var _wheels: Array[Dictionary] = []   ## {pivot, roll, node, spin, rest_center}
 var _requested := false
 
 
@@ -135,69 +142,207 @@ func _is_wheel_material(mat: Material) -> bool:
 
 
 ## 把輪子材質的面依前後左右切成四顆輪子，掛到各自的樞紐節點上。
+## 前輪另外把輪圈內側的立柱、煞車導風罩、卡鉗等（不是輪子材質、但整塊落在
+## 輪子圓柱範圍內的三角形）切成「轉向組件」，跟著轉向與懸吊，但不跟著滾動。
 func _split_wheels() -> void:
 	var to_local := global_transform.affine_inverse()
 	var parts := {}   # slot -> Array of {arrays, material}
 	for slot in WHEEL_SLOTS:
 		parts[slot] = []
+	# 第一輪：輪子材質的面
+	var others: Array[Dictionary] = []   # 每個網格：{mi, mesh, xf, wheel_surfaces}
 	var found := false
 	for x in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := x as MeshInstance3D
 		var mesh := mi.mesh as ArrayMesh
 		if mesh == null:
 			continue
-		var keep: Array[int] = []
 		var xf := to_local * mi.global_transform
+		var wheel_surfaces: Array[int] = []
 		for s in mesh.get_surface_count():
 			var mat := mi.get_active_material(s)
 			if not _is_wheel_material(mat) or mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
-				keep.append(s)
 				continue
 			found = true
+			wheel_surfaces.append(s)
 			var split := _split_surface(mesh.surface_get_arrays(s), xf)
 			for slot in split:
 				(parts[slot] as Array).append({"arrays": split[slot], "material": mat})
-		if keep.size() != mesh.get_surface_count():
-			if keep.is_empty():
-				mi.visible = false
-			else:
-				mi.mesh = _mesh_with_surfaces(mi, mesh, keep)
+		others.append({"mi": mi, "mesh": mesh, "xf": xf, "wheel_surfaces": wheel_surfaces})
 	if not found:
 		return
+	var boxes := {}
 	for slot in WHEEL_SLOTS:
 		var list: Array = parts[slot]
-		if list.is_empty():
-			continue
-		var box := AABB()
-		var first := true
-		for p in list:
-			var verts: PackedVector3Array = p.arrays[Mesh.ARRAY_VERTEX]
-			for v in verts:
-				if first:
-					box = AABB(v, Vector3.ZERO)
-					first = false
+		if not list.is_empty():
+			boxes[slot] = _box_of_parts(list)
+	# 第二輪：其他材質裡落在前輪轉向範圍內的三角形，以及把輪子的面從原網格拿掉
+	var zones := {}
+	for slot in STEERED_SLOTS:
+		if boxes.has(slot):
+			zones[slot] = _carrier_zone(slot, boxes[slot])
+	var carriers := {}   # slot -> Array of {arrays, material}
+	for o in others:
+		var mi := o.mi as MeshInstance3D
+		var mesh := o.mesh as ArrayMesh
+		var xf: Transform3D = o.xf
+		var wheel_surfaces: Array[int] = o.wheel_surfaces
+		var rebuilt := []   # Array of {primitive, arrays, material}
+		var changed := not wheel_surfaces.is_empty()
+		for s in mesh.get_surface_count():
+			if s in wheel_surfaces:
+				continue
+			var mat := mi.get_active_material(s)
+			var arrays := mesh.surface_get_arrays(s)
+			if zones.is_empty() or mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				rebuilt.append({"primitive": mesh.surface_get_primitive_type(s), "arrays": arrays, "material": mat})
+				continue
+			var carved := _carve_carriers(arrays, xf, zones)
+			if carved.is_empty():
+				rebuilt.append({"primitive": Mesh.PRIMITIVE_TRIANGLES, "arrays": arrays, "material": mat})
+				continue
+			changed = true
+			for slot in carved:
+				if slot == "":
+					rebuilt.append({"primitive": Mesh.PRIMITIVE_TRIANGLES, "arrays": carved[slot], "material": mat})
 				else:
-					box = box.expand(v)
-		var center := box.get_center()
-		var wheel_mesh := ArrayMesh.new()
-		for p in list:
-			var arrays: Array = p.arrays
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for i in verts.size():
-				verts[i] -= center
-			arrays[Mesh.ARRAY_VERTEX] = verts
-			wheel_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			wheel_mesh.surface_set_material(wheel_mesh.get_surface_count() - 1, p.material)
+					if not carriers.has(slot):
+						carriers[slot] = []
+					(carriers[slot] as Array).append({"arrays": carved[slot], "material": mat})
+		if not changed:
+			continue
+		if rebuilt.is_empty():
+			mi.visible = false
+		else:
+			var m := ArrayMesh.new()
+			for r in rebuilt:
+				m.add_surface_from_arrays(r.primitive, r.arrays)
+				m.surface_set_material(m.get_surface_count() - 1, r.material)
+			mi.mesh = m
+	for slot in WHEEL_SLOTS:
+		if not boxes.has(slot):
+			continue
+		var center: Vector3 = (boxes[slot] as AABB).get_center()
 		var pivot := Node3D.new()
 		pivot.name = "ModelWheel_%s" % slot
 		add_child(pivot)
 		pivot.position = center
+		# pivot：懸吊 + 轉向；roll：滾動（只有輪胎、輪圈、碟盤）
+		var roll := Node3D.new()
+		roll.name = "Roll"
+		pivot.add_child(roll)
 		var inst := MeshInstance3D.new()
-		inst.mesh = wheel_mesh
-		pivot.add_child(inst)
+		inst.name = "Wheel"
+		inst.mesh = _mesh_from_parts(parts[slot], center)
+		roll.add_child(inst)
+		if carriers.has(slot):
+			var carrier := MeshInstance3D.new()
+			carrier.name = "Upright"
+			carrier.mesh = _mesh_from_parts(carriers[slot], center)
+			pivot.add_child(carrier)
 		var wheel_node := _car.get_node_or_null(slot) as Node3D if _car else null
 		var spin := wheel_node.get_node_or_null("Spin") as Node3D if wheel_node else null
-		_wheels.append({"pivot": pivot, "node": wheel_node, "spin": spin, "rest_center": center})
+		_wheels.append({"pivot": pivot, "roll": roll, "node": wheel_node, "spin": spin, "rest_center": center})
+
+
+func _box_of_parts(list: Array) -> AABB:
+	var box := AABB()
+	var first := true
+	for p in list:
+		var verts: PackedVector3Array = p.arrays[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			if first:
+				box = AABB(v, Vector3.ZERO)
+				first = false
+			else:
+				box = box.expand(v)
+	return box
+
+
+## 頂點移到以 center 為原點，合成一個網格。
+func _mesh_from_parts(list: Array, center: Vector3) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	for p in list:
+		var arrays: Array = p.arrays
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in verts.size():
+			verts[i] -= center
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		m.surface_set_material(m.get_surface_count() - 1, p.material)
+	return m
+
+
+## 轉向組件的範圍：以輪軸（X 軸）為中心、半徑 = 輪胎半徑的圓柱，
+## 橫向從輪胎外側一路到輪胎內側再往車身內縮 carrier_inboard_margin。
+func _carrier_zone(slot: String, box: AABB) -> Dictionary:
+	var center := box.get_center()
+	var radius := maxf(box.size.y, box.size.z) * 0.5
+	var lo := box.position.x
+	var hi := box.end.x
+	var margin := carrier_inboard_margin
+	if slot.ends_with("L"):   # 左輪在 -X，內側是 +X
+		hi += margin
+		lo -= 0.02
+	else:
+		lo -= margin
+		hi += 0.02
+	return {"center": center, "radius": radius, "lo": lo, "hi": hi}
+
+
+func _in_zone(p: Vector3, z: Dictionary) -> bool:
+	if p.x < z.lo or p.x > z.hi:
+		return false
+	var c: Vector3 = z.center
+	return Vector2(p.y - c.y, p.z - c.z).length() <= z.radius
+
+
+## 三個頂點都在某前輪範圍內的三角形切成該輪的轉向組件（頂點轉到本節點座標），
+## 其餘留在原網格（原座標）的 "" 這一份。沒有任何三角形落在範圍內時回傳空字典。
+func _carve_carriers(src: Array, xf: Transform3D, zones: Dictionary) -> Dictionary:
+	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var count := verts.size()
+	var pos := PackedVector3Array()
+	pos.resize(count)
+	for i in count:
+		pos[i] = xf * verts[i]
+	var indices := PackedInt32Array()
+	if src[Mesh.ARRAY_INDEX] != null:
+		indices = src[Mesh.ARRAY_INDEX]
+	if indices.is_empty():
+		indices.resize(count)
+		for i in count:
+			indices[i] = i
+	var lists := {"": PackedInt32Array()}
+	var any := false
+	for t in range(0, indices.size() - 2, 3):
+		var key := ""
+		for slot in zones:
+			var z: Dictionary = zones[slot]
+			if _in_zone(pos[indices[t]], z) and _in_zone(pos[indices[t + 1]], z) and _in_zone(pos[indices[t + 2]], z):
+				key = slot
+				any = true
+				break
+		if not lists.has(key):
+			lists[key] = PackedInt32Array()
+		var l: PackedInt32Array = lists[key]
+		l.append(indices[t])
+		l.append(indices[t + 1])
+		l.append(indices[t + 2])
+		lists[key] = l
+	if not any:
+		return {}
+	var result := {}
+	var nbasis := xf.basis.orthonormalized()
+	for key in lists:
+		var tris: PackedInt32Array = lists[key]
+		if tris.is_empty():
+			continue
+		if key == "":
+			result[key] = _subset_arrays(src, verts, Basis.IDENTITY, tris)
+		else:
+			result[key] = _subset_arrays(src, pos, nbasis, tris)
+	return result
 
 
 ## 依每個三角形重心的前後 / 左右，把一個表面切成四份（頂點轉到本節點座標）。
@@ -294,15 +439,6 @@ func _subset_arrays(src: Array, pos: PackedVector3Array, nbasis: Basis, tris: Pa
 	return out
 
 
-## 複製一個只含 keep 表面的網格（保留材質）。
-func _mesh_with_surfaces(mi: MeshInstance3D, mesh: ArrayMesh, keep: Array[int]) -> ArrayMesh:
-	var m := ArrayMesh.new()
-	for s in keep:
-		m.add_surface_from_arrays(mesh.surface_get_primitive_type(s), mesh.surface_get_arrays(s))
-		m.surface_set_material(m.get_surface_count() - 1, mi.get_active_material(s))
-	return m
-
-
 func _process(_delta: float) -> void:
 	if _wheels.is_empty():
 		return
@@ -319,4 +455,5 @@ func _process(_delta: float) -> void:
 		var travel := spin.position.y + rest
 		var pivot := w.pivot as Node3D
 		pivot.position = (w.rest_center as Vector3) + Vector3(0.0, travel, 0.0)
-		pivot.basis = Basis(Vector3.UP, node.rotation.y) * Basis(Vector3.RIGHT, spin.rotation.x)
+		pivot.basis = Basis(Vector3.UP, node.rotation.y)
+		(w.roll as Node3D).basis = Basis(Vector3.RIGHT, spin.rotation.x)
