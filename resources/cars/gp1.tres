@@ -6,7 +6,10 @@
 [resource]
 script = ExtResource("1")
 id = "gp1"
-display_name = "APEX GP-1"
+display_name = "RED BULL RB22"
 tagline = "Balanced all-rounder, the reference car"
-livery = Color(0.86, 0.04, 0.05, 1)
+livery = Color(0.07, 0.11, 0.36, 1)
 setup = ExtResource("2")
+model_yaw_degrees = 180.0
+model_path = "res://assets/cars/2026_redbull_rb22/scene.gltf"
+model_credit = "\"2026 Redbull RB22\" by Dave Love SketchFab (CC BY 4.0)"

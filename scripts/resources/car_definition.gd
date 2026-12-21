@@ -10,6 +10,12 @@ extends Resource
 ## 方塊車身的主色（使用外部 3D 模型時不套用）
 @export var livery := Color(0.86, 0.04, 0.05)
 @export var setup: CarSetup
+## 外部 3D 模型（glTF / GLB）；空字串 = 使用方塊車身
+@export_file("*.glb", "*.gltf", "*.tscn", "*.scn") var model_path := ""
+## 模型車頭沒朝 -Z 時的修正角度
+@export var model_yaw_degrees := 0.0
+## 模型作者標示（CC BY 授權要求）
+@export var model_credit := ""
 
 
 ## 估算極速用的「功率 / 風阻」比。

@@ -6,7 +6,10 @@
 [resource]
 script = ExtResource("1")
 id = "ld3"
-display_name = "ARROW LD-3"
+display_name = "MERCEDES W17"
 tagline = "Low drag: highest top speed, nervous in fast corners"
-livery = Color(0.05, 0.62, 0.42, 1)
+livery = Color(0.0, 0.63, 0.56, 1)
 setup = ExtResource("2")
+model_yaw_degrees = 180.0
+model_path = "res://assets/cars/2026_mercedes_w17/scene.gltf"
+model_credit = "\"2026 Mercedes W17\" by Dave Love SketchFab (CC BY 4.0)"

@@ -6,7 +6,10 @@
 [resource]
 script = ExtResource("1")
 id = "pu4"
-display_name = "TITAN PU-4"
+display_name = "AUDI R26"
 tagline = "Strongest power unit: brutal exits, easy to spin"
-livery = Color(0.95, 0.5, 0.05, 1)
+livery = Color(0.62, 0.64, 0.67, 1)
 setup = ExtResource("2")
+model_yaw_degrees = 180.0
+model_path = "res://assets/cars/2026_audi_r26/scene.gltf"
+model_credit = "\"2026 Audi R26\" by Dave Love SketchFab (CC BY 4.0)"
