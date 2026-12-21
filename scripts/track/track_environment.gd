@@ -96,11 +96,13 @@ func dist_to_track(p: Vector2, limit := 120.0) -> float:
 	return sqrt(best)
 
 
-## 在進度 progress 處的位置 / 前方 / 右方（俯視 2D）與路面高度。
+## 在進度 progress 處的位置 / 前方 / 右方（俯視 2D）、路面中心高度、側傾造成的橫向坡度。
 func _frame2(progress: float) -> Array:
 	var t := track.transform_at_progress(progress)
 	var fwd := -t.basis.z
-	return [Vector2(t.origin.x, t.origin.z), Vector2(fwd.x, fwd.z).normalized(), Vector2(t.basis.x.x, t.basis.x.z).normalized(), t.origin.y]
+	var r := t.basis.x
+	var slope := r.y / maxf(Vector2(r.x, r.z).length(), 0.01)
+	return [Vector2(t.origin.x, t.origin.z), Vector2(fwd.x, fwd.z).normalized(), Vector2(r.x, r.z).normalized(), t.origin.y, slope]
 
 
 func _turn_rate(progress: float) -> float:
@@ -181,7 +183,11 @@ func ground_height(p: Vector2) -> float:
 ## 2. 細網格：賽道附近（到護牆外一點）直接用最近中心線的高度（略低於路面），
 ##    再往外平滑過渡到粗網格。
 func _build_heightmap() -> void:
-	var pts := track.centerline_3d(3.0)
+	var cl := track.centerline_banked(3.0)
+	var pts: PackedVector3Array = cl[0]
+	var rights: PackedVector2Array = cl[1]
+	var slopes: PackedFloat32Array = cl[2]
+	var edge := track.surface_edge
 	_mean_h = 0.0
 	for p in pts:
 		_mean_h += p.y
@@ -229,7 +235,7 @@ func _build_heightmap() -> void:
 	var blend := band + 40.0
 	# 路面 / 緩衝區周圍一格內若有「另一段」賽道（髮夾彎、立體交叉），取兩段中較低的高度，
 	# 地形才不會從較低那段的路面冒出來。同一段前後的點不算（否則坡道旁的地形會被壓低成溝）。
-	var zone := maxf(track.road_half_width + track.runoff_width + Track.RUNOFF_RAMP, track.wall_offset + 0.3) + TERRAIN_STEP * 1.5
+	var zone := track.surface_edge + TERRAIN_STEP * 1.5
 	var zone2 := zone * zone
 	var n := _hm_w * _hm_d
 	var near_d := PackedFloat32Array()
@@ -255,7 +261,12 @@ func _build_heightmap() -> void:
 				var k := j * _hm_w + i
 				if d < near_d[k]:
 					near_d[k] = d
-					near_h[k] = p.y
+					# 側傾：路面橫向有坡度，到路面外緣為止跟著斜，再往外維持外緣高度
+					var lat := dx * rights[si].x + dz * rights[si].y
+					near_h[k] = p.y + clampf(lat, -edge, edge) * slopes[si]
+					# 側傾越大，網格內插誤差越大：路面正下方的地形再壓低一點
+					if absf(lat) < edge - 1.0:
+						near_h[k] -= absf(slopes[si]) * 3.0
 					near_i[k] = si
 	var m := pts.size()
 	var same := int((zone + 5.0) / 3.0)  # 沿線比 zone 還近的點，平面距離一定也在 zone 內 → 視為同一段
@@ -269,11 +280,14 @@ func _build_heightmap() -> void:
 			for i in range(maxi(gi - rz, 0), mini(gi + rz + 1, _hm_w)):
 				var dx := _hm_origin.x + i * TERRAIN_STEP - p.x
 				var k := j * _hm_w + i
-				if dx * dx + dz * dz >= zone2 or p.y >= zone_h[k]:
+				if dx * dx + dz * dz >= zone2:
+					continue
+				var hb := p.y + clampf(dx * rights[si].x + dz * rights[si].y, -edge, edge) * slopes[si]
+				if hb >= zone_h[k]:
 					continue
 				var di := absi(si - near_i[k])
 				if mini(di, m - di) > same:
-					zone_h[k] = p.y
+					zone_h[k] = hb
 
 	_hm.resize(n)
 	for j in _hm_d:
@@ -388,14 +402,16 @@ func _build_walls() -> void:
 			var f: Array = _frame2(i * step)
 			var p_in: Vector2 = f[0] + f[2] * side * off
 			var p_out: Vector2 = f[0] + f[2] * side * (off + thick)
+			# 牆底高度 = 該處路面 / 地形高度（含側傾）
+			var wall_y: float = f[3] + clampf(side * off, -track.surface_edge, track.surface_edge) * f[4]
 			var ok := dist_to_track(p_in, off + 2.0) >= off - 0.4
 			if ok and prev_ok and prev_in.distance_to(p_in) < step * 3.0:
 				var col: Color = palette[int(i * step / 8.0) % palette.size()]
-				_wall_segment(st, prev_in, p_in, prev_out, p_out, prev_y, f[3], h, col)
+				_wall_segment(st, prev_in, p_in, prev_out, p_out, prev_y, wall_y, h, col)
 			prev_ok = ok
 			prev_in = p_in
 			prev_out = p_out
-			prev_y = f[3]
+			prev_y = wall_y
 	st.generate_normals()
 	var mesh := st.commit()
 	if mesh.get_surface_count() == 0:

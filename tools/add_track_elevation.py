@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""替每條真實賽道加上高低起伏（elevation 欄位）。
+"""替每條真實賽道加上高低起伏（elevation 欄位）與真實的大角度傾斜彎（banking 欄位）。
 
 高度來源：AWS Terrain Tiles（Mapzen terrarium，公開資料，綜合 SRTM / 3DEP / 各國 DEM），
 沿賽道中心線每 ELEV_STEP 公尺取樣，再濾掉建築 / 樹木等雜訊並限制坡度。
@@ -34,6 +34,12 @@ RELIEF_SCALE = {"sg-2008": 0.3}
 BRIDGES = {"jp-1962": "later"}
 BRIDGE_CLEARANCE = 8.0   # 橋面比下方路面高多少（公尺）
 BRIDGE_RAMP = 170.0      # 從交叉點往兩邊多長內爬升 / 下降完（公尺）
+# 真實的大角度傾斜彎（遊戲另外會替所有彎道自動加 0~3° 的小側傾）。
+# (從起終點算起第幾個彎，-1 = 最後一個彎, 角度°)
+BANKED = {
+    "nl-1948": [(3, 19.0), (-1, 18.0)],   # Zandvoort：Hugenholtzbocht、Arie Luyendykbocht
+}
+BANK_RAMP = 40.0         # 側傾進出的漸變長度（公尺）
 TILE_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 CACHE = os.path.join(os.environ.get("TMPDIR", "/tmp"), "terrarium_cache")
 
@@ -262,6 +268,66 @@ def add_bridges(h, pts, which):
     return h
 
 
+def find_corners(pts, count):
+    """回傳 [(開始 s, 結束 s, 方向)]，依行駛順序；曲率半徑 < 150 m 的連續路段算一個彎。"""
+    rs, total = uniform_samples(pts, count)
+    n = len(rs)
+    step = total / n
+
+    def heading(i):
+        p, q = rs[(i - 1) % n], rs[(i + 1) % n]
+        return math.atan2(q[1] - p[1], q[0] - p[0])
+
+    k = []
+    for i in range(n):
+        d = (heading(i + 1) - heading(i - 1) + math.pi) % (2 * math.pi) - math.pi
+        k.append(d / (2 * step))
+    k = _gauss_filter(k, 2)
+    corners = []
+    inside = False
+    start = 0
+    for i in range(n):
+        on = abs(k[i]) > 1 / 150
+        if inside and (not on or k[i] * k[start] < 0):
+            inside = False
+            corners.append((start * step, i * step, "R" if k[start] > 0 else "L"))
+        if on and not inside:
+            inside = True
+            start = i
+    return corners, total
+
+
+def bank_profile(pts, count, spec):
+    """各樣本點的側傾角度（°，朝彎內）；不在指定彎道的地方為 0。"""
+    corners, total = find_corners(pts, count)
+    step = total / count
+    out = [0.0] * count
+    for idx, deg in spec:
+        s0, s1, d = corners[idx - 1] if idx > 0 else corners[idx]
+        for i in range(count):
+            s = i * step
+            # 環狀距離：彎道區間內 = 1，前後 BANK_RAMP 內餘弦漸變
+            if s0 <= s <= s1:
+                w = 1.0
+            else:
+                gap = min((s0 - s) % total, (s - s1) % total)
+                w = 0.5 + 0.5 * math.cos(math.pi * gap / BANK_RAMP) if gap < BANK_RAMP else 0.0
+            out[i] = max(out[i], deg * w)
+        print(f"    第 {idx} 個彎（{d}，{s0:.0f}~{s1:.0f} m）側傾 {deg:.0f}°")
+    return out
+
+
+def write_banking(tres_path, values):
+    text = open(tres_path, encoding="utf-8").read()
+    line = "banking = PackedFloat32Array(" + ", ".join(f"{v:.1f}" for v in values) + ")"
+    if re.search(r"^banking = .*$", text, flags=re.M):
+        text = re.sub(r"^banking = .*$", line, text, flags=re.M)
+    else:
+        text = re.sub(r"^(elevation = .*)$", lambda m: m.group(1) + "\n" + line, text, count=1, flags=re.M)
+    with open(tres_path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def test_profile(tres_path):
     pts, text = read_points(tres_path)
     _, total = conv.resample(pts, 1.0)
@@ -297,6 +363,8 @@ def main(src):
             h = level_close_sections(h, pts, conv.TRACKS[tid][2] + 3.0)
         h = [v - h[0] for v in h]  # 起終點 = 0 m
         write_elevation(path, text, h)
+        if tid in BANKED:
+            write_banking(path, bank_profile(pts, len(h), BANKED[tid]))
         grades = [abs(h[(i + 1) % len(h)] - h[i]) / step for i in range(len(h))]
         print(f"{tid:8s} 原始 {min(raw):6.1f}~{max(raw):6.1f} m  →  高低差 {max(h) - min(h):5.1f} m, 最大坡度 {max(grades) * 100:4.1f}%")
     test_profile(os.path.join(conv.OUT, "test_circuit.tres"))

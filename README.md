@@ -32,7 +32,10 @@ The menu has the 24 real circuits of the 2026 calendar plus one test circuit.
   For example Spa ≈ 105 m, Austria 63 m, Monaco 48 m, Suzuka 43 m, Interlagos 43 m, Monza 17 m.
   - To regenerate: `python3 tools/add_track_elevation.py f1-circuits.geojson` (needs Pillow; only rewrites the `elevation` line).
   - Suzuka's crossover is a real bridge (the west straight passes over). Singapore's DEM picks up rooftops, so its relief is scaled down.
-  - The road pitches with the slope but has no banking. The surrounding terrain is interpolated from the track heights, and grandstands, buildings and trees sit on it.
+  - The surrounding terrain is interpolated from the track heights, and grandstands, buildings and trees sit on it.
+- Banking: every corner on permanent circuits gets 0–3° of camber into the corner, scaled by curvature (street circuits get none).
+  Real banked corners are listed in `BANKED` in `tools/add_track_elevation.py` and stored as `banking` in the `.tres`:
+  Zandvoort's Hugenholtzbocht (19°) and Arie Luyendykbocht (18°).
 - Surroundings are generated procedurally by style, not copies of real buildings:
   - Permanent circuits: grass, run-off, barriers, trees
   - Street circuits: concrete walls hugging the road and city buildings along the track
