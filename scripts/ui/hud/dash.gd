@@ -1,6 +1,6 @@
 class_name HudDash
 extends Control
-## 底部中央儀表：轉速燈條、TC 指示、時速、油門 / 煞車條、檔位方塊、煞車平衡、Delta。
+## 底部中央儀表：轉速燈條、TC 指示、驅動 / 輪胎、時速、油門 / 煞車條、檔位方塊、煞車平衡、Delta。
 
 var car: CarController
 var timer: LapTimer
@@ -53,6 +53,12 @@ func _draw() -> void:
 	draw_string(wide, icon_c + Vector2(-26, 6), "TC", HORIZONTAL_ALIGNMENT_CENTER, 52, 15, UiStyle.LIME if cutting else (UiStyle.TEXT if tc_on else UiStyle.TEXT_FAINT))
 	draw_string(mono, Vector2(110, 84), str(car.tc_level) if tc_on else I18n.t("OFF"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiStyle.TEXT if tc_on else UiStyle.TEXT_DIM)
 	draw_string(wide, Vector2(110, 110), car.setup.drivetrain_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
+	# 輪胎配方（彩色胎圈 + 字母）
+	if car.tyre:
+		var tc := Vector2(166, 105)
+		draw_circle(tc, 12, Color(0, 0, 0, 0.45))
+		draw_arc(tc, 10, 0, TAU, 24, car.tyre.color, 3.0, true)
+		draw_string(wide, tc + Vector2(-12, 4.5), car.tyre.letter, HORIZONTAL_ALIGNMENT_CENTER, 24, 12, car.tyre.color)
 	draw_line(Vector2(190, 44), Vector2(190, 136), UiStyle.LINE, 1.0)
 
 	# 時速

@@ -23,8 +23,30 @@ const ZH := {
 	"  ·  NIGHT RACE": "  ·  夜賽",
 	"RWD · rear-wheel drive (higher top speed, easier to spin)": "RWD 後驅（極速高、易甩尾）",
 	"AWD · all-wheel drive (stable on exit, more grip on grass)": "AWD 四驅（出彎穩、草地抓地好）",
-	"↑↓ SELECT · ENTER / A START · X DRIVETRAIN · F2 LANGUAGE · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)":
-		"↑↓ 選擇 · ENTER / A 開始 · X 驅動方式 · F2 語言 · 賽道資料：BACINGER/F1-CIRCUITS (MIT)",
+	"↑↓ SELECT · ENTER / A NEXT · F2 LANGUAGE · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)":
+		"↑↓ 選擇 · ENTER / A 下一步 · F2 語言 · 賽道資料：BACINGER/F1-CIRCUITS (MIT)",
+	"NEXT  ▶": "下一步  ▶",
+	# Pre-race setup (car & tyres)
+	"PRE-RACE SETUP": "賽前設定",
+	"TYRES": "輪胎配方",
+	"◀  BACK": "◀  返回",
+	"↑↓ CAR · ←→ TYRES · X DRIVETRAIN · ENTER / A START · ESC / B BACK · F2 LANGUAGE":
+		"↑↓ 選車 · ←→ 輪胎 · X 驅動方式 · ENTER / A 開始 · ESC / B 返回 · F2 語言",
+	"TOP SPEED": "極速",
+	"CORNERING": "過彎",
+	"ACCELERATION": "加速",
+	"TYRE GRIP  μ %.2f × %.3f = %.2f": "輪胎抓地力  μ %.2f × %.3f = %.2f",
+	"WORKING RANGE  %s  ·  WEAR ×%.2f": "工作溫度  %s  ·  磨耗 ×%.2f",
+	"SOFT": "軟胎",
+	"MEDIUM": "中性胎",
+	"HARD": "硬胎",
+	"Most grip and quick to warm up, but wears fast and lets go suddenly": "抓地力最高、升溫快，但磨耗快、超過極限時掉得突然",
+	"The balance between grip, warm-up and tyre life": "抓地力、升溫與壽命之間的平衡",
+	"Least grip and slow to warm up, but lasts longest and slides progressively": "抓地力最低、升溫慢，但最耐用、滑動時比較好救",
+	"Balanced all-rounder, the reference car": "全方位均衡的基準車",
+	"High downforce: quick in corners, slower on straights": "高下壓力：過彎快、直線較慢",
+	"Low drag: highest top speed, nervous in fast corners": "低風阻：極速最高、高速彎較不穩",
+	"Strongest power unit: brutal exits, easy to spin": "動力最強：出彎猛烈、容易甩尾",
 	# Loading
 	"  DESKTOP FORMULA RACING PROTOTYPE": "  桌面方程式賽車原型",
 	"Loading": "載入中",

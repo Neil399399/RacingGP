@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TyreCompound" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/tyre_compound.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "soft"
+display_name = "SOFT"
+letter = "S"
+color = Color(1, 0.17, 0.24, 1)
+description = "Most grip and quick to warm up, but wears fast and lets go suddenly"
+grip_coef = 1.035
+peak_slip_scale = 0.93
+slide_grip_offset = -0.05
+optimal_temp_c = 95.0
+temp_window_c = 15.0
+heat_gain = 1.15
+wear_rate = 1.6
