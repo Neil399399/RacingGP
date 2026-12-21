@@ -92,6 +92,7 @@ func _autopilot() -> void:
 	if _stuck_time > 4.0:
 		_stuck_time = 0.0
 		resets += 1
+		print("  RESET at prog %.0f (pos %s, up %s, wheels grounded %d)" % [p, car.global_position, car.global_basis.y.snappedf(0.01), car._wheels.filter(func(w): return w.grounded).size()])
 		car.teleport(track.reset_transform_near(car.global_position))
 	var look := clampf(car.speed_kmh * 0.12, 8.0, 30.0)
 	var aim := track.transform_at_progress(p + look).origin
