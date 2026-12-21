@@ -4,24 +4,32 @@ extends CanvasLayer
 ## 2. 載入完成後先把場景加入樹，但車輛凍結、Loading 畫面蓋在最上層
 ## 3. 把場景用到的所有材質貼到攝影機前的小 Quad 上、複製所有粒子並發射，
 ##    連續渲染數幀 → 著色器 / 管線在 Loading 期間編譯完成，進賽道第一幀不掉幀
-## 4. 移除預熱物件、切換 current_scene、開始倒數
+## 4. 顯示「按任意鍵進入賽道」，按下後移除預熱物件、切換 current_scene、開始起跑燈
 
 @export_file("*.tscn") var target_scene := "res://scenes/race.tscn"
 ## 預熱時連續渲染的幀數
 @export var warmup_frames := 8
 
-@onready var bar: ProgressBar = %ProgressBar
-@onready var status: Label = %Status
+var status: Label
+var pct_label: Label
+var pct_right: Label
+var bar: Control
+var dots: Control
+var enter_box: Control
+var footer: Label
+var map: TrackMap
+var def: TrackDefinition
+var _scene: Node
 
-enum Phase { LOADING, WARMUP, DONE, FAILED }
+enum Phase { LOADING, WARMUP, READY, DONE, FAILED }
 var _phase := Phase.LOADING
 var _progress: Array = []
 var _shown := 0.0
 
 
 func _ready() -> void:
-	var t := GameState.get_selected_track()
-	%Title.text = t.display_name.to_upper() if t else "RACING GP"
+	def = GameState.get_selected_track()
+	_build_ui()
 	var err := ResourceLoader.load_threaded_request(target_scene, "", true)
 	if err != OK:
 		_fail("無法開始載入：%s" % error_string(err))
@@ -33,9 +41,9 @@ func _process(delta: float) -> void:
 	var st := ResourceLoader.load_threaded_get_status(target_scene, _progress)
 	match st:
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			_set_progress(_progress[0] * 70.0, "載入賽道與賽車…")
+			_set_progress(_progress[0] * 70.0, "Loading circuit")
 		ResourceLoader.THREAD_LOAD_LOADED:
-			_set_progress(70.0, "預熱著色器與粒子…")
+			_set_progress(70.0, "Warming up shaders")
 			_phase = Phase.WARMUP
 			_warmup_and_start()
 		ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -44,8 +52,11 @@ func _process(delta: float) -> void:
 
 func _set_progress(value: float, text: String) -> void:
 	_shown = maxf(_shown, value)
-	bar.value = _shown
+	pct_label.text = "%d%%" % int(_shown)
+	pct_right.text = "%d%%" % int(_shown)
 	status.text = text
+	bar.queue_redraw()
+	dots.queue_redraw()
 
 
 func _fail(msg: String) -> void:
@@ -56,7 +67,7 @@ func _fail(msg: String) -> void:
 
 func _warmup_and_start() -> void:
 	var packed := ResourceLoader.load_threaded_get(target_scene) as PackedScene
-	status.text = "生成賽道與周邊環境…"
+	status.text = "Building circuit & surroundings"
 	await get_tree().process_frame  # 先畫出文字，再做較重的生成
 	await get_tree().process_frame
 	var scene := packed.instantiate()
@@ -102,15 +113,139 @@ func _warmup_and_start() -> void:
 		# 每個 process_frame 之後引擎都會繪製一幀；不用 frame_post_draw，
 		# 因為在 headless / 視窗最小化時它可能不會觸發
 		await get_tree().process_frame
-		_set_progress(70.0 + 30.0 * float(f + 1) / warmup_frames, "預熱著色器與粒子… (%d 材質, %d 粒子)" % [materials.size(), particles.size()])
+		_set_progress(70.0 + 30.0 * float(f + 1) / warmup_frames, "Warming up shaders · %d materials · %d particle systems" % [materials.size(), particles.size()])
 
 	warm.queue_free()
-	await get_tree().process_frame
-	get_tree().current_scene = scene
+	_scene = scene
+	var track := scene.get_node_or_null(^"Track") as Track
+	if track:
+		footer.text = "%s, %.2f km, %d turns" % [def.display_name, track.length / 1000.0, track.corners.size()]
+	_set_progress(100.0, "Ready")
+	enter_box.visible = true
+	_phase = Phase.READY
+
+
+func _input(event: InputEvent) -> void:
+	if _phase != Phase.READY:
+		return
+	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo) \
+		or (event is InputEventJoypadButton and event.pressed) \
+		or (event is InputEventMouseButton and event.pressed)
+	if not pressed:
+		return
+	get_viewport().set_input_as_handled()
 	_phase = Phase.DONE
-	if scene.has_method(&"begin"):
-		scene.begin()
+	get_tree().current_scene = _scene
+	if _scene.has_method(&"begin"):
+		_scene.begin()
 	queue_free()
+
+
+# ---------------------------------------------------------------- 介面
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.color = UiStyle.BG
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	map = TrackMap.new()
+	map.glow = true
+	map.line_width = 9.0
+	map.padding = 40.0
+	map.set_anchors_preset(Control.PRESET_FULL_RECT)
+	map.anchor_left = 0.5
+	map.offset_top = 120
+	map.offset_bottom = -170
+	map.offset_right = -100
+	bg.add_child(map)
+	if def:
+		map.set_points(def.points)
+
+	var col := VBoxContainer.new()
+	col.position = Vector2(144, 150)
+	col.custom_minimum_size = Vector2(620, 0)
+	col.add_theme_constant_override(&"separation", 18)
+	bg.add_child(col)
+
+	var brand := HBoxContainer.new()
+	brand.add_theme_constant_override(&"separation", 0)
+	brand.add_child(UiStyle.label("RACING", UiStyle.display(), 64, UiStyle.TEXT))
+	brand.add_child(UiStyle.label("GP", UiStyle.display(), 64, UiStyle.LIME))
+	col.add_child(brand)
+	var sub := HBoxContainer.new()
+	sub.add_theme_constant_override(&"separation", 6)
+	for c in [UiStyle.LIME, UiStyle.CYAN, UiStyle.RED]:
+		var dash := ColorRect.new()
+		dash.color = c
+		dash.custom_minimum_size = Vector2(16, 4)
+		dash.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sub.add_child(dash)
+	sub.add_child(UiStyle.label("  DESKTOP FORMULA RACING PROTOTYPE", UiStyle.mono_wide(), 13, UiStyle.TEXT_DIM))
+	col.add_child(sub)
+
+	pct_label = UiStyle.label("0%", UiStyle.display(), 180, UiStyle.TEXT)
+	col.add_child(pct_label)
+
+	dots = Control.new()
+	dots.custom_minimum_size = Vector2(230, 84)
+	dots.draw.connect(_draw_dots)
+	col.add_child(dots)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 40)
+	col.add_child(spacer)
+	var row := HBoxContainer.new()
+	status = UiStyle.label("Loading", UiStyle.body(), 18)
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(status)
+	pct_right = UiStyle.label("0%", UiStyle.mono(), 14)
+	row.add_child(pct_right)
+	col.add_child(row)
+	bar = Control.new()
+	bar.custom_minimum_size = Vector2(620, 8)
+	bar.draw.connect(func():
+		UiStyle.draw_round_rect(bar, Rect2(Vector2.ZERO, bar.size), Color(1, 1, 1, 0.08), 4)
+		UiStyle.draw_round_rect(bar, Rect2(Vector2.ZERO, Vector2(bar.size.x * _shown / 100.0, bar.size.y)), UiStyle.GREEN, 4))
+	col.add_child(bar)
+
+	enter_box = VBoxContainer.new()
+	enter_box.visible = false
+	enter_box.add_child(UiStyle.label("PRESS ANY KEY TO ENTER THE TRACK", UiStyle.display(), 40, UiStyle.LIME))
+	enter_box.add_child(UiStyle.label("任意鍵、滑鼠點擊或手把按鍵", UiStyle.body(), 16, UiStyle.TEXT_DIM))
+	col.add_child(enter_box)
+
+	var line := ColorRect.new()
+	line.color = UiStyle.LINE
+	line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	line.offset_left = 144
+	line.offset_right = -144
+	line.offset_top = -96
+	line.offset_bottom = -95
+	bg.add_child(line)
+	footer = UiStyle.label("", UiStyle.body(), 16, UiStyle.TEXT_DIM)
+	footer.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	footer.offset_left = 144
+	footer.offset_top = -78
+	footer.offset_bottom = -50
+	footer.offset_right = 1200
+	bg.add_child(footer)
+	if def:
+		footer.text = "%s, %.2f km" % [def.display_name, def.official_length_m / 1000.0]
+
+
+## 2 x 5 的進度燈（依載入進度亮起）。
+func _draw_dots() -> void:
+	UiStyle.draw_round_rect(dots, Rect2(Vector2.ZERO, dots.size), Color(1, 1, 1, 0.05), 42, UiStyle.LINE)
+	var lit := int(_shown / 10.0)
+	for i in 10:
+		var col := i % 5
+		var row := i / 5
+		var on := col * 2 + row < lit
+		var c := Vector2(32 + col * 42, 28 + row * 28)
+		if on:
+			dots.draw_circle(c, 13, Color(UiStyle.GREEN, 0.18))
+		dots.draw_circle(c, 10, UiStyle.GREEN if on else Color(1, 1, 1, 0.08))
 
 
 func _collect(node: Node, materials: Dictionary, particles: Array[GPUParticles3D]) -> void:

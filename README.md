@@ -8,7 +8,7 @@ Formula 1 風格的桌面版 3D 賽車原型（Godot 4 · GDScript · Forward+�
 ## 執行
 
 1. 用 Godot 開啟 `project.godot`
-2. 按 F5：進入賽道選擇選單 → 選賽道與 RWD/AWD → Loading（背景載入 + 生成環境 + 著色器預熱）→ 倒數 3-2-1 開跑
+2. 按 F5：進入賽道選擇選單 → 選賽道與 RWD/AWD → Loading（背景載入 + 生成環境 + 著色器預熱）→ 按任意鍵進賽道 → 五燈起步（燈全亮後隨機延遲熄燈，熄燈才放開煞車）
 3. 比賽中按 Esc 暫停，再按 Backspace 回選單
 4. 也可以直接開 `scenes/race.tscn` 按 F6（使用測試賽道）
 
@@ -39,11 +39,25 @@ Formula 1 風格的桌面版 3D 賽車原型（Godot 4 · GDScript · Forward+�
 | RWD / AWD 切換 | X | X |
 | 追尾 / T-Cam 視角 | C | Y |
 | 重置到賽道上（本圈不計） | R | Back |
-| 轉向死區 −/+ | [ / ] | |
+| 電子設定分頁（TC / BIAS / DZ） | Tab | 按下右搖桿 |
+| 目前分頁數值 −/+ | [ / ]（或 - / =） | 十字鍵 ↓ / ↑ |
+| 煞車參考線開關 | L | |
+| HUD 顯示 / 隱藏 | H | |
 | 暫停 | Esc / P | Start |
 | 暫停中回選單 | Backspace | B |
 
 所有動作都在 `scripts/autoload/input_setup.gd` 以程式碼註冊，不需要在專案設定裡手動設定 InputMap。
+
+## 駕駛介面
+
+- 左上計時卡：本圈時間、S1/S2/S3（紫 = 個人最佳、綠 = 比上一圈快）、最佳圈 / 上一圈。
+- 上方 Delta 條：和最佳圈在同一位置的時間差（±1 秒刻度）。
+- 右上地圖：依三個分段上色、車輛位置、目前分段與下一個彎道編號（T1、T2…，依曲率自動偵測）。
+- 下方儀表：轉速燈條、TC 介入燈、車速、油門 / 煞車條、檔位、煞車配比、自排 / 手排、Delta。
+- 右下電子面板：TC 0–10、煞車配比 45–70%、轉向死區。
+- 賽道上的煞車參考線：綠 = 全油、紅 = 煞車區、黃 = 彎中（按 L 開關）。
+- 介面設計參考 [LibreCorsa](https://github.com/librecorsa/librecorsa) 的畫面風格，程式碼與素材全部自行重寫，沒有使用其 AGPL 程式碼或素材。
+- 字型：Saira、JetBrains Mono（SIL OFL，授權檔在 `ui/fonts/`）。
 
 ## 專案結構
 
@@ -57,11 +71,11 @@ scripts/
              track_environment.gd  依風格生成牆、看台、維修區、樹、建築、燈
   race/      race.gd、lap_timer.gd（單圈 / 最佳 / S1-S3）
   camera/    race_camera.gd   Chase Cam（速度 FOV）/ T-Cam
-  ui/        hud.gd、rpm_bar.gd
+  ui/        hud.gd、ui_style.gd（配色 / 字型）、track_map.gd、hud/（計時卡、Delta、地圖、儀表、電子面板、起步燈）
   resources/ car_setup.gd、input_settings.gd（自訂 Resource 類別）
 resources/   tracks/*.tres（賽道）、cars/f1_car_setup.tres、input/input_settings.tres、materials/
 tools/       convert_f1_circuits.py（GeoJSON → 賽道資源）
-ui/          hud.tscn
+ui/          hud.tscn、fonts/
 tests/       smoke_test.tscn（headless 自動駕駛跑圈）
 ```
 
@@ -69,7 +83,7 @@ tests/       smoke_test.tscn（headless 自動駕駛跑圈）
 
 **輸入**
 - 類比扳機直接當線性油門 / 煞車；油門再經過可調的踏板曲線（`CarSetup.throttle_curve`）方便出彎控油。
-- 死區設在 InputMap 動作上（Godot 會自動從死區邊緣重新縮放到 0~1），可在 `input_settings.tres` 或遊戲中 `[` `]` 調整。
+- 死區設在 InputMap 動作上（Godot 會自動從死區邊緣重新縮放到 0~1），可在 `input_settings.tres` 或遊戲中電子面板的 DZ 分頁調整。
 - 轉向速度隨車速變化：低速轉角大、轉得快；高速最大轉角收斂到約 4.5°，轉向速率也變慢。方向盤玩家把 `analog_steer_rate_multiplier` 設 0 即為直通。
 
 **車輛物理**（`car_controller.gd`，自訂 RigidBody3D，不用 VehicleBody3D）

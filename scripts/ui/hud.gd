@@ -1,107 +1,197 @@
 class_name Hud
 extends CanvasLayer
-## 桌面版 HUD：時速、檔位、RPM、單圈 / 最佳單圈、S1-S3 分段、狀態資訊。
-
-const PURPLE := Color(0.75, 0.35, 1.0)
-const GREEN := Color(0.2, 0.95, 0.35)
-const YELLOW := Color(1.0, 0.85, 0.2)
-const WHITE := Color(0.95, 0.95, 0.95)
-
-@onready var lap_label: Label = %LapLabel
-@onready var time_label: Label = %TimeLabel
-@onready var last_label: Label = %LastLabel
-@onready var best_label: Label = %BestLabel
-@onready var sector_labels: Array[Label] = [%S1Label, %S2Label, %S3Label]
-@onready var speed_label: Label = %SpeedLabel
-@onready var gear_label: Label = %GearLabel
-@onready var rpm_bar: RpmBar = %RpmBar
-@onready var drive_label: Label = %DriveLabel
-@onready var gearbox_label: Label = %GearboxLabel
-@onready var camera_label: Label = %CameraLabel
-@onready var deadzone_label: Label = %DeadzoneLabel
-@onready var fps_label: Label = %FpsLabel
-@onready var surface_label: Label = %SurfaceLabel
-@onready var center_label: Label = %CenterLabel
-@onready var toast_label: Label = %ToastLabel
-@onready var pause_panel: Control = %PausePanel
-@onready var hint_label: Label = %HintLabel
-@onready var minimap: TrackMap = %Minimap
+## 駕駛介面。版面以 1920x1080 設計（canvas_items 自動縮放）：
+## 左上計時卡、上方 Delta 條、右上地圖卡 + 狀態列、底部儀表、右下電子設定面板、左下按鍵提示。
 
 var car: CarController
 var timer: LapTimer
 var camera: RaceCamera
+
+var root: Control
+var timing: HudTimingCard
+var delta_bar: HudDeltaBar
+var map_card: HudMapCard
+var dash: HudDash
+var elec: HudElecPanel
+var hints: HudKeyHints
+var lights: HudStartLights
+var status_label: Label
+var center_label: Label
+var toast_panel: PanelContainer
+var toast_label: Label
+var warn_panel: PanelContainer
+var warn_label: Label
+var pause_layer: Control
 
 var _center_time := 0.0
 var _toast_time := 0.0
 var _fps_accum := 0.0
 
 
+func _ready() -> void:
+	layer = 10
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	timing = HudTimingCard.new()
+	_place(timing, Vector2(28, 28), Control.PRESET_TOP_LEFT)
+
+	delta_bar = HudDeltaBar.new()
+	_place(delta_bar, Vector2(-HudDeltaBar.W * 0.5, 28), Control.PRESET_CENTER_TOP)
+
+	map_card = HudMapCard.new()
+	_place(map_card, Vector2(-HudMapCard.W - 28, 28), Control.PRESET_TOP_RIGHT)
+
+	var status_panel := PanelContainer.new()
+	status_panel.add_theme_stylebox_override(&"panel", _pill_style(16))
+	status_panel.custom_minimum_size = Vector2(HudMapCard.W, 0)
+	_place(status_panel, Vector2(-HudMapCard.W - 28, 28 + HudMapCard.H + 10), Control.PRESET_TOP_RIGHT)
+	status_label = UiStyle.label("", UiStyle.mono_wide(), 13, UiStyle.TEXT_DIM)
+	status_panel.add_child(status_label)
+
+	dash = HudDash.new()
+	_place(dash, Vector2(-HudDash.W * 0.5, -HudDash.H - 28), Control.PRESET_CENTER_BOTTOM)
+
+	elec = HudElecPanel.new()
+	_place(elec, Vector2(-HudElecPanel.W - 28, -HudElecPanel.H - 28), Control.PRESET_BOTTOM_RIGHT)
+
+	hints = HudKeyHints.new()
+	_place(hints, Vector2(28, -52 - 28), Control.PRESET_BOTTOM_LEFT)
+
+	lights = HudStartLights.new()
+	lights.visible = false
+	_place(lights, Vector2(-HudStartLights.W * 0.5, 40), Control.PRESET_CENTER_TOP)
+
+	center_label = UiStyle.label("", UiStyle.display(), 72)
+	center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	center_label.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.7))
+	center_label.add_theme_constant_override(&"outline_size", 10)
+	center_label.custom_minimum_size = Vector2(1200, 0)
+	center_label.visible = false
+	_place(center_label, Vector2(-600, 250), Control.PRESET_CENTER_TOP)
+
+	toast_panel = PanelContainer.new()
+	toast_panel.add_theme_stylebox_override(&"panel", _pill_style(24))
+	toast_label = UiStyle.label("", UiStyle.body(), 22)
+	toast_panel.add_child(toast_label)
+	toast_panel.visible = false
+	_place(toast_panel, Vector2(0, 360), Control.PRESET_CENTER_TOP)
+
+	warn_panel = PanelContainer.new()
+	warn_panel.add_theme_stylebox_override(&"panel", _pill_style(24, Color(0.35, 0.03, 0.06, 0.9)))
+	warn_label = UiStyle.label("", UiStyle.mono_wide(), 18, UiStyle.TEXT)
+	warn_panel.add_child(warn_label)
+	warn_panel.visible = false
+	_place(warn_panel, Vector2(0, -HudDash.H - 28 - 70), Control.PRESET_CENTER_BOTTOM)
+
+	_build_pause()
+
+
+func _place(c: Control, offset: Vector2, preset: Control.LayoutPreset) -> void:
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(c)
+	c.set_anchors_preset(preset, true)
+	# 位移以錨點為基準
+	c.offset_left = offset.x
+	c.offset_top = offset.y
+	c.offset_right = offset.x + c.custom_minimum_size.x
+	c.offset_bottom = offset.y + c.custom_minimum_size.y
+
+
+func _pill_style(radius: int, color := UiStyle.PANEL) -> StyleBoxFlat:
+	var sb := UiStyle.panel(radius, color)
+	sb.content_margin_left = 22
+	sb.content_margin_right = 22
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	return sb
+
+
+func _build_pause() -> void:
+	pause_layer = ColorRect.new()
+	(pause_layer as ColorRect).color = Color(0.03, 0.035, 0.05, 0.75)
+	pause_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_layer.visible = false
+	root.add_child(pause_layer)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override(&"separation", 14)
+	pause_layer.add_child(box)
+	var title := UiStyle.label("PAUSED", UiStyle.display(), 96)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var sub := UiStyle.label("ESC  繼續      BACKSPACE  回選單      R  重置車輛", UiStyle.mono_wide(), 16, UiStyle.TEXT_DIM)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(sub)
+	box.position = Vector2(-box.get_combined_minimum_size().x * 0.5, -80)
+
+
 func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void:
 	car = p_car
 	timer = p_timer
 	camera = p_camera
-	timer.sector_completed.connect(_on_sector_completed)
+	timing.timer = timer
+	timing.car = car
+	delta_bar.timer = timer
+	map_card.setup(timer.track, timer, car)
+	dash.car = car
+	dash.timer = timer
+	elec.car = car
 	timer.lap_completed.connect(_on_lap_completed)
-	timer.timing_started.connect(_on_timing_started)
-	InputSetup.device_changed.connect(_update_hint)
-	_update_hint(InputSetup.last_device)
-	for l in sector_labels:
-		l.text = "--.---"
-		l.modulate = WHITE
-	var track := timer.track
-	minimap.set_points(track.centerline_2d(15.0))
 
 
-func show_center(text: String, duration: float) -> void:
+## 起跑燈：n = 0~5 亮幾組；n < 0 隱藏。
+func set_start_lights(n: int) -> void:
+	lights.visible = n >= 0
+	delta_bar.visible = n < 0
+	if n >= 0:
+		lights.set_lit(n)
+
+
+func show_center(text: String, duration: float, color := UiStyle.TEXT) -> void:
 	center_label.text = text
+	center_label.add_theme_color_override(&"font_color", color)
 	center_label.visible = true
 	_center_time = duration
 
 
 func toast(text: String) -> void:
 	toast_label.text = text
-	toast_label.visible = true
+	toast_panel.visible = true
+	toast_panel.reset_size()
+	toast_panel.offset_left = -toast_panel.size.x * 0.5
+	toast_panel.offset_right = toast_panel.size.x * 0.5
 	_toast_time = 1.8
 
 
 func set_paused(p: bool) -> void:
-	pause_panel.visible = p
+	pause_layer.visible = p
+
+
+func toggle_visible() -> void:
+	root.visible = not root.visible
 
 
 func _process(delta: float) -> void:
 	if car == null:
 		return
-	_set_text(speed_label, str(int(round(car.speed_kmh))))
-	_set_text(gear_label, "R" if car.gear < 0 else str(car.gear))
-	rpm_bar.rpm = car.rpm
-	var cp := car.global_position
-	minimap.set_car(Vector2(cp.x, cp.z))
-
-	if timer.state == LapTimer.State.RUNNING:
-		_set_text(lap_label, "LAP %d%s" % [timer.lap, "" if timer.lap_valid else "  ✕ INVALID"])
-		_set_text(time_label, LapTimer.format_time(timer.lap_time))
-		var cs := timer.current_sector
-		if cs < 3:
-			_set_text(sector_labels[cs], "%.1f" % timer.current_sector_time())
-	else:
-		_set_text(lap_label, "OUT LAP")
-		_set_text(time_label, "越過起點線開始計時")
-	_set_text(last_label, "LAST  " + LapTimer.format_time(timer.last_lap))
-	_set_text(best_label, "BEST  " + LapTimer.format_time(timer.best_lap))
-
-	_set_text(drive_label, "驅動  " + car.setup.drivetrain_name())
-	_set_text(gearbox_label, "變速  " + ("AUTO" if car.auto_gearbox else "MANUAL"))
-	_set_text(camera_label, "視角  " + camera.mode_name())
-	_set_text(deadzone_label, "死區  %.2f" % InputSetup.settings.steer_deadzone)
 	_fps_accum += delta
 	if _fps_accum > 0.25:
 		_fps_accum = 0.0
-		_set_text(fps_label, "%d FPS" % Engine.get_frames_per_second())
+		status_label.text = "%s · %s · %s · %d FPS" % [car.setup.drivetrain_name(), "AUTO" if car.auto_gearbox else "MANUAL", camera.mode_name(), Engine.get_frames_per_second()]
 
 	var off := car.wheels_off_track >= 2
-	surface_label.visible = off
+	warn_panel.visible = off
 	if off:
-		_set_text(surface_label, "草地！抓地力下降" if car.wheels_on_grass >= 2 else "緩衝區")
+		var txt := "GRASS · LOW GRIP" if car.wheels_on_grass >= 2 else ("SAND · LOW GRIP" if _on_sand() else "RUN-OFF")
+		if warn_label.text != txt:
+			warn_label.text = txt
+			warn_panel.reset_size()
+		warn_panel.offset_left = -warn_panel.size.x * 0.5
+		warn_panel.offset_right = warn_panel.size.x * 0.5
 
 	if _center_time > 0.0:
 		_center_time -= delta
@@ -110,40 +200,18 @@ func _process(delta: float) -> void:
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		if _toast_time <= 0.0:
-			toast_label.visible = false
+			toast_panel.visible = false
 
 
-func _set_text(l: Label, t: String) -> void:
-	if l.text != t:
-		l.text = t
-
-
-func _on_timing_started() -> void:
-	for l in sector_labels:
-		l.modulate = WHITE
-		l.text = "--.---"
-
-
-func _on_sector_completed(i: int, t: float, is_best: bool) -> void:
-	sector_labels[i].text = "%.3f" % t
-	sector_labels[i].modulate = PURPLE if is_best else YELLOW
-	if i < 2:
-		sector_labels[i + 1].modulate = WHITE
+func _on_sand() -> bool:
+	return timer.track and timer.track.def and timer.track.def.style == TrackDefinition.Style.DESERT
 
 
 func _on_lap_completed(lap_time: float, is_best: bool, valid: bool) -> void:
-	var msg := LapTimer.format_time(lap_time)
+	var msg := UiStyle.fmt_time(lap_time)
 	if not valid:
-		show_center(msg + "  (不計)", 2.0)
+		show_center(msg + "  INVALID", 2.0, UiStyle.RED)
 	elif is_best:
-		show_center("最佳單圈  " + msg, 2.5)
+		show_center("BEST LAP  " + msg, 2.5, UiStyle.PURPLE)
 	else:
 		show_center(msg, 2.0)
-	center_label.modulate = PURPLE if is_best else WHITE
-
-
-func _update_hint(kind: StringName) -> void:
-	if kind == InputSetup.JOYPAD:
-		hint_label.text = "RT 油門  LT 煞車  左搖桿 轉向  RB/LB 換檔  Y 視角  X 驅動  Back 重置  Start 暫停"
-	else:
-		hint_label.text = "W/↑ 油門  S/↓ 煞車  A D 轉向  E/Q 換檔  M 自/手排  C 視角  X 驅動  R 重置  [ ] 死區  Esc 暫停"

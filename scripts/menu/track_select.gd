@@ -15,6 +15,8 @@ var _tracks: Array[TrackDefinition] = []
 
 
 func _ready() -> void:
+	theme = UiStyle.menu_theme()
+	_style_static()
 	var catalog := GameState.get_catalog()
 	if catalog:
 		_tracks = catalog.tracks
@@ -36,16 +38,49 @@ func _ready() -> void:
 	list.grab_focus()
 
 
+func _style_static() -> void:
+	($Background as Panel).add_theme_stylebox_override(&"panel", UiStyle.panel(0, UiStyle.BG, false))
+	($Margin/VBox/HBox/Card as PanelContainer).add_theme_stylebox_override(&"panel", _card_style())
+	var title := $Margin/VBox/Title as Label
+	title.add_theme_font_override(&"font", UiStyle.display())
+	title.add_theme_color_override(&"font_color", UiStyle.TEXT)
+	title.text = "SELECT CIRCUIT"
+	name_label.add_theme_font_override(&"font", UiStyle.display())
+	name_label.add_theme_font_size_override(&"font_size", 44)
+	info_label.add_theme_font_override(&"font", UiStyle.mono_wide())
+	info_label.add_theme_font_size_override(&"font_size", 15)
+	info_label.add_theme_color_override(&"font_color", UiStyle.TEXT_DIM)
+	var hint := $Margin/VBox/Hint as Label
+	hint.add_theme_font_override(&"font", UiStyle.mono_wide())
+	hint.add_theme_font_size_override(&"font_size", 13)
+	hint.add_theme_color_override(&"font_color", UiStyle.TEXT_FAINT)
+	hint.text = "↑↓ SELECT · ENTER / A START · X DRIVETRAIN · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)"
+	start_button.text = "START  ▶"
+	start_button.add_theme_font_size_override(&"font_size", 28)
+	preview.glow = true
+	preview.line_width = 7.0
+
+
+func _card_style() -> StyleBoxFlat:
+	var sb := UiStyle.panel(22, UiStyle.PANEL_SOLID)
+	sb.content_margin_left = 32
+	sb.content_margin_right = 32
+	sb.content_margin_top = 28
+	sb.content_margin_bottom = 28
+	return sb
+
+
 func _show(i: int) -> void:
 	var t := _tracks[i]
 	preview.set_points(t.points)
 	name_label.text = t.display_name
 	var lines := PackedStringArray()
-	lines.append("%s · %s" % [t.location, t.country_code])
-	lines.append("長度  %.3f km" % (t.official_length_m / 1000.0))
+	lines.append("%s · %s" % [t.location.to_upper(), t.country_code])
+	lines.append("LENGTH  %.3f KM" % (t.official_length_m / 1000.0))
 	if t.first_gp > 0:
-		lines.append("首場大獎賽  %d" % t.first_gp)
-	lines.append("類型  %s%s" % [t.style_name(), "  ·  夜賽" if t.night else ""])
+		lines.append("FIRST GP  %d" % t.first_gp)
+	var style_txt: String = ["PERMANENT", "STREET", "DESERT"][t.style]
+	lines.append("TYPE  %s%s" % [style_txt, "  ·  NIGHT RACE" if t.night else ""])
 	info_label.text = "\n".join(lines)
 
 
