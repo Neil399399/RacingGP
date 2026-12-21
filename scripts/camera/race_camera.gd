@@ -51,7 +51,7 @@ func snap() -> void:
 	if target == null:
 		return
 	var t := target.global_transform
-	_heading = _flat(-t.basis.z)
+	_heading = _pitched(-t.basis.z)
 	_update(0.0, t)
 
 
@@ -65,7 +65,7 @@ func _update(delta: float, t: Transform3D) -> void:
 	var speed_t := clampf(target.speed_kmh / fov_speed_ref_kmh, 0.0, 1.0)
 	match mode:
 		Mode.CHASE:
-			var car_fwd := _flat(-t.basis.z)
+			var car_fwd := _pitched(-t.basis.z)
 			var k := 1.0 - exp(-heading_stiffness * delta) if delta > 0.0 else 1.0
 			_heading = _heading.slerp(car_fwd, k).normalized()
 			var dist := chase_distance + chase_speed_pullback * speed_t
@@ -84,3 +84,10 @@ func _update(delta: float, t: Transform3D) -> void:
 func _flat(v: Vector3) -> Vector3:
 	v.y = 0.0
 	return v.normalized() if v.length_squared() > 0.0001 else Vector3.FORWARD
+
+
+## 保留上下坡的俯仰（追尾視角跟著坡度），但限制角度，車子跳動 / 翻滾時不會亂甩。
+func _pitched(v: Vector3) -> Vector3:
+	var flat := _flat(v)
+	var pitch := clampf(asin(clampf(v.normalized().y, -1.0, 1.0)), -0.35, 0.35)
+	return (flat * cos(pitch) + Vector3.UP * sin(pitch)).normalized()
