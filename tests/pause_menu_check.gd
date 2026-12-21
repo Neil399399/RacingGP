@@ -111,7 +111,22 @@ func _run() -> void:
 	await get_tree().process_frame
 	_check(not get_tree().paused and not menu.visible, "RESUME button resumes")
 
-	# 語言切換按鈕
+	# 觸控：手指點「繼續」（觸控會被模擬成滑鼠點擊）
+	await _key(KEY_ESCAPE)
+	await get_tree().process_frame
+	var b0: Button = menu.buttons[0]
+	var at := get_viewport().get_final_transform() * b0.get_global_transform_with_canvas() * (b0.size * 0.5)
+	for pressed in [true, false]:
+		var t := InputEventScreenTouch.new()
+		t.index = 0
+		t.position = at
+		t.pressed = pressed
+		Input.parse_input_event(t)
+		await get_tree().process_frame
+	await get_tree().process_frame
+	_check(not get_tree().paused and not menu.visible, "tapping RESUME on a touch screen resumes")
+
+		# 語言切換按鈕
 	var i18n := I18n
 	var lang: String = i18n.lang
 	await _key(KEY_ESCAPE)

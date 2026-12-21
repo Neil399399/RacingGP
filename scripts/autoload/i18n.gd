@@ -184,7 +184,6 @@ const ZH := {
 	"◀  STEER  ▶": "◀  轉向  ▶",
 	"CAM": "視角",
 	"RESET": "重置",
-	"MENU": "回選單",
 }
 
 var lang := EN

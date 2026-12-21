@@ -157,6 +157,13 @@ func _update_text() -> void:
 		hint.text = I18n.t("↑↓ SELECT · ENTER CONFIRM · ESC RESUME · CLICK OR TAP")
 
 
+## 觸控版面時藏起鍵盤 / 手把的快捷鍵提示。
+func set_key_hints_visible(on: bool) -> void:
+	hint.visible = on
+	for b in buttons:
+		(b.get_meta(&"key_label") as Label).visible = on
+
+
 ## 顯示時把焦點放在「繼續」，方便直接用鍵盤 / 手把操作。
 func open(track_name: String, lap_text: String) -> void:
 	info.text = track_name if lap_text.is_empty() else "%s   ·   %s" % [track_name, lap_text]

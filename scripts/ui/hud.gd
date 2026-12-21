@@ -183,7 +183,7 @@ func set_paused(p: bool) -> void:
 func set_touch_layout(on: bool) -> void:
 	hints.visible = not on
 	elec.visible = not on
-	pause_menu.hint.visible = not on  # 觸控不需要鍵盤提示
+	pause_menu.set_key_hints_visible(not on)  # 觸控不需要鍵盤提示
 	var y := 28.0 + HudTimingCard.H + 16.0 if on else -52.0 - 28.0 - 16.0 - HudTyreCard.H
 	tyres.set_anchors_preset(Control.PRESET_TOP_LEFT if on else Control.PRESET_BOTTOM_LEFT, true)
 	tyres.offset_left = 28.0
