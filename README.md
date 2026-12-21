@@ -1,6 +1,6 @@
 # RacingGP
 
-A desktop 3D Formula 1-style racing prototype (Godot 4 · GDScript · Forward+).
+A 3D Formula 1-style racing prototype for Windows, macOS and iPad (Godot 4 · GDScript · Forward+ / Mobile).
 Goals: high frame rate, low input latency, and no stutter when entering the track.
 
 > Requires **Godot 4.8** (developed and tested on 4.8-stable). Uses Jolt physics, 3D physics interpolation and `CSGShape3D.bake_static_mesh()`.
@@ -11,6 +11,12 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 2. Press F5: track select menu → pick a circuit → pre-race setup (car, tyre compound, RWD/AWD) → loading screen (background load, environment generation, shader warmup) → press any key to enter the track → five-light start (the lights go out after a random delay; the brakes release when they do).
 3. During a session press Esc to pause, then Backspace to return to the menu.
 4. You can also open `scenes/race.tscn` and press F6 (uses the test circuit).
+
+## macOS and iPad
+
+GitHub Actions builds a macOS installer (`.dmg`) and an iPad app (`.ipa`) on every push to `master` and
+attaches them to the release when a `v*` tag is pushed. Install steps, iPad sideloading and the iPad
+touch controls are in [docs/APPLE.md](docs/APPLE.md).
 
 ## Language
 
@@ -208,6 +214,7 @@ godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
+godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
 ```
 
 On 4.8 the autopilot completes a valid timed lap on all 25 circuits.

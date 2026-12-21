@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1dakhl8dao2l"
 path.bptc="res://.godot/imported/qwantani_night_puresky_2k.hdr-0b2e6c6f8f559e5070e091eea80a35ba.bptc.ctex"
+path.astc="res://.godot/imported/qwantani_night_puresky_2k.hdr-0b2e6c6f8f559e5070e091eea80a35ba.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/sky/qwantani_night_puresky_2k.hdr"
-dest_files=["res://.godot/imported/qwantani_night_puresky_2k.hdr-0b2e6c6f8f559e5070e091eea80a35ba.bptc.ctex"]
+dest_files=["res://.godot/imported/qwantani_night_puresky_2k.hdr-0b2e6c6f8f559e5070e091eea80a35ba.bptc.ctex", "res://.godot/imported/qwantani_night_puresky_2k.hdr-0b2e6c6f8f559e5070e091eea80a35ba.astc.ctex"]
 
 [params]
 
