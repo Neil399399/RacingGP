@@ -18,6 +18,7 @@ var stats: StatBars
 var tyre_title: Label
 var tyre_cards: Array[TyreCard] = []
 var tyre_desc: Label
+var record_label: Label
 var drive_option: OptionButton
 var back_button: Button
 var start_button: Button
@@ -41,6 +42,7 @@ func _ready() -> void:
 		car_list.select(car_idx)
 		car_list.ensure_current_is_visible()
 	car_list.item_selected.connect(func(_i): _refresh())
+	drive_option.item_selected.connect(func(_i): _refresh())
 	car_list.item_activated.connect(func(_i): _start())
 	_apply_language()
 	I18n.changed.connect(func(_l): _apply_language())
@@ -70,6 +72,7 @@ func _refresh() -> void:
 	name_label.text = car.display_name
 	tagline_label.text = I18n.t(car.tagline)
 	stats.set_car(car, tyre, _cars, _tyres)
+	_show_record(car, tyre)
 	if tyre:
 		var mu := car.setup.tyre_grip * tyre.grip_coef
 		tyre_desc.text = "%s\n%s\n%s" % [I18n.t(tyre.description),
@@ -77,10 +80,24 @@ func _refresh() -> void:
 			I18n.f("WORKING RANGE  %s  ·  WEAR ×%.2f", [tyre.working_range_text(), tyre.wear_rate])]
 
 
-func _apply_language() -> void:
-	title.text = I18n.t("PRE-RACE SETUP")
+## 這組車款 / 輪胎 / 驅動方式在本賽道的最快圈，以及整條賽道紀錄。
+func _show_record(car: CarDefinition, tyre: TyreCompound) -> void:
 	var t := GameState.get_selected_track()
 	track_label.text = "%s · %s" % [t.display_name.to_upper(), t.country_code] if t else ""
+	record_label.text = ""
+	if t == null:
+		return
+	var combo := LapRecords.combo_key(car.id, tyre.id if tyre else "", drive_option.get_selected_id())
+	var rec: Dictionary = LapRecords.get_record(t.id, combo)
+	var best := UiStyle.fmt_time(rec.time) if not rec.is_empty() else I18n.t("NO RECORD YET")
+	record_label.text = I18n.f("YOUR BEST (THIS SETUP)  %s", best)
+	var tr: Dictionary = LapRecords.get_track_record(t.id)
+	if not tr.is_empty() and tr != rec:
+		record_label.text += "\n" + I18n.f("TRACK RECORD  %s  (%s)", [UiStyle.fmt_time(tr.time), LapRecords.describe(tr)])
+
+
+func _apply_language() -> void:
+	title.text = I18n.t("PRE-RACE SETUP")
 	tyre_title.text = I18n.t("TYRES")
 	drive_option.set_item_text(0, I18n.t("RWD · rear-wheel drive (higher top speed, easier to spin)"))
 	drive_option.set_item_text(1, I18n.t("AWD · all-wheel drive (stable on exit, more grip on grass)"))
@@ -125,6 +142,7 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"toggle_drivetrain"):
 		drive_option.select(1 - drive_option.selected)
+		_refresh()
 	elif event.is_action_pressed(&"ui_cancel"):
 		_back()
 	elif event.is_action_pressed(&"ui_accept") and not start_button.has_focus() and not back_button.has_focus():
@@ -210,6 +228,11 @@ func _build_ui() -> void:
 		tyre_cards.append(tc)
 	tyre_desc = UiStyle.label("", UiStyle.mono_wide(), 15, UiStyle.TEXT_DIM)
 	cv.add_child(tyre_desc)
+	var record_gap := Control.new()
+	record_gap.custom_minimum_size = Vector2(0, 12)
+	cv.add_child(record_gap)
+	record_label = UiStyle.label("", UiStyle.mono_wide(), 17, UiStyle.TEXT)
+	cv.add_child(record_label)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -30,6 +30,8 @@ func _ready() -> void:
 	if track_id == "grass":
 		track_id = "test_circuit"
 		grass_mode = true
+	# 自動駕駛的圈速不要寫進玩家的最快圈紀錄
+	get_node("/root/LapRecords").save_path = "user://smoke_test_lap_records.cfg"
 	GameState.selected_track = load("res://resources/tracks/%s.tres" % track_id)
 	GameState.selected_car = load("res://resources/cars/%s.tres" % (args[3] if args.size() > 3 else "gp1"))
 	GameState.selected_tyre = load("res://resources/tyres/%s.tres" % (args[4] if args.size() > 4 else "medium"))
@@ -52,6 +54,7 @@ func _ready() -> void:
 			print("max speed %.1f km/h, resets %d" % [max_speed, resets])
 			get_tree().quit())
 	timer.sector_completed.connect(func(i, t, best): print("  S%d %.3f" % [i + 1, t]))
+	timer.record_broken.connect(func(t, prev, track_rec): print("  NEW RECORD %s (previous %s, track record %s)" % [LapTimer.format_time(t), LapTimer.format_time(prev), track_rec]))
 	print("%s: length %.1f m (official %.0f), drivetrain %s, car %s, tyre %s (grip ×%.2f)" % [track.def.display_name, track.length, track.def.official_length_m, car.setup.drivetrain_name(), GameState.selected_car.display_name, car.tyre.display_name, car.tyre_grip_coef()])
 
 
