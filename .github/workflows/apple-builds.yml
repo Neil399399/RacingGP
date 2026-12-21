@@ -25,10 +25,19 @@ env:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      # Godot 4.8's iOS template links against iOS 26 SDK symbols (Metal tensors, CA dynamic range),
+      # so the newest Xcode on the runner (26.x) is required.
+      - name: Select newest Xcode
+        run: |
+          xc=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
+          echo "Using $xc"
+          sudo xcode-select -s "$xc/Contents/Developer"
+          xcodebuild -version
 
       - name: Cache Godot + export templates
         id: godot-cache
