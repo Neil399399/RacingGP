@@ -103,21 +103,19 @@ padding = 24.0
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="DriveOption" type="OptionButton" parent="Margin/VBox/HBox/Card/VBox/Bottom"]
-unique_name_in_owner = true
+[node name="Spacer" type="Control" parent="Margin/VBox/HBox/Card/VBox/Bottom"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
 
 [node name="StartButton" type="Button" parent="Margin/VBox/HBox/Card/VBox/Bottom"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 56)
 layout_mode = 2
 theme_override_font_sizes/font_size = 26
-text = "開始 ▶"
+text = "下一步 ▶"
 
 [node name="Hint" type="Label" parent="Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 0.5)
 theme_override_font_sizes/font_size = 16
-text = "↑↓ 選擇賽道 · Enter / A 開始 · X 切換驅動 · 賽道資料：bacinger/f1-circuits（MIT）"
+text = "↑↓ 選擇賽道 · Enter / A 下一步 · 賽道資料：bacinger/f1-circuits（MIT）"

@@ -1,6 +1,6 @@
 extends Node
 ## Headless 煙霧測試：載入比賽場景，用簡單的自動駕駛跑一圈，輸出速度 / 檔位 / 計時。
-## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass]
+## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass] [車款 gp1|df2|ld3|pu4] [輪胎 soft|medium|hard]
 ## 完成一圈（或時間到）就結束。
 
 var race: Node
@@ -29,14 +29,15 @@ func _ready() -> void:
 		track_id = "test_circuit"
 		grass_mode = true
 	GameState.selected_track = load("res://resources/tracks/%s.tres" % track_id)
+	GameState.selected_car = load("res://resources/cars/%s.tres" % (args[3] if args.size() > 3 else "gp1"))
+	GameState.selected_tyre = load("res://resources/tyres/%s.tres" % (args[4] if args.size() > 4 else "medium"))
+	GameState.drivetrain = CarSetup.Drivetrain.AWD if args.size() > 1 and args[1] == "awd" else CarSetup.Drivetrain.RWD
 	race = load("res://scenes/race.tscn").instantiate()
 	add_child(race)
 	race.begin()
 	car = race.get_node("Car")
 	track = race.get_node("Track")
 	timer = race.get_node("LapTimer")
-	if args.size() > 1 and args[1] == "awd" and car.setup.drivetrain_name() == "RWD":
-		car.toggle_drivetrain()
 	timer.lap_completed.connect(func(t, best, valid):
 		print("LAP %s best=%s valid=%s" % [LapTimer.format_time(t), best, valid])
 		laps_done += 1
@@ -44,7 +45,7 @@ func _ready() -> void:
 			print("max speed %.1f km/h, resets %d" % [max_speed, resets])
 			get_tree().quit())
 	timer.sector_completed.connect(func(i, t, best): print("  S%d %.3f" % [i + 1, t]))
-	print("%s: length %.1f m (official %.0f), drivetrain %s" % [track.def.display_name, track.length, track.def.official_length_m, car.setup.drivetrain_name()])
+	print("%s: length %.1f m (official %.0f), drivetrain %s, car %s, tyre %s (grip ×%.2f)" % [track.def.display_name, track.length, track.def.official_length_m, car.setup.drivetrain_name(), GameState.selected_car.display_name, car.tyre.display_name, car.tyre_grip_coef()])
 
 
 func _process(delta: float) -> void:

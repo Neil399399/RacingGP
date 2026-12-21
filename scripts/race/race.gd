@@ -23,14 +23,24 @@ func _ready() -> void:
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	car.freeze = true
 	car.controls_enabled = false
-	if car.setup.drivetrain != GameState.drivetrain:
-		car.toggle_drivetrain()
+	_apply_garage_choice()
 	_apply_lighting(track.def)
 	_place_on_grid()
 	timer.setup(track, car)
 	hud.bind(car, timer, camera)
 	if get_tree().current_scene == self:
 		begin.call_deferred()
+
+
+## 套用賽前選單選到的車款、輪胎與驅動方式。
+func _apply_garage_choice() -> void:
+	var car_def := GameState.get_selected_car()
+	if car_def:
+		car.apply_setup(car_def.setup)
+		car.set_livery(car_def.livery)
+	car.set_tyre(GameState.get_selected_tyre())
+	if car.setup.drivetrain != GameState.drivetrain:
+		car.toggle_drivetrain()
 
 
 func _place_on_grid() -> void:

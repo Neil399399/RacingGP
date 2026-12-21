@@ -2,7 +2,7 @@ class_name CarController
 extends RigidBody3D
 ## 街機 / 擬真混合的射線懸吊賽車。
 ##
-## 每顆輪胎：射線懸吊（彈簧 + 阻尼）→ 依路面計算可用抓地力（μ·Fz）
+## 每顆輪胎：射線懸吊（彈簧 + 阻尼）→ 依路面與輪胎配方計算可用抓地力（μ·Fz）
 ## → 縱向力（驅動 / 煞車）與側向力（滑移角曲線）共用摩擦圓。
 ## 驅動輪的縱向需求超過抓地力時會打滑，並大幅降低側向抓地力：
 ## RWD 大油門出彎容易甩尾；AWD 把驅動力分散到四輪，出彎穩定。
@@ -13,6 +13,8 @@ signal gear_changed(gear: int)
 const MS_TO_KMH := 3.6
 
 @export var setup: CarSetup
+## 輪胎配方；null 時抓地力係數視為 1.0
+@export var tyre: TyreCompound
 
 var input := DriverInput.new()
 var controls_enabled := false:
@@ -60,14 +62,7 @@ class Wheel:
 
 
 func _ready() -> void:
-	if setup == null:
-		setup = CarSetup.new()
-	else:
-		setup = setup.duplicate()  # 執行期切換驅動方式時不要改到磁碟上的資源
-	mass = setup.mass
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = setup.center_of_mass
-	inertia = setup.inertia
 	can_sleep = false
 	continuous_cd = true
 
@@ -78,7 +73,7 @@ func _ready() -> void:
 		w.mount_local = w.node.position
 		w.is_front = wheel_name.begins_with("WheelF")
 		_wheels.append(w)
-	_apply_drivetrain()
+	apply_setup(setup)
 
 	_ray.exclude = [get_rid()]
 	_ray.collide_with_areas = false
@@ -87,6 +82,38 @@ func _ready() -> void:
 		if p:
 			p.emitting = false
 			tyre_smoke.append(p)
+
+
+## 換上另一組車輛參數（賽前選車）。會複製一份，執行期調整不會改到磁碟上的資源。
+func apply_setup(new_setup: CarSetup) -> void:
+	setup = new_setup.duplicate() if new_setup else CarSetup.new()
+	mass = setup.mass
+	center_of_mass = setup.center_of_mass
+	inertia = setup.inertia
+	_apply_drivetrain()
+
+
+func set_tyre(compound: TyreCompound) -> void:
+	tyre = compound
+
+
+## 目前輪胎的抓地力係數。
+func tyre_grip_coef() -> float:
+	return tyre.grip_coef if tyre else 1.0
+
+
+## 方塊車身的塗裝顏色（外部 3D 模型不受影響）。
+func set_livery(color: Color) -> void:
+	var paint := load("res://resources/materials/car_paint.tres") as Material
+	var mat := paint.duplicate() as StandardMaterial3D
+	mat.albedo_color = color
+	var body := get_node_or_null("Body")
+	if body == null:
+		return
+	for m in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh and mi.mesh.surface_get_material(0) == paint:
+			mi.material_override = mat
 
 
 func toggle_drivetrain() -> void:
@@ -205,7 +232,7 @@ func _physics_process(delta: float) -> void:
 		var v_lat := point_vel.dot(wheel_right)
 
 		# --- 可用抓地力 ---
-		var mu: float = setup.tyre_grip * surf.grip
+		var mu: float = setup.tyre_grip * tyre_grip_coef() * surf.grip
 		mu *= setup.front_grip_scale if w.is_front else setup.rear_grip_scale
 		if surf.offroad and setup.drivetrain == CarSetup.Drivetrain.AWD:
 			mu *= setup.awd_offroad_grip_bonus
