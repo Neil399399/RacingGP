@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TrackDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/track_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "test"
+display_name = "Test Circuit"
+location = "RacingGP"
+country_code = "--"
+official_length_m = 2195.0
+points = PackedVector2Array(-250, 0, -50, 0, 150, 0, 350, 0, 480, 0, 545, -12, 572, -45, 555, -80, 505, -92, 420, -115, 310, -175, 200, -215, 100, -245, 0, -225, -100, -250, -230, -260, -350, -215, -415, -130, -400, -45, -340, -8)
+road_width = 14.0
+style = 0
+start_offset = 120.0
+env_seed = 7

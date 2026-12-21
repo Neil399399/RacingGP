@@ -23,6 +23,9 @@ func _ready() -> void:
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	car.freeze = true
 	car.controls_enabled = false
+	if car.setup.drivetrain != GameState.drivetrain:
+		car.toggle_drivetrain()
+	_apply_lighting(track.def)
 	_place_on_grid()
 	timer.setup(track, car)
 	hud.bind(car, timer, camera)
@@ -48,12 +51,42 @@ func begin() -> void:
 	car.controls_enabled = true
 
 
+## 依賽道設定日 / 夜與天空顏色。
+func _apply_lighting(def: TrackDefinition) -> void:
+	var we := $WorldEnvironment as WorldEnvironment
+	var sun := $Sun as DirectionalLight3D
+	var env := we.environment.duplicate(true) as Environment
+	we.environment = env
+	var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
+	if def.night:
+		sky_mat.sky_top_color = Color(0.02, 0.03, 0.08)
+		sky_mat.sky_horizon_color = Color(0.12, 0.1, 0.16)
+		sky_mat.ground_horizon_color = Color(0.08, 0.07, 0.1)
+		sky_mat.ground_bottom_color = Color(0.02, 0.02, 0.03)
+		sun.light_energy = 0.25
+		sun.light_color = Color(0.7, 0.75, 1.0)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.55, 0.55, 0.62)
+		env.ambient_light_energy = 0.9
+		env.fog_light_color = Color(0.08, 0.08, 0.12)
+		env.glow_intensity = 0.9
+		env.glow_hdr_threshold = 0.9
+	elif def.style == TrackDefinition.Style.DESERT:
+		sky_mat.sky_horizon_color = Color(0.9, 0.82, 0.7)
+		sky_mat.ground_horizon_color = Color(0.85, 0.75, 0.6)
+		env.fog_light_color = Color(0.9, 0.82, 0.7)
+		sun.light_energy = 1.4
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
 		get_tree().paused = not get_tree().paused
 		hud.set_paused(get_tree().paused)
 		return
 	if get_tree().paused:
+		if event.is_action_pressed(&"back_to_menu"):
+			get_tree().paused = false
+			get_tree().change_scene_to_file("res://scenes/menu/track_select.tscn")
 		return
 	if event.is_action_pressed(&"toggle_camera"):
 		camera.toggle_mode()

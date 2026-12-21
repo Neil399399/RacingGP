@@ -5,6 +5,7 @@ const ASPHALT := &"asphalt"
 const KERB := &"kerb"
 const RUNOFF := &"runoff"
 const GRASS := &"grass"
+const SAND := &"sand"
 
 ## grip: 抓地力倍率
 ## rolling: 每輪滾動阻力（N per m/s）
@@ -15,6 +16,7 @@ const DATA := {
 	KERB: {"grip": 0.9, "rolling": 8.0, "speed_cap_kmh": 0.0, "offroad": false},
 	RUNOFF: {"grip": 0.72, "rolling": 25.0, "speed_cap_kmh": 230.0, "offroad": true},
 	GRASS: {"grip": 0.42, "rolling": 45.0, "speed_cap_kmh": 140.0, "offroad": true},
+	SAND: {"grip": 0.38, "rolling": 60.0, "speed_cap_kmh": 120.0, "offroad": true},
 }
 
 
