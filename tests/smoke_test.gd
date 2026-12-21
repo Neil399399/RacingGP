@@ -1,6 +1,6 @@
 extends Node
 ## Headless 煙霧測試：載入比賽場景，用簡單的自動駕駛跑一圈，輸出速度 / 檔位 / 計時。
-## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass]
+## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass] [車款 gp1|df2|ld3|pu4] [輪胎 soft|medium|hard] [圈數]
 ## 完成一圈（或時間到）就結束。
 
 var race: Node
@@ -17,6 +17,8 @@ var laps_done := 0
 var max_laps := 1
 var resets := 0
 var _ap_progress := -1.0
+var _sp := [0.0, 0.0, 0.0, 0.0]
+var _rp := [0.0, 0.0, 0.0, 0.0]
 var _stuck_time := 0.0  ## 在草地上直線全油門，量測草地極速
 
 
@@ -29,22 +31,28 @@ func _ready() -> void:
 		track_id = "test_circuit"
 		grass_mode = true
 	GameState.selected_track = load("res://resources/tracks/%s.tres" % track_id)
+	GameState.selected_car = load("res://resources/cars/%s.tres" % (args[3] if args.size() > 3 else "gp1"))
+	GameState.selected_tyre = load("res://resources/tyres/%s.tres" % (args[4] if args.size() > 4 else "medium"))
+	if args.size() > 5:
+		max_laps = int(args[5])
+	GameState.drivetrain = CarSetup.Drivetrain.AWD if args.size() > 1 and args[1] == "awd" else CarSetup.Drivetrain.RWD
 	race = load("res://scenes/race.tscn").instantiate()
 	add_child(race)
 	race.begin()
 	car = race.get_node("Car")
 	track = race.get_node("Track")
 	timer = race.get_node("LapTimer")
-	if args.size() > 1 and args[1] == "awd" and car.setup.drivetrain_name() == "RWD":
-		car.toggle_drivetrain()
 	timer.lap_completed.connect(func(t, best, valid):
-		print("LAP %s best=%s valid=%s" % [LapTimer.format_time(t), best, valid])
+		print("LAP %s best=%s valid=%s  tyre temp %s wear %s" % [LapTimer.format_time(t), best, valid, _fmt(car.tyre_temps(), 1.0, "%.0f"), _fmt(car.tyre_wears(), 100.0, "%.1f%%")])
 		laps_done += 1
+		print("  avg slip power W %s  avg roll power kW %s" % [_sp.map(func(x): return int(x / t)), _rp.map(func(x): return int(x / t / 1000.0))])
+		_sp = [0.0, 0.0, 0.0, 0.0]
+		_rp = [0.0, 0.0, 0.0, 0.0]
 		if laps_done >= max_laps:
 			print("max speed %.1f km/h, resets %d" % [max_speed, resets])
 			get_tree().quit())
 	timer.sector_completed.connect(func(i, t, best): print("  S%d %.3f" % [i + 1, t]))
-	print("%s: length %.1f m (official %.0f), drivetrain %s" % [track.def.display_name, track.length, track.def.official_length_m, car.setup.drivetrain_name()])
+	print("%s: length %.1f m (official %.0f), drivetrain %s, car %s, tyre %s (grip ×%.2f)" % [track.def.display_name, track.length, track.def.official_length_m, car.setup.drivetrain_name(), GameState.selected_car.display_name, car.tyre.display_name, car.tyre_grip_coef()])
 
 
 func _process(delta: float) -> void:
@@ -52,6 +60,9 @@ func _process(delta: float) -> void:
 	if car == null or not car.controls_enabled:
 		return
 	_autopilot()
+	for i in 4:
+		_sp[i] += car._wheels[i].slip_power * delta
+		_rp[i] += car._wheels[i].tyre_load * absf(car.forward_speed) * delta
 	max_speed = maxf(max_speed, car.speed_kmh)
 	if elapsed >= next_log:
 		next_log = elapsed + log_every
@@ -59,6 +70,7 @@ func _process(delta: float) -> void:
 			elapsed, car.speed_kmh, car.gear, car.rpm, track.get_progress(car.global_position),
 			car.wheels_off_track, car.input.throttle, car.input.brake, car.is_wheelspinning,
 			LapTimer.format_time(timer.lap_time)])
+		print("    tyre temp %s grip %s" % [_fmt(car.tyre_temps(), 1.0, "%.0f"), _fmt(PackedFloat32Array(car._wheels.map(func(w): return w.grip_factor)), 1.0, "%.3f")])
 		for w in car._wheels:
 			print("    grounded %s comp %.3f load %6.0f surf %s slip %s" % [w.grounded, w.compression, w.tyre_load, w.surface, w.slipping])
 		print("    y %.3f vel %s" % [car.global_position.y, car.linear_velocity])
@@ -113,3 +125,10 @@ func _press(action: StringName, strength: float) -> void:
 		Input.action_press(action, strength)
 	else:
 		Input.action_release(action)
+
+
+func _fmt(a: PackedFloat32Array, scale: float, f: String) -> String:
+	var out := PackedStringArray()
+	for v in a:
+		out.append(f % (v * scale))
+	return "/".join(out)

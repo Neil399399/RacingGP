@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TyreCompound" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/tyre_compound.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "medium"
+display_name = "MEDIUM"
+letter = "M"
+color = Color(1, 0.83, 0, 1)
+description = "The balance between grip, warm-up and tyre life"
+grip_coef = 1.0
+peak_slip_scale = 1.0
+slide_grip_offset = 0.0
+optimal_temp_c = 105.0
+temp_window_c = 15.0
+heat_gain = 1.0
+wear_rate = 1.0

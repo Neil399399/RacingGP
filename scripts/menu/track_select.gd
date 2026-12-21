@@ -1,14 +1,13 @@
 extends Control
-## 賽道選擇選單：清單 + 俯視預覽 + 賽道資訊 + 驅動方式。
-## 鍵盤 / 手把：上下選擇，Enter / A 開始。
+## 賽道選擇選單：清單 + 俯視預覽 + 賽道資訊。
+## 鍵盤 / 手把：上下選擇，Enter / A 進入賽前設定（選車、輪胎、驅動方式）。
 
-const LOADING_SCENE := "res://scenes/loading.tscn"
+const CAR_SELECT_SCENE := "res://scenes/menu/car_select.tscn"
 
 @onready var list: ItemList = %TrackList
 @onready var preview: TrackMap = %Preview
 @onready var name_label: Label = %NameLabel
 @onready var info_label: Label = %InfoLabel
-@onready var drive_option: OptionButton = %DriveOption
 @onready var start_button: Button = %StartButton
 
 var _tracks: Array[TrackDefinition] = []
@@ -23,9 +22,6 @@ func _ready() -> void:
 		_tracks = catalog.tracks
 	for t in _tracks:
 		list.add_item("%s   %s" % [t.country_code, t.display_name])
-	drive_option.add_item("", CarSetup.Drivetrain.RWD)
-	drive_option.add_item("", CarSetup.Drivetrain.AWD)
-	drive_option.select(drive_option.get_item_index(GameState.drivetrain))
 	list.item_selected.connect(_show)
 	list.item_activated.connect(func(_i): _start())
 	start_button.pressed.connect(_start)
@@ -43,10 +39,8 @@ func _ready() -> void:
 
 func _apply_language() -> void:
 	($Margin/VBox/Title as Label).text = I18n.t("SELECT CIRCUIT")
-	($Margin/VBox/Hint as Label).text = I18n.t("↑↓ SELECT · ENTER / A START · X DRIVETRAIN · F2 LANGUAGE · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)")
-	start_button.text = I18n.t("START  ▶")
-	drive_option.set_item_text(0, I18n.t("RWD · rear-wheel drive (higher top speed, easier to spin)"))
-	drive_option.set_item_text(1, I18n.t("AWD · all-wheel drive (stable on exit, more grip on grass)"))
+	($Margin/VBox/Hint as Label).text = I18n.t("↑↓ SELECT · ENTER / A NEXT · F2 LANGUAGE · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)")
+	start_button.text = I18n.t("NEXT  ▶")
 	lang_button.text = "EN  ·  中文"
 	lang_button.add_theme_color_override(&"font_color", UiStyle.TEXT)
 	var sel := list.get_selected_items()
@@ -123,12 +117,9 @@ func _start() -> void:
 	if sel.is_empty():
 		return
 	GameState.selected_track = _tracks[sel[0]]
-	GameState.drivetrain = drive_option.get_selected_id() as CarSetup.Drivetrain
-	get_tree().change_scene_to_file(LOADING_SCENE)
+	get_tree().change_scene_to_file(CAR_SELECT_SCENE)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"toggle_drivetrain"):
-		drive_option.select(1 - drive_option.selected)
-	elif event.is_action_pressed(&"ui_accept") and not start_button.has_focus():
+	if event.is_action_pressed(&"ui_accept") and not start_button.has_focus():
 		_start()

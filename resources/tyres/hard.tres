@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TyreCompound" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/tyre_compound.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hard"
+display_name = "HARD"
+letter = "H"
+color = Color(0.94, 0.95, 0.97, 1)
+description = "Least grip and slow to warm up, but lasts longest and slides progressively"
+grip_coef = 0.965
+peak_slip_scale = 1.08
+slide_grip_offset = 0.05
+optimal_temp_c = 112.0
+temp_window_c = 15.0
+heat_gain = 0.88
+wear_rate = 0.65
