@@ -1,7 +1,9 @@
 class_name DriverInput
 extends RefCounted
 ## 把原始輸入轉成駕駛指令：
-## - 類比扳機 = 線性油門 / 煞車，鍵盤 = 0 或 1
+## - 類比扳機 = 線性油門 / 煞車
+## - 鍵盤油門只有 0 / 1：改成約 0.3 秒漸進踩到底（像真人踩踏板），放開時很快收油，
+##   避免低檔一按就全扭力把後輪踩到打滑
 ## - 轉向輸入經過反應曲線與「隨車速變化的轉向速率」處理
 ## - 最大轉角隨車速遞減（低速靈活、高速沉穩）
 ## - 方向盤（G923 等）：轉向直通、踏板線性，依校正結果換算（見 WheelProfile）
@@ -10,17 +12,28 @@ var steer := 0.0     ## -1..1，已經過速率限制
 var throttle := 0.0  ## 0..1
 var brake := 0.0     ## 0..1
 var enabled := true
+var _kb_throttle := 0.0  ## 鍵盤油門的漸進狀態（和踏板分開，避免踏板收油被拖慢）
 
 
 func update(delta: float, speed_kmh: float, setup: CarSetup, settings: InputSettings) -> void:
 	if not enabled:
 		steer = move_toward(steer, 0.0, delta * 4.0)
 		throttle = 0.0
+		_kb_throttle = 0.0
 		brake = 0.0
 		return
 
 	# 死區已由 InputMap 套用並重新縮放（0 從死區邊緣開始）
-	throttle = Input.get_action_strength(&"accelerate")
+	var analog := InputSetup.is_using_joypad()
+	var raw_throttle := Input.get_action_strength(&"accelerate")
+	if analog:
+		_kb_throttle = raw_throttle
+	else:
+		var t_rate := settings.keyboard_throttle_release_rate
+		if raw_throttle > _kb_throttle:
+			t_rate = 1.0 / maxf(settings.keyboard_throttle_ramp_time, 0.001)
+		_kb_throttle = move_toward(_kb_throttle, raw_throttle, t_rate * delta)
+	throttle = _kb_throttle
 	brake = Input.get_action_strength(&"brake")
 
 	if InputSetup.has_wheel():
@@ -38,7 +51,6 @@ func update(delta: float, speed_kmh: float, setup: CarSetup, settings: InputSett
 	var speed_t := clampf(absf(speed_kmh) / setup.steer_speed_ref_kmh, 0.0, 1.0)
 	var rate := lerpf(setup.steer_rate_low_speed, setup.steer_rate_high_speed, ease(speed_t, 0.6))
 
-	var analog := InputSetup.is_using_joypad()
 	if analog:
 		if settings.analog_steer_rate_multiplier <= 0.0:
 			steer = raw  # 方向盤直通
