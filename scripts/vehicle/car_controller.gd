@@ -2,7 +2,7 @@ class_name CarController
 extends RigidBody3D
 ## 街機 / 擬真混合的射線懸吊賽車。
 ##
-## 每顆輪胎：射線懸吊（彈簧 + 阻尼）→ 依路面計算可用抓地力（μ·Fz）
+## 每顆輪胎：射線懸吊（彈簧 + 阻尼）→ 依路面與輪胎配方計算可用抓地力（μ·Fz）
 ## → 縱向力（驅動 / 煞車）與側向力（滑移角曲線）共用摩擦圓。
 ## 驅動輪的縱向需求超過抓地力時會打滑，並大幅降低側向抓地力：
 ## RWD 大油門出彎容易甩尾；AWD 把驅動力分散到四輪，出彎穩定。
@@ -13,6 +13,8 @@ signal gear_changed(gear: int)
 const MS_TO_KMH := 3.6
 
 @export var setup: CarSetup
+## 輪胎配方；null 時抓地力係數視為 1.0
+@export var tyre: TyreCompound
 
 var input := DriverInput.new()
 var controls_enabled := false:
@@ -30,12 +32,40 @@ var steer_angle := 0.0
 var wheels_on_grass := 0
 var wheels_off_track := 0
 var is_wheelspinning := false
+## 牽引力控制：0 = 關，1~10 越高越早介入
+var tc_level := 0
+const TC_MAX := 10
+## 本幀 TC 砍掉的驅動力比例（0~1），HUD 顯示用
+var tc_cut := 0.0
+## 起跑前：可以踩油門拉轉速，但車子不動
+var launch_hold := false
+
+## --- 輪胎熱力 / 磨耗模型 ---
+## 賽道（環境）溫度 °C，由 Race 依賽道設定
+var ambient_temp_c := 35.0
+## 出發時的胎溫（Pirelli 以 70 °C 作為暖胎毯的參考溫度）
+const TYRE_START_TEMP_C := 70.0
+## 胎面的等效熱容（J/K）：決定升溫 / 降溫速度
+const TYRE_HEAT_CAPACITY := 2200.0
+## 滑動功率轉成胎面熱的比例
+const TYRE_SLIP_HEAT := 0.35
+## 胎體變形（滾動）生熱：W per (N·m/s)
+const TYRE_ROLL_HEAT := 0.02
+## 散熱：h = H0 + H1 × 速度（W/K）
+const TYRE_COOL_H0 := 15.0
+const TYRE_COOL_H1 := 0.9
+## 後胎較寬（F1 約 405 mm 對前胎 305 mm）：熱容與散熱面積都較大
+const TYRE_REAR_SIZE := 1.35
+## 磨耗：每焦耳滑動能量的磨耗量（1.0 = 完全磨光）。
+## 依自動駕駛校準：中性胎約每公里 0.6%，約 115 km 後進入衰退斷崖。
+const TYRE_WEAR_PER_J := 8.0e-8
 
 var tyre_smoke: Array[GPUParticles3D] = []
 var _wheels: Array[Wheel] = []
 var _shift_timer := 0.0
 var _reverse_timer := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
+var _rumble_timer := 0.0
 
 
 class Wheel:
@@ -50,17 +80,14 @@ class Wheel:
 	var surface: StringName = Surfaces.ASPHALT
 	var slipping := false
 	var spin_angle := 0.0
+	var temp_c := 70.0        ## 胎面溫度
+	var wear := 0.0           ## 0 = 全新，1 = 磨光
+	var grip_factor := 1.0    ## 溫度 × 磨耗造成的抓地力倍率
+	var slip_power := 0.0     ## 本幀滑動功率（W）
 
 
 func _ready() -> void:
-	if setup == null:
-		setup = CarSetup.new()
-	else:
-		setup = setup.duplicate()  # 執行期切換驅動方式時不要改到磁碟上的資源
-	mass = setup.mass
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = setup.center_of_mass
-	inertia = setup.inertia
 	can_sleep = false
 	continuous_cd = true
 
@@ -71,7 +98,7 @@ func _ready() -> void:
 		w.mount_local = w.node.position
 		w.is_front = wheel_name.begins_with("WheelF")
 		_wheels.append(w)
-	_apply_drivetrain()
+	apply_setup(setup)
 
 	_ray.exclude = [get_rid()]
 	_ray.collide_with_areas = false
@@ -82,10 +109,102 @@ func _ready() -> void:
 			tyre_smoke.append(p)
 
 
+## 換上另一組車輛參數（賽前選車）。會複製一份，執行期調整不會改到磁碟上的資源。
+func apply_setup(new_setup: CarSetup) -> void:
+	setup = new_setup.duplicate() if new_setup else CarSetup.new()
+	mass = setup.mass
+	center_of_mass = setup.center_of_mass
+	inertia = setup.inertia
+	_apply_drivetrain()
+
+
+## 換上一組新胎（溫度回到暖胎毯溫度、磨耗歸零）。
+func set_tyre(compound: TyreCompound) -> void:
+	tyre = compound
+	for w in _wheels:
+		w.temp_c = TYRE_START_TEMP_C
+		w.wear = 0.0
+		w.grip_factor = tyre_grip_factor(w.temp_c, w.wear)
+
+
+## 目前輪胎的抓地力係數。
+func tyre_grip_coef() -> float:
+	return tyre.grip_coef if tyre else 1.0
+
+
+## 胎溫與磨耗造成的抓地力倍率。沒有指定配方時固定為 1。
+## - 工作範圍內：最多掉 3%（中心最好）
+## - 低於範圍：每 15 °C 再掉約 7%（冷胎打滑），最低 0.78
+## - 高於範圍：每 15 °C 再掉約 8%（過熱），最低 0.8
+## - 磨耗 0~70%：線性掉 4%；超過 70% 進入「斷崖」，磨光時再掉 20%
+func tyre_grip_factor(temp_c: float, wear: float) -> float:
+	if tyre == null:
+		return 1.0
+	var d := (temp_c - tyre.optimal_temp_c) / tyre.temp_window_c
+	var t: float
+	if absf(d) <= 1.0:
+		t = 1.0 - 0.03 * d * d
+	elif d < 0.0:
+		t = maxf(0.78, 0.97 - 0.07 * (-d - 1.0))
+	else:
+		t = maxf(0.8, 0.97 - 0.08 * (d - 1.0))
+	var wf: float
+	if wear < 0.7:
+		wf = 1.0 - 0.04 * wear / 0.7
+	else:
+		wf = 0.96 - 0.2 * pow(clampf((wear - 0.7) / 0.3, 0.0, 1.0), 1.5)
+	return t * wf
+
+
+func tyre_peak_slip_deg() -> float:
+	return setup.peak_slip_angle_deg * (tyre.peak_slip_scale if tyre else 1.0)
+
+
+func tyre_slide_ratio() -> float:
+	return clampf(setup.slide_grip_ratio + (tyre.slide_grip_offset if tyre else 0.0), 0.3, 1.0)
+
+
+## 四輪平均胎溫 / 磨耗（HUD、測試用）。順序 FL, FR, RL, RR。
+func tyre_temps() -> PackedFloat32Array:
+	var a := PackedFloat32Array()
+	for w in _wheels:
+		a.append(w.temp_c)
+	return a
+
+
+func tyre_wears() -> PackedFloat32Array:
+	var a := PackedFloat32Array()
+	for w in _wheels:
+		a.append(w.wear)
+	return a
+
+
+## 方塊車身的塗裝顏色（外部 3D 模型不受影響）。
+func set_livery(color: Color) -> void:
+	var paint := load("res://resources/materials/car_paint.tres") as Material
+	var mat := paint.duplicate() as StandardMaterial3D
+	mat.albedo_color = color
+	var body := get_node_or_null("Body")
+	if body == null:
+		return
+	for m in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh and mi.mesh.surface_get_material(0) == paint:
+			mi.material_override = mat
+
+
 func toggle_drivetrain() -> void:
 	setup.drivetrain = CarSetup.Drivetrain.AWD if setup.drivetrain == CarSetup.Drivetrain.RWD else CarSetup.Drivetrain.RWD
 	_apply_drivetrain()
 	drivetrain_changed.emit(setup.drivetrain_name())
+
+
+func set_tc_level(v: int) -> void:
+	tc_level = clampi(v, 0, TC_MAX)
+
+
+func set_brake_bias(v: float) -> void:
+	setup.brake_bias_front = clampf(v, 0.45, 0.7)
 
 
 func toggle_gearbox() -> void:
@@ -143,6 +262,8 @@ func _physics_process(delta: float) -> void:
 	_apply_aero(xf, fwd, vel)
 
 	var space := get_world_3d().direct_space_state
+	var cut_sum := 0.0
+	var cut_base := 0.0
 	var total_drive_slip := 0.0
 	var driven := 0
 	wheels_on_grass = 0
@@ -159,6 +280,7 @@ func _physics_process(delta: float) -> void:
 		if not w.grounded:
 			w.compression = 0.0
 			w.tyre_load = 0.0
+			_update_tyre_thermal(w, 0.0, 0.0, vel.length(), delta)
 			continue
 
 		var contact: Vector3 = hit.position
@@ -188,7 +310,7 @@ func _physics_process(delta: float) -> void:
 		var v_lat := point_vel.dot(wheel_right)
 
 		# --- 可用抓地力 ---
-		var mu: float = setup.tyre_grip * surf.grip
+		var mu: float = setup.tyre_grip * tyre_grip_coef() * w.grip_factor * surf.grip
 		mu *= setup.front_grip_scale if w.is_front else setup.rear_grip_scale
 		if surf.offroad and setup.drivetrain == CarSetup.Drivetrain.AWD:
 			mu *= setup.awd_offroad_grip_bonus
@@ -196,6 +318,15 @@ func _physics_process(delta: float) -> void:
 
 		# --- 縱向需求 ---
 		var fx := drive_force * w.drive_share
+		# 牽引力控制：限制驅動輪的需求不超過抓地力太多
+		if tc_level > 0 and fx > 0.0:
+			var allow := lerpf(1.35, 0.98, float(tc_level - 1) / float(TC_MAX - 1))
+			cut_base += fx
+			if fx > cap * allow:
+				cut_sum += fx - cap * allow
+				fx = cap * allow
+		if launch_hold:
+			brake = 1.0
 		if brake > 0.0:
 			var bias := setup.brake_bias_front if w.is_front else 1.0 - setup.brake_bias_front
 			var b := setup.max_brake_force * brake * bias * 0.5
@@ -217,8 +348,19 @@ func _physics_process(delta: float) -> void:
 		else:
 			lat_scale = sqrt(maxf(0.0, 1.0 - ratio * ratio * 0.85))
 		fy *= lat_scale
-		if absf(slip_angle) > deg_to_rad(setup.peak_slip_angle_deg) * 1.6 and absf(v_lat) > 3.0:
+		if absf(slip_angle) > deg_to_rad(tyre_peak_slip_deg()) * 1.6 and absf(v_lat) > 3.0:
 			w.slipping = true
+
+		# --- 胎溫 / 磨耗：滑動功率 = 力 × 滑動速度 ---
+		var slip_power := absf(fy * v_lat)
+		if w.slipping and absf(fx) > 0.0 and w.drive_share > 0.0 and throttle > 0.3:
+			# 驅動輪空轉：油門需求超過抓地力越多，滑動速度越大（1.5~6 m/s）
+			slip_power += absf(fx) * clampf(1.5 + (ratio - 1.0) * 8.0, 1.5, 6.0)
+		else:
+			# 正常抓地時縱向滑移率約 0~3%，跟用掉的抓地力成正比
+			slip_power += absf(fx) * absf(v_long) * 0.03 * minf(ratio, 1.0)
+		# 草地 / 碎石上滑動不太加熱胎面
+		_update_tyre_thermal(w, slip_power * (0.3 if surf.offroad else 1.0), fz * absf(v_long), absf(v_long), delta)
 
 		# --- 路面阻力（草地 / 緩衝區吃速度，不受摩擦圓限制）---
 		var resist: float = -v_long * surf.rolling
@@ -236,6 +378,7 @@ func _physics_process(delta: float) -> void:
 				total_drive_slip += 1.0
 
 	is_wheelspinning = driven > 0 and total_drive_slip > 0.0
+	tc_cut = lerpf(tc_cut, cut_sum / cut_base if cut_base > 0.0 else 0.0, 0.3)
 	_update_smoke()
 
 
@@ -252,6 +395,32 @@ func _process(delta: float) -> void:
 			spin_speed = maxf(spin_speed, 0.0) + 40.0
 		w.spin_angle = wrapf(w.spin_angle - spin_speed * delta, -PI, PI)
 		w.spin.rotation.x = w.spin_angle
+	_update_rumble(delta)
+
+
+## 手把震動：路肩（高頻）、草地 / 碎石（低頻）、輪胎打滑或鎖死。
+func _update_rumble(delta: float) -> void:
+	_rumble_timer -= delta
+	if _rumble_timer > 0.0 or not controls_enabled or get_tree().paused:
+		return
+	_rumble_timer = 0.06
+	var weak := 0.0
+	var strong := 0.0
+	var speed_t := clampf(absf(speed_kmh) / 200.0, 0.0, 1.0)
+	if absf(speed_kmh) > 15.0:
+		for w in _wheels:
+			if not w.grounded:
+				continue
+			if w.surface == Surfaces.KERB:
+				weak += 0.25 + 0.35 * speed_t
+			elif w.surface != Surfaces.ASPHALT:
+				strong += 0.12 + 0.18 * speed_t
+			if w.slipping:
+				if input.brake > 0.3:
+					weak += 0.15  # 鎖死
+				else:
+					strong += 0.08  # 滑胎 / 空轉
+	InputSetup.rumble(weak, strong, 0.12)
 
 
 func _resolve_pedals(delta: float) -> Vector2:
@@ -297,7 +466,7 @@ func _update_engine(delta: float, throttle: float) -> float:
 	target_rpm = clampf(target_rpm, setup.idle_rpm, setup.redline_rpm)
 	rpm = lerpf(rpm, target_rpm, 1.0 - exp(-delta * 18.0))
 
-	if _shift_timer > 0.0:
+	if _shift_timer > 0.0 or launch_hold:
 		return 0.0
 	var dir := -1.0 if gear < 0 else 1.0
 	if throttle <= 0.01:
@@ -336,13 +505,30 @@ func _shift(new_gear: int) -> void:
 
 
 func _tyre_curve(slip_angle: float) -> float:
-	var x := absf(slip_angle) / deg_to_rad(setup.peak_slip_angle_deg)
+	var x := absf(slip_angle) / deg_to_rad(tyre_peak_slip_deg())
 	var y: float
 	if x < 1.0:
 		y = x * (2.0 - x)
 	else:
-		y = lerpf(1.0, setup.slide_grip_ratio, clampf((x - 1.0) * 0.5, 0.0, 1.0))
+		y = lerpf(1.0, tyre_slide_ratio(), clampf((x - 1.0) * 0.5, 0.0, 1.0))
 	return signf(slip_angle) * y
+
+
+## 單一節點胎面溫度模型：
+##   C·dT/dt = 滑動生熱 + 滾動生熱 − (h0 + h1·v)(T − 環境溫度)
+## 磨耗跟滑動能量成正比；過熱（範圍以上）或冷胎（範圍以下，類似 graining）磨耗加劇。
+func _update_tyre_thermal(w: Wheel, slip_power: float, roll_power: float, speed: float, delta: float) -> void:
+	w.slip_power = slip_power
+	if tyre == null:
+		return
+	var heat := (slip_power * TYRE_SLIP_HEAT + roll_power * TYRE_ROLL_HEAT) * tyre.heat_gain
+	var size := 1.0 if w.is_front else TYRE_REAR_SIZE
+	var cool := (TYRE_COOL_H0 + TYRE_COOL_H1 * speed) * size * (w.temp_c - ambient_temp_c)
+	w.temp_c += (heat - cool) / (TYRE_HEAT_CAPACITY * size) * delta
+	var hot := minf(2.0, maxf(0.0, w.temp_c - (tyre.optimal_temp_c + tyre.temp_window_c)) / 10.0)
+	var cold := maxf(0.0, (tyre.optimal_temp_c - tyre.temp_window_c) - w.temp_c) / 40.0
+	w.wear = minf(1.0, w.wear + slip_power * delta * TYRE_WEAR_PER_J * tyre.wear_rate * (1.0 + hot + cold))
+	w.grip_factor = tyre_grip_factor(w.temp_c, w.wear)
 
 
 func _update_smoke() -> void:

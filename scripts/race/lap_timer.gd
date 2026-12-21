@@ -6,6 +6,8 @@ extends Node
 signal timing_started
 signal sector_completed(index: int, time: float, is_best: bool)
 signal lap_completed(lap_time: float, is_best: bool, valid: bool)
+## 打破存檔紀錄（本車款 / 輪胎 / 驅動組合）；is_track_record = 也是整條賽道最快
+signal record_broken(lap_time: float, previous: float, is_track_record: bool)
 
 enum State { WAITING, RUNNING }
 
@@ -23,6 +25,20 @@ var best_sectors := [INF, INF, INF]
 var last_lap := INF
 var best_lap := INF
 
+## 存檔紀錄（LapRecords）：record_track_id 為空就不讀寫
+var record_track_id := ""
+var record_combo := ""
+var record_lap := INF          ## 本組合的最快圈（跨遊戲保存）
+var track_record := {}         ## 整條賽道最快圈（任何組合），見 LapRecords.get_record()
+
+## Delta：每 TRACE_STEP 公尺記錄一次本圈時間，和最佳圈比較
+const TRACE_STEP := 5.0
+var _trace := PackedFloat32Array()
+var _best_trace := PackedFloat32Array()
+var delta_to_best := NAN
+## 目前賽道進度（公尺），HUD 用
+var progress := 0.0
+
 var _last_progress := -1.0
 var _sector_start := 0.0
 
@@ -33,6 +49,24 @@ func setup(p_track: Track, p_car: Node3D) -> void:
 	_last_progress = track.get_progress(car.global_position)
 
 
+## 讀取存檔最快圈：Delta 從第一圈起就和紀錄比，紫色分段 = 破個人紀錄分段。
+func load_records(track_id: String, combo: String) -> void:
+	record_track_id = track_id
+	record_combo = combo
+	var rec: Dictionary = LapRecords.get_record(track_id, combo)
+	track_record = LapRecords.get_track_record(track_id)
+	record_lap = rec.get("time", INF)
+	if rec.is_empty():
+		return
+	var secs: Array = rec.get("sectors", [])
+	for i in mini(3, secs.size()):
+		if float(secs[i]) > 0.0:
+			best_sectors[i] = float(secs[i])
+	var trace := LapRecords.get_trace(track_id, combo)
+	if track and trace.size() == int(track.length / TRACE_STEP) + 1:
+		_best_trace = trace
+
+
 func invalidate_lap() -> void:
 	lap_valid = false
 
@@ -41,6 +75,7 @@ func _physics_process(delta: float) -> void:
 	if track == null or car == null:
 		return
 	var p := track.get_progress_near(car.global_position, _last_progress)
+	progress = p
 	if _last_progress < 0.0:
 		_last_progress = p
 		return
@@ -54,6 +89,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	lap_time += delta
+	_record_trace(p)
 	var b1 := L / 3.0
 	var b2 := L * 2.0 / 3.0
 	if current_sector == 0 and _crossed(_last_progress, p, b1):
@@ -64,6 +100,20 @@ func _physics_process(delta: float) -> void:
 		_finish_sector(2)
 		_finish_lap()
 	_last_progress = p
+
+
+func _record_trace(p: float) -> void:
+	var n := int(track.length / TRACE_STEP) + 1
+	if _trace.size() != n:
+		_trace.resize(n)
+		_trace.fill(-1.0)
+	var idx := clampi(int(p / TRACE_STEP), 0, n - 1)
+	if _trace[idx] < 0.0 and p < track.length - 30.0:
+		_trace[idx] = lap_time
+	if _best_trace.size() == n and _best_trace[idx] >= 0.0 and p < track.length - 30.0:
+		delta_to_best = lap_time - _best_trace[idx]
+	else:
+		delta_to_best = NAN
 
 
 func _crossed(a: float, b: float, boundary: float) -> bool:
@@ -78,6 +128,8 @@ func _start_lap() -> void:
 	current_sector = 0
 	lap_valid = true
 	sector_times = [0.0, 0.0, 0.0]
+	_trace.fill(-1.0)
+	delta_to_best = NAN
 	timing_started.emit()
 
 
@@ -99,7 +151,15 @@ func _finish_lap() -> void:
 	var is_best: bool = valid and lap_time < best_lap
 	if is_best:
 		best_lap = lap_time
+		if lap_time < record_lap:
+			_best_trace = _trace.duplicate()
 	lap_completed.emit(lap_time, is_best, valid)
+	if valid and record_track_id != "" and lap_time < record_lap:
+		var res: Dictionary = LapRecords.submit(record_track_id, record_combo, lap_time, last_sectors, _trace.duplicate())
+		if res.combo:
+			record_lap = lap_time
+			track_record = LapRecords.get_track_record(record_track_id)
+			record_broken.emit(lap_time, res.previous, res.track)
 	_start_lap()
 
 

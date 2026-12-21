@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CarDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/car_definition.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/cars/downforce_setup.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "df2"
+display_name = "VORTEX DF-2"
+tagline = "High downforce: quick in corners, slower on straights"
+livery = Color(0.05, 0.32, 0.86, 1)
+setup = ExtResource("2")

@@ -23,14 +23,37 @@ func _ready() -> void:
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	car.freeze = true
 	car.controls_enabled = false
-	if car.setup.drivetrain != GameState.drivetrain:
-		car.toggle_drivetrain()
+	_apply_garage_choice()
 	_apply_lighting(track.def)
 	_place_on_grid()
 	timer.setup(track, car)
+	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo())
 	hud.bind(car, timer, camera)
 	if get_tree().current_scene == self:
 		begin.call_deferred()
+
+
+## 套用賽前選單選到的車款、輪胎與驅動方式。
+func _apply_garage_choice() -> void:
+	var car_def := GameState.get_selected_car()
+	if car_def:
+		car.apply_setup(car_def.setup)
+		car.set_livery(car_def.livery)
+	car.ambient_temp_c = track_temperature(track.def)
+	car.set_tyre(GameState.get_selected_tyre())
+	if car.setup.drivetrain != GameState.drivetrain:
+		car.toggle_drivetrain()
+
+
+## 賽道路面溫度（°C）：夜賽較涼、沙漠較熱。
+static func track_temperature(def: TrackDefinition) -> float:
+	if def == null:
+		return 35.0
+	if def.night:
+		return 28.0
+	if def.style == TrackDefinition.Style.DESERT:
+		return 42.0
+	return 35.0
 
 
 func _place_on_grid() -> void:
@@ -38,73 +61,130 @@ func _place_on_grid() -> void:
 	camera.snap()
 
 
-## 倒數後開跑。
+## 起跑燈：五組紅燈每秒亮一組，全亮後隨機 0.4~1.6 秒熄滅即起跑。
+## 亮燈期間可以踩油門拉轉速，但車子不會前進。
 func begin() -> void:
 	if started:
 		return
 	started = true
 	car.freeze = false
-	for i in [3, 2, 1]:
-		hud.show_center(str(i), 0.9)
-		await get_tree().create_timer(1.0, false).timeout
-	hud.show_center("GO!", 0.8)
+	car.launch_hold = true
 	car.controls_enabled = true
+	hud.set_start_lights(0)
+	if InputSetup.has_wheel() and not InputSetup.wheel_profile.calibrated:
+		hud.toast(I18n.t("Wheel detected · press F3 to calibrate pedals"))
+	await get_tree().create_timer(0.8, false).timeout
+	for i in range(1, 6):
+		hud.set_start_lights(i)
+		await get_tree().create_timer(1.0, false).timeout
+	await get_tree().create_timer(randf_range(0.4, 1.6), false).timeout
+	hud.set_start_lights(-1)
+	car.launch_hold = false
+	hud.show_center(I18n.t("GO!"), 0.8, UiStyle.LIME)
 
 
-## 依賽道設定日 / 夜與天空顏色。
+## HDRI 天空（Poly Haven，CC0）。sun_uv = 全景圖中太陽（夜晚為月亮）的位置，
+## 用 tools 量出來；執行時把天空轉到場景太陽的方位，並把 Sun 的仰角改成和 HDRI 一致，
+## 讓陰影方向 / 長度和天空裡看到的太陽吻合。
+const SKIES := {
+	"day": {"path": "res://assets/sky/kloofendal_48d_partly_cloudy_puresky_4k.hdr", "sun_uv": Vector2(0.5952, 0.2340), "exposure": 0.9},
+	"night": {"path": "res://assets/sky/qwantani_night_puresky_2k.hdr", "sun_uv": Vector2(0.7207, 0.0845), "exposure": 0.04},
+}
+
+
+## 依賽道設定日 / 夜、天空與太陽。
 func _apply_lighting(def: TrackDefinition) -> void:
 	var we := $WorldEnvironment as WorldEnvironment
 	var sun := $Sun as DirectionalLight3D
 	var env := we.environment.duplicate(true) as Environment
 	we.environment = env
-	var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
+	var cfg: Dictionary = SKIES["night" if def.night else "day"]
+	var sky_mat := env.sky.sky_material as ShaderMaterial
+	if sky_mat:
+		sky_mat.set_shader_parameter(&"panorama", load(cfg.path))
+		sky_mat.set_shader_parameter(&"exposure", cfg.exposure)
+		_align_sun(sun, sky_mat, cfg.sun_uv)
 	if def.night:
-		sky_mat.sky_top_color = Color(0.02, 0.03, 0.08)
-		sky_mat.sky_horizon_color = Color(0.12, 0.1, 0.16)
-		sky_mat.ground_horizon_color = Color(0.08, 0.07, 0.1)
-		sky_mat.ground_bottom_color = Color(0.02, 0.02, 0.03)
-		sun.light_energy = 0.25
-		sun.light_color = Color(0.7, 0.75, 1.0)
+		sky_mat.set_shader_parameter(&"ground_color", Color(0.02, 0.02, 0.03))
+		# 夜賽都是有大型照明的賽道：用從月亮方向（接近正上方）照下的偏暖白光
+		# 近似整片照明燈的效果，路面才不會一片漆黑
+		sun.light_energy = 0.7
+		sun.light_color = Color(1.0, 0.94, 0.86)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.55, 0.55, 0.62)
 		env.ambient_light_energy = 0.9
 		env.fog_light_color = Color(0.08, 0.08, 0.12)
+		env.fog_aerial_perspective = 0.0
 		env.glow_intensity = 0.9
 		env.glow_hdr_threshold = 0.9
 	elif def.style == TrackDefinition.Style.DESERT:
-		sky_mat.sky_horizon_color = Color(0.9, 0.82, 0.7)
-		sky_mat.ground_horizon_color = Color(0.85, 0.75, 0.6)
+		sky_mat.set_shader_parameter(&"ground_color", Color(0.55, 0.45, 0.32))
 		env.fog_light_color = Color(0.9, 0.82, 0.7)
 		sun.light_energy = 1.4
 
 
+## 太陽方位沿用場景中 Sun 的方位（調好的陰影角度），仰角改用 HDRI 中的太陽仰角，
+## 再旋轉天空讓 HDRI 的太陽剛好在這個方向。
+func _align_sun(sun: DirectionalLight3D, sky_mat: ShaderMaterial, sun_uv: Vector2) -> void:
+	# hdri_sky.gdshader 的投影：u = atan(x, -z) / TAU + 0.5，v = acos(y) / PI
+	var phi := (sun_uv.x - 0.5) * TAU
+	var elev := (0.5 - sun_uv.y) * PI
+	var tex_dir := Vector3(sin(phi) * cos(elev), sin(elev), -cos(phi) * cos(elev))
+	var to_sun := sun.global_transform.basis.z.normalized()  # 光沿 -Z 照射
+	var flat := Vector2(to_sun.x, to_sun.z)
+	if flat.length() < 0.01:
+		flat = Vector2(0.0, -1.0)
+	flat = flat.normalized()
+	var sun_dir := Vector3(flat.x * cos(elev), sin(elev), flat.y * cos(elev))
+	sun.global_transform.basis = Basis.looking_at(-sun_dir)
+	# 著色器把視線在 xz 平面上旋轉 rotation 後才查表
+	var rot := Vector2(tex_dir.x, tex_dir.z).angle() - flat.angle()
+	sky_mat.set_shader_parameter(&"rotation", rot)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if InputSetup.is_controller_setup_open():
+		return  # 控制器設定開著時（它會暫停遊戲）不處理比賽按鍵
 	if event.is_action_pressed(&"pause"):
 		get_tree().paused = not get_tree().paused
 		hud.set_paused(get_tree().paused)
 		return
 	if get_tree().paused:
-		if event.is_action_pressed(&"back_to_menu"):
+		if event.is_action_pressed(&"reset_car"):
+			get_tree().paused = false
+			hud.set_paused(false)
+			_reset_car()
+		elif event.is_action_pressed(&"back_to_menu"):
 			get_tree().paused = false
 			get_tree().change_scene_to_file("res://scenes/menu/track_select.tscn")
 		return
 	if event.is_action_pressed(&"toggle_camera"):
 		camera.toggle_mode()
-		hud.toast("視角：" + camera.mode_name())
+		hud.toast(I18n.f("Camera: %s", I18n.t(camera.mode_name())))
 	elif event.is_action_pressed(&"toggle_drivetrain"):
 		car.toggle_drivetrain()
-		hud.toast("驅動：" + car.setup.drivetrain_name())
+		hud.toast(I18n.f("Drivetrain: %s", car.setup.drivetrain_name()))
 	elif event.is_action_pressed(&"toggle_gearbox"):
 		car.toggle_gearbox()
-		hud.toast("變速箱：" + ("自排" if car.auto_gearbox else "手排"))
+		hud.toast(I18n.f("Gearbox: %s", I18n.t("AUTO" if car.auto_gearbox else "MANUAL")))
 	elif event.is_action_pressed(&"reset_car"):
-		car.teleport(track.reset_transform_near(car.global_position))
-		camera.snap()
-		timer.invalidate_lap()
-		hud.toast("車輛已重置（本圈不計）")
-	elif event.is_action_pressed(&"deadzone_down"):
-		InputSetup.set_steer_deadzone(InputSetup.settings.steer_deadzone - 0.01)
-		hud.toast("轉向死區 %.2f" % InputSetup.settings.steer_deadzone)
-	elif event.is_action_pressed(&"deadzone_up"):
-		InputSetup.set_steer_deadzone(InputSetup.settings.steer_deadzone + 0.01)
-		hud.toast("轉向死區 %.2f" % InputSetup.settings.steer_deadzone)
+		_reset_car()
+	elif event.is_action_pressed(&"toggle_line"):
+		if track.speed_line:
+			track.speed_line.visible = not track.speed_line.visible
+			hud.toast(I18n.f("Braking line: %s", I18n.t("ON" if track.speed_line.visible else "OFF")))
+	elif event.is_action_pressed(&"toggle_hud"):
+		hud.toggle_visible()
+	elif event.is_action_pressed(&"elec_next_tab"):
+		hud.elec.next_tab()
+	elif event.is_action_pressed(&"elec_decrease"):
+		hud.elec.adjust(-1)
+	elif event.is_action_pressed(&"elec_increase"):
+		hud.elec.adjust(1)
+
+
+func _reset_car() -> void:
+	car.teleport(track.reset_transform_near(car.global_position))
+	camera.snap()
+	timer.invalidate_lap()
+	hud.toast(I18n.t("Car reset (lap invalidated)"))
