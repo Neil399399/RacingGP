@@ -1,0 +1,322 @@
+class_name CarModelLoader
+extends Node3D
+## 把外部車模型（glTF / GLB，例如 Sketchfab 下載的模型）套到賽車上。
+##
+## - 模型檔不存在時什麼都不做，繼續使用場景裡的方塊車身（所以沒放模型也能跑）。
+## - 自動縮放：把模型最長的水平邊縮放到 target_length（真實 F1 約 5.6 m），
+##   並把底部對齊地面、前後左右置中。
+## - 模型車頭方向不一定是 -Z：用 yaw 修正（常見值 0 / 90 / 180 / -90）。
+## - 輪子：Sketchfab 的模型通常依材質合併網格（四顆輪胎在同一個網格裡），
+##   所以依材質名稱（wheel_hub / sidewall / tread / tyre / discs …）把這些面
+##   依前後左右切成四份，各自跟著懸吊上下、轉向、滾動。
+
+## 預設模型（race 沒指定車款時使用）
+@export_file("*.glb", "*.gltf", "*.tscn", "*.scn") var model_path := "res://assets/cars/2026_redbull_rb22/scene.gltf"
+## 模型縮放後的車長（公尺）
+@export var target_length := 5.6
+## 預設模型繞 Y 軸的額外旋轉，用來讓車頭朝向 -Z
+@export var yaw_offset_degrees := 180.0
+## 縮放 / 置中後再加的位移（微調用）
+@export var position_offset := Vector3.ZERO
+## 模型最低點的高度（車身原點 y=0 就是輪胎接地面）
+@export var ground_clearance := 0.0
+## 把輪子相關材質的面切出來，接到懸吊上
+@export var animate_wheels := true
+## 材質名稱含這些字（不分大小寫）就當成輪子的一部分
+@export var wheel_material_keywords: PackedStringArray = ["wheel_hub", "sidewall", "tread", "tyre", "tire", "disc", "rim"]
+
+const WHEEL_SLOTS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
+
+var model: Node3D
+var _car: Node3D
+var _wheels: Array[Dictionary] = []   ## {pivot, node, spin, rest_center}
+var _requested := false
+
+
+func _ready() -> void:
+	_car = get_parent() as Node3D
+	# 等 race 有機會指定車款；沒人指定就載入預設模型
+	_load_default.call_deferred()
+
+
+func _load_default() -> void:
+	if not _requested:
+		load_model(model_path, yaw_offset_degrees)
+
+
+## 換成指定的模型。path 為空或檔案不存在時改回方塊車身。
+func load_model(path: String, yaw_degrees := 0.0) -> bool:
+	_requested = true
+	_clear()
+	if path.is_empty() or not ResourceLoader.exists(path):
+		if not path.is_empty():
+			push_warning("CarModelLoader: 找不到模型 %s，使用方塊車身" % path)
+		_set_proxy_visible(true)
+		return false
+	var packed := load(path) as PackedScene
+	model = packed.instantiate() as Node3D if packed else null
+	if model == null:
+		push_warning("CarModelLoader: 無法載入 %s" % path)
+		_set_proxy_visible(true)
+		return false
+	model.name = "Model"
+	add_child(model)
+	_fit_model(yaw_degrees)
+	if animate_wheels:
+		_split_wheels()
+	_set_proxy_visible(false)
+	return true
+
+
+func _clear() -> void:
+	for w in _wheels:
+		(w.pivot as Node).queue_free()
+	_wheels.clear()
+	if model:
+		remove_child(model)
+		model.queue_free()
+		model = null
+
+
+func _set_proxy_visible(v: bool) -> void:
+	if _car == null:
+		return
+	var body := _car.get_node_or_null("Body") as Node3D
+	if body:
+		body.visible = v
+	for slot in WHEEL_SLOTS:
+		var mesh := _car.get_node_or_null("%s/Spin/Mesh" % slot) as Node3D
+		if mesh:
+			mesh.visible = v
+
+
+## 旋轉、縮放、置中，讓模型落在車身座標系裡。
+func _fit_model(yaw_degrees: float) -> void:
+	# 保留模型根節點本身的旋轉（glTF 常帶座標軸轉換），再加上 yaw 修正
+	model.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_degrees)), Vector3.ZERO) * Transform3D(model.basis, Vector3.ZERO)
+	var aabb := _aabb_of(model)
+	if aabb.size == Vector3.ZERO:
+		return
+	var length := maxf(aabb.size.x, aabb.size.z)
+	if length > 0.0:
+		model.basis = model.basis.scaled(Vector3.ONE * (target_length / length))
+	aabb = _aabb_of(model)
+	var center := aabb.get_center()
+	model.position = Vector3(-center.x, ground_clearance - aabb.position.y, -center.z) + position_offset
+
+
+## 以本節點座標計算 n（含子孫）所有可見網格的合併 AABB。
+func _aabb_of(n: Node3D) -> AABB:
+	var result := AABB()
+	var first := true
+	var to_local := global_transform.affine_inverse()
+	var nodes: Array = [n] + n.find_children("*", "MeshInstance3D", true, false)
+	for x in nodes:
+		var m := x as MeshInstance3D
+		if m == null or m.mesh == null or not m.visible:
+			continue
+		var box := (to_local * m.global_transform) * m.get_aabb()
+		if first:
+			result = box
+			first = false
+		else:
+			result = result.merge(box)
+	return result
+
+
+func _is_wheel_material(mat: Material) -> bool:
+	if mat == null:
+		return false
+	var n := mat.resource_name.to_lower()
+	for k in wheel_material_keywords:
+		if n.contains(k):
+			return true
+	return false
+
+
+## 把輪子材質的面依前後左右切成四顆輪子，掛到各自的樞紐節點上。
+func _split_wheels() -> void:
+	var to_local := global_transform.affine_inverse()
+	var parts := {}   # slot -> Array of {arrays, material}
+	for slot in WHEEL_SLOTS:
+		parts[slot] = []
+	var found := false
+	for x in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := x as MeshInstance3D
+		var mesh := mi.mesh as ArrayMesh
+		if mesh == null:
+			continue
+		var keep: Array[int] = []
+		var xf := to_local * mi.global_transform
+		for s in mesh.get_surface_count():
+			var mat := mi.get_active_material(s)
+			if not _is_wheel_material(mat) or mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				keep.append(s)
+				continue
+			found = true
+			var split := _split_surface(mesh.surface_get_arrays(s), xf)
+			for slot in split:
+				(parts[slot] as Array).append({"arrays": split[slot], "material": mat})
+		if keep.size() != mesh.get_surface_count():
+			if keep.is_empty():
+				mi.visible = false
+			else:
+				mi.mesh = _mesh_with_surfaces(mi, mesh, keep)
+	if not found:
+		return
+	for slot in WHEEL_SLOTS:
+		var list: Array = parts[slot]
+		if list.is_empty():
+			continue
+		var box := AABB()
+		var first := true
+		for p in list:
+			var verts: PackedVector3Array = p.arrays[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				if first:
+					box = AABB(v, Vector3.ZERO)
+					first = false
+				else:
+					box = box.expand(v)
+		var center := box.get_center()
+		var wheel_mesh := ArrayMesh.new()
+		for p in list:
+			var arrays: Array = p.arrays
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for i in verts.size():
+				verts[i] -= center
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			wheel_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			wheel_mesh.surface_set_material(wheel_mesh.get_surface_count() - 1, p.material)
+		var pivot := Node3D.new()
+		pivot.name = "ModelWheel_%s" % slot
+		add_child(pivot)
+		pivot.position = center
+		var inst := MeshInstance3D.new()
+		inst.mesh = wheel_mesh
+		pivot.add_child(inst)
+		var wheel_node := _car.get_node_or_null(slot) as Node3D if _car else null
+		var spin := wheel_node.get_node_or_null("Spin") as Node3D if wheel_node else null
+		_wheels.append({"pivot": pivot, "node": wheel_node, "spin": spin, "rest_center": center})
+
+
+## 依每個三角形重心的前後 / 左右，把一個表面切成四份（頂點轉到本節點座標）。
+func _split_surface(src: Array, xf: Transform3D) -> Dictionary:
+	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var count := verts.size()
+	var pos := PackedVector3Array()
+	pos.resize(count)
+	for i in count:
+		pos[i] = xf * verts[i]
+	var indices := PackedInt32Array()
+	if src[Mesh.ARRAY_INDEX] != null:
+		indices = src[Mesh.ARRAY_INDEX]
+	if indices.is_empty():
+		indices.resize(count)
+		for i in count:
+			indices[i] = i
+	var tri_lists := {}
+	for slot in WHEEL_SLOTS:
+		tri_lists[slot] = PackedInt32Array()
+	for t in range(0, indices.size() - 2, 3):
+		var c: Vector3 = (pos[indices[t]] + pos[indices[t + 1]] + pos[indices[t + 2]]) / 3.0
+		var slot: String = "Wheel%s%s" % ["F" if c.z < 0.0 else "R", "L" if c.x < 0.0 else "R"]
+		var l: PackedInt32Array = tri_lists[slot]
+		l.append(indices[t])
+		l.append(indices[t + 1])
+		l.append(indices[t + 2])
+		tri_lists[slot] = l
+	var nbasis := xf.basis.orthonormalized()
+	var result := {}
+	for slot in WHEEL_SLOTS:
+		var tris: PackedInt32Array = tri_lists[slot]
+		if not tris.is_empty():
+			result[slot] = _subset_arrays(src, pos, nbasis, tris)
+	return result
+
+
+## 只保留 tris 用到的頂點，重新編索引。
+func _subset_arrays(src: Array, pos: PackedVector3Array, nbasis: Basis, tris: PackedInt32Array) -> Array:
+	var remap := PackedInt32Array()
+	remap.resize(pos.size())
+	remap.fill(-1)
+	var used := PackedInt32Array()
+	var new_idx := PackedInt32Array()
+	new_idx.resize(tris.size())
+	for i in tris.size():
+		var o := tris[i]
+		if remap[o] < 0:
+			remap[o] = used.size()
+			used.append(o)
+		new_idx[i] = remap[o]
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var v := PackedVector3Array()
+	v.resize(used.size())
+	for i in used.size():
+		v[i] = pos[used[i]]
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_INDEX] = new_idx
+	if src[Mesh.ARRAY_NORMAL] != null:
+		var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
+		var n := PackedVector3Array()
+		n.resize(used.size())
+		for i in used.size():
+			n[i] = (nbasis * sn[used[i]]).normalized()
+		out[Mesh.ARRAY_NORMAL] = n
+	if src[Mesh.ARRAY_TANGENT] != null:
+		var st: PackedFloat32Array = src[Mesh.ARRAY_TANGENT]
+		var tg := PackedFloat32Array()
+		tg.resize(used.size() * 4)
+		for i in used.size():
+			var o := used[i] * 4
+			var t := (nbasis * Vector3(st[o], st[o + 1], st[o + 2])).normalized()
+			tg[i * 4] = t.x
+			tg[i * 4 + 1] = t.y
+			tg[i * 4 + 2] = t.z
+			tg[i * 4 + 3] = st[o + 3]
+		out[Mesh.ARRAY_TANGENT] = tg
+	for k in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+		if src[k] != null:
+			var su: PackedVector2Array = src[k]
+			var u := PackedVector2Array()
+			u.resize(used.size())
+			for i in used.size():
+				u[i] = su[used[i]]
+			out[k] = u
+	if src[Mesh.ARRAY_COLOR] != null:
+		var sc: PackedColorArray = src[Mesh.ARRAY_COLOR]
+		var col := PackedColorArray()
+		col.resize(used.size())
+		for i in used.size():
+			col[i] = sc[used[i]]
+		out[Mesh.ARRAY_COLOR] = col
+	return out
+
+
+## 複製一個只含 keep 表面的網格（保留材質）。
+func _mesh_with_surfaces(mi: MeshInstance3D, mesh: ArrayMesh, keep: Array[int]) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	for s in keep:
+		m.add_surface_from_arrays(mesh.surface_get_primitive_type(s), mesh.surface_get_arrays(s))
+		m.surface_set_material(m.get_surface_count() - 1, mi.get_active_material(s))
+	return m
+
+
+func _process(_delta: float) -> void:
+	if _wheels.is_empty():
+		return
+	var rest := 0.3
+	var setup = _car.get("setup") if _car else null
+	if setup:
+		rest = setup.rest_length
+	for w in _wheels:
+		var node := w.node as Node3D
+		var spin := w.spin as Node3D
+		if node == null or spin == null:
+			continue
+		# 懸吊行程：Spin 相對靜止長度的位移；轉向與滾動直接沿用方塊輪胎的角度
+		var travel := spin.position.y + rest
+		var pivot := w.pivot as Node3D
+		pivot.position = (w.rest_center as Vector3) + Vector3(0.0, travel, 0.0)
+		pivot.basis = Basis(Vector3.UP, node.rotation.y) * Basis(Vector3.RIGHT, spin.rotation.x)

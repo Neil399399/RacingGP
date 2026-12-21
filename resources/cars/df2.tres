@@ -6,7 +6,10 @@
 [resource]
 script = ExtResource("1")
 id = "df2"
-display_name = "VORTEX DF-2"
+display_name = "FERRARI SF-26"
 tagline = "High downforce: quick in corners, slower on straights"
-livery = Color(0.05, 0.32, 0.86, 1)
+livery = Color(0.86, 0.04, 0.05, 1)
 setup = ExtResource("2")
+model_yaw_degrees = 180.0
+model_path = "res://assets/cars/2026_ferrari_sf-26/scene.gltf"
+model_credit = "\"2026 Ferrari SF-26\" by Dave Love SketchFab (CC BY 4.0)"

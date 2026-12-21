@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=37 format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle/car_controller.gd" id="1"]
 [ext_resource type="Resource" path="res://resources/cars/f1_car_setup.tres" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="Material" path="res://resources/materials/tyre.tres" id="5"]
 [ext_resource type="Material" path="res://resources/materials/helmet.tres" id="6"]
 [ext_resource type="Material" path="res://resources/materials/tyre_smoke.tres" id="7"]
+[ext_resource type="Script" path="res://scripts/vehicle/car_model_loader.gd" id="8"]
 
 [sub_resource type="PhysicsMaterial" id="phys"]
 friction = 0.25
@@ -283,6 +284,9 @@ local_coords = false
 visibility_aabb = AABB(-6, -2, -6, 12, 8, 12)
 process_material = SubResource("smoke_process")
 draw_pass_1 = SubResource("smoke_quad")
+
+[node name="ExternalModel" type="Node3D" parent="."]
+script = ExtResource("8")
 
 [node name="TCamMount" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.997564, 0.0697565, 0, -0.0697565, 0.997564, 0, 1.15, -0.12)
