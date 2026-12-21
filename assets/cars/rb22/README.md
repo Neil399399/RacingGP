@@ -23,5 +23,7 @@
 
 ## 授權
 
-提交模型檔到 repo 之前請先確認 Sketchfab 頁面上的授權（例如 CC BY 需在遊戲內標示作者），
-這個 repo 是公開的。Red Bull 名稱與塗裝屬商標，只適合個人原型使用。
+模型：「2026 Redbull RB22」by Dave Love（Sketchfab: Tyler_Dave），授權 CC BY 4.0
+（https://creativecommons.org/licenses/by/4.0/）。可商用，但必須標示作者；
+已記在專案根目錄的 `CREDITS.md`，之後做製作群畫面時也要列出。
+模型約 28 萬面。Red Bull 名稱與塗裝屬商標，CC BY 不涵蓋商標，只適合個人原型使用。
