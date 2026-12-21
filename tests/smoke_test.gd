@@ -1,0 +1,93 @@
+extends Node
+## Headless 煙霧測試：載入比賽場景，用簡單的自動駕駛跑一圈，輸出速度 / 檔位 / 計時。
+## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd]
+
+var race: Node
+var car: CarController
+var track: Track
+var timer: LapTimer
+var elapsed := 0.0
+var duration := 150.0
+var next_log := 0.0
+var max_speed := 0.0
+var log_every := 3.0
+var grass_mode := false  ## 在草地上直線全油門，量測草地極速
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		duration = float(args[0])
+	race = load("res://scenes/race.tscn").instantiate()
+	add_child(race)
+	race.begin()
+	car = race.get_node("Car")
+	track = race.get_node("Track")
+	timer = race.get_node("LapTimer")
+	if args.size() > 1 and args[1] == "awd":
+		car.toggle_drivetrain()
+	grass_mode = args.size() > 2 and args[2] == "grass"
+	timer.lap_completed.connect(func(t, best, valid): print("LAP %s best=%s valid=%s" % [LapTimer.format_time(t), best, valid]))
+	timer.sector_completed.connect(func(i, t, best): print("  S%d %.3f" % [i + 1, t]))
+	print("track length %.1f m, drivetrain %s" % [track.length, car.setup.drivetrain_name()])
+
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	if car == null or not car.controls_enabled:
+		return
+	_autopilot()
+	max_speed = maxf(max_speed, car.speed_kmh)
+	if elapsed >= next_log:
+		next_log = elapsed + log_every
+		print("t=%5.1f  %3d km/h  gear %d  rpm %5d  prog %6.1f  off %d  thr %.1f brk %.1f spin %s  lap %s" % [
+			elapsed, car.speed_kmh, car.gear, car.rpm, track.get_progress(car.global_position),
+			car.wheels_off_track, car.input.throttle, car.input.brake, car.is_wheelspinning,
+			LapTimer.format_time(timer.lap_time)])
+		for w in car._wheels:
+			print("    grounded %s comp %.3f load %6.0f surf %s slip %s" % [w.grounded, w.compression, w.tyre_load, w.surface, w.slipping])
+		print("    y %.3f vel %s" % [car.global_position.y, car.linear_velocity])
+	if elapsed > duration:
+		print("max speed %.1f km/h, best lap %s" % [max_speed, LapTimer.format_time(timer.best_lap)])
+		get_tree().quit()
+
+
+func _autopilot() -> void:
+	if grass_mode:
+		if elapsed < 3.5:
+			car.teleport(Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 200)))
+		_press(&"accelerate", 1.0)
+		return
+	var p := track.get_progress(car.global_position)
+	var look := clampf(car.speed_kmh * 0.12, 8.0, 30.0)
+	var aim := track.transform_at_progress(p + look).origin
+	var local := car.global_transform.affine_inverse() * aim
+	var steer := clampf(atan2(local.x, -local.z) * 3.0, -1.0, 1.0)
+	# 依前方曲率決定目標速度
+	var max_curv := 0.0
+	for d in [20.0, 50.0, 80.0, 120.0, 160.0]:
+		var a: Vector3 = -track.transform_at_progress(p + d).basis.z
+		var b: Vector3 = -track.transform_at_progress(p + d + 10.0).basis.z
+		var reach: float = d / maxf(car.speed_kmh / 3.6, 1.0)
+		max_curv = maxf(max_curv, a.angle_to(b) / 10.0 / clampf(reach, 0.6, 3.0))
+	var target_kmh := clampf(sqrt(1.6 * 9.81 / maxf(max_curv, 0.0001)) * 3.6, 60.0, 360.0)
+	_press(&"steer_right", maxf(steer, 0.0))
+	_press(&"steer_left", maxf(-steer, 0.0))
+	if car.speed_kmh > target_kmh + 5.0:
+		_press(&"accelerate", 0.0)
+		_press(&"brake", 1.0)
+	else:
+		_press(&"brake", 0.0)
+		var thr := 1.0 if car.speed_kmh < target_kmh else 0.3
+		# 像玩家一樣：打滑或車尾滑出時收油
+		var yaw_rate := absf(car.angular_velocity.y)
+		if car.is_wheelspinning or yaw_rate > 0.9:
+			thr = 0.35
+		_press(&"accelerate", thr)
+
+
+func _press(action: StringName, strength: float) -> void:
+	if strength > 0.0:
+		Input.action_press(action, strength)
+	else:
+		Input.action_release(action)
