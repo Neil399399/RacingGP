@@ -13,6 +13,9 @@ extends Node3D
 ## 發車位置：起終點線後方幾公尺
 @export var grid_distance := 25.0
 
+const MAIN_MENU_SCENE := "res://scenes/menu/track_select.tscn"
+const SETUP_SCENE := "res://scenes/menu/car_select.tscn"
+
 var started := false
 
 
@@ -29,6 +32,7 @@ func _ready() -> void:
 	timer.setup(track, car)
 	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo())
 	hud.bind(car, timer, camera)
+	_connect_pause_menu()
 	if get_tree().current_scene == self:
 		begin.call_deferred()
 
@@ -149,17 +153,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	if InputSetup.is_controller_setup_open():
 		return  # 控制器設定開著時（它會暫停遊戲）不處理比賽按鍵
 	if event.is_action_pressed(&"pause"):
-		get_tree().paused = not get_tree().paused
-		hud.set_paused(get_tree().paused)
+		set_paused(not get_tree().paused)
+		get_viewport().set_input_as_handled()
 		return
 	if get_tree().paused:
 		if event.is_action_pressed(&"reset_car"):
-			get_tree().paused = false
-			hud.set_paused(false)
-			_reset_car()
+			_reset_car_from_menu()
+		elif event.is_action_pressed(&"restart_race"):
+			restart()
 		elif event.is_action_pressed(&"back_to_menu"):
-			get_tree().paused = false
-			get_tree().change_scene_to_file("res://scenes/menu/track_select.tscn")
+			# 手把 B = 取消（回到比賽）；鍵盤 Backspace = 回主選單
+			if event is InputEventJoypadButton:
+				set_paused(false)
+			else:
+				go_to_main_menu()
+		elif event.is_action_pressed(&"ui_cancel"):
+			set_paused(false)
+		return
+	if event.is_action_pressed(&"restart_race"):
+		restart()
 		return
 	if event.is_action_pressed(&"toggle_camera"):
 		camera.toggle_mode()
@@ -184,6 +196,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.elec.adjust(-1)
 	elif event.is_action_pressed(&"elec_increase"):
 		hud.elec.adjust(1)
+
+
+func set_paused(p: bool) -> void:
+	get_tree().paused = p
+	hud.set_paused(p)
+
+
+func _connect_pause_menu() -> void:
+	var menu := hud.pause_menu
+	menu.resume_requested.connect(set_paused.bind(false))
+	menu.restart_requested.connect(restart)
+	menu.reset_car_requested.connect(_reset_car_from_menu)
+	menu.setup_requested.connect(go_to_setup)
+	menu.main_menu_requested.connect(go_to_main_menu)
+
+
+## 重新開始：重新載入比賽場景（資源與著色器都已快取，很快），
+## 重新排上發車格、輪胎回到初始胎溫 / 磨耗、重新亮起跑燈。
+func restart() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func go_to_setup() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(SETUP_SCENE)
+
+
+func go_to_main_menu() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
+
+
+func _reset_car_from_menu() -> void:
+	set_paused(false)
+	_reset_car()
 
 
 func _reset_car() -> void:

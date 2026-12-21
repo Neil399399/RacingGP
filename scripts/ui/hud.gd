@@ -22,13 +22,12 @@ var toast_panel: PanelContainer
 var toast_label: Label
 var warn_panel: PanelContainer
 var warn_label: Label
-var pause_layer: Control
-var pause_title: Label
-var pause_sub: Label
+var pause_menu: PauseMenu
 
 var _center_time := 0.0
 var _toast_time := 0.0
 var _fps_accum := 0.0
+var _hud_visible_before_pause := true
 
 
 func _ready() -> void:
@@ -116,33 +115,9 @@ func _pill_style(radius: int, color := UiStyle.PANEL) -> StyleBoxFlat:
 
 
 func _build_pause() -> void:
-	pause_layer = ColorRect.new()
-	(pause_layer as ColorRect).color = Color(0.03, 0.035, 0.05, 0.75)
-	pause_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	pause_layer.visible = false
-	root.add_child(pause_layer)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	pause_layer.add_child(center)
-	var box := VBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override(&"separation", 14)
-	center.add_child(box)
-	pause_title = UiStyle.label("", UiStyle.display(), 96)
-	var title := pause_title
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	pause_sub = UiStyle.label("", UiStyle.mono_wide(), 16, UiStyle.TEXT_DIM)
-	var sub := pause_sub
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
-	_update_pause_text()
-	I18n.changed.connect(func(_l): _update_pause_text())
-
-
-func _update_pause_text() -> void:
-	pause_title.text = I18n.t("PAUSED")
-	pause_sub.text = I18n.t("ESC  RESUME      BACKSPACE  MENU      R  RESET CAR      F3  CONTROLLERS      F2  中文 / EN")
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	add_child(pause_menu)  # 不放在 root 底下：按 H 隱藏 HUD 時暫停選單仍要能顯示
 
 
 func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void:
@@ -185,8 +160,23 @@ func toast(text: String) -> void:
 	_toast_time = 1.8
 
 
+## 暫停時把駕駛介面藏起來，選單畫面比較乾淨；繼續時恢復原本的顯示狀態（H 鍵）。
 func set_paused(p: bool) -> void:
-	pause_layer.visible = p
+	if not p:
+		if pause_menu.visible:
+			root.visible = _hud_visible_before_pause
+		pause_menu.close()
+		return
+	if not pause_menu.visible:
+		_hud_visible_before_pause = root.visible
+	root.visible = false
+	var track_name := ""
+	if timer and timer.track and timer.track.def:
+		track_name = timer.track.def.display_name.to_upper()
+	var best := ""
+	if timer and timer.best_lap < INF:
+		best = I18n.f("BEST LAP  %s", UiStyle.fmt_time(timer.best_lap))
+	pause_menu.open(track_name, best)
 
 
 func toggle_visible() -> void:

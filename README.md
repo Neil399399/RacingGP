@@ -9,7 +9,7 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 
 1. Open `project.godot` in Godot.
 2. Press F5: track select menu → pick a circuit → pre-race setup (car, tyre compound, RWD/AWD) → loading screen (background load, environment generation, shader warmup) → press any key to enter the track → five-light start (the lights go out after a random delay; the brakes release when they do).
-3. During a session press Esc to pause, then Backspace to return to the menu.
+3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres, controllers, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
 4. You can also open `scenes/race.tscn` and press F6 (uses the test circuit).
 
 ## Language
@@ -108,7 +108,10 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 | Show / hide HUD | H | |
 | Language (English / 中文) | F2 | |
 | Pause | Esc / P | Start |
-| Back to menu (while paused) | Backspace | B |
+| Pause menu: navigate / confirm | ↑↓ / Enter, mouse, touch | D-pad / A |
+| Close pause menu | Esc | B / Start |
+| Back to main menu (while paused) | Backspace | – |
+| Restart race | F5 | pause menu |
 
 All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Camera, reset and pause can also be put on wheel buttons during calibration.
 
