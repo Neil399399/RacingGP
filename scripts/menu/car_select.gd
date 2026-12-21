@@ -72,8 +72,9 @@ func _refresh() -> void:
 	stats.set_car(car, tyre, _cars, _tyres)
 	if tyre:
 		var mu := car.setup.tyre_grip * tyre.grip_coef
-		tyre_desc.text = "%s\n%s" % [I18n.t(tyre.description),
-			I18n.f("TYRE GRIP  μ %.2f × %.2f = %.2f", [car.setup.tyre_grip, tyre.grip_coef, mu])]
+		tyre_desc.text = "%s\n%s\n%s" % [I18n.t(tyre.description),
+			I18n.f("TYRE GRIP  μ %.2f × %.3f = %.2f", [car.setup.tyre_grip, tyre.grip_coef, mu]),
+			I18n.f("WORKING RANGE  %s  ·  WEAR ×%.2f", [tyre.working_range_text(), tyre.wear_rate])]
 
 
 func _apply_language() -> void:
@@ -333,4 +334,4 @@ class TyreCard extends Control:
 		draw_string(UiStyle.display(), c + Vector2(-48, 12), compound.letter, HORIZONTAL_ALIGNMENT_CENTER, 96, 30, compound.color)
 		var text_c := UiStyle.TEXT if selected else UiStyle.TEXT_DIM
 		draw_string(UiStyle.display(), Vector2(0, 156), I18n.t(compound.display_name), HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, text_c)
-		draw_string(UiStyle.mono(), Vector2(0, 184), "×%.2f" % compound.grip_coef, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, UiStyle.LIME if selected else UiStyle.TEXT_FAINT)
+		draw_string(UiStyle.mono(), Vector2(0, 184), "×%.3f" % compound.grip_coef, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, UiStyle.LIME if selected else UiStyle.TEXT_FAINT)

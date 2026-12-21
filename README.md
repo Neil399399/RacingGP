@@ -31,13 +31,19 @@ Before every race the pre-race setup screen lets you pick a car and a tyre compo
 | ARROW LD-3 | Low drag: highest top speed, less grip in fast corners |
 | TITAN PU-4 | Most power: strongest exits, easiest to spin |
 
-| Tyre | Grip coefficient |
-| --- | --- |
-| Soft (S) | ×1.08 |
-| Medium (M) | ×1.00 |
-| Hard (H) | ×0.93 |
+| Tyre | Grip coefficient | Working range | Wear | Character |
+| --- | --- | --- | --- | --- |
+| Soft (S) | ×1.035 | 80–110 °C | ×1.6 | Sharpest response, lets go suddenly past the limit |
+| Medium (M) | ×1.000 | 90–120 °C | ×1.0 | Baseline |
+| Hard (H) | ×0.965 | 97–127 °C | ×0.65 | Slow to warm up, slides progressively |
 
-The tyre's grip coefficient multiplies each wheel's friction: μ = `CarSetup.tyre_grip` × compound `grip_coef` × surface grip. The selected compound is shown next to RWD/AWD on the dashboard.
+The tyre model follows the behaviour Pirelli describes for its F1 slicks:
+- **Grip:** μ = `CarSetup.tyre_grip` × compound `grip_coef` × temperature factor × wear factor × surface grip. Adjacent compounds are a few percent apart (about 0.5–1 s per lap on a real circuit).
+- **Slip curve:** each compound scales the peak slip angle and the grip left once sliding, so softs feel sharper and hards are easier to catch.
+- **Temperature:** one tread temperature per wheel. Sliding (force × slip speed) and carcass flex heat it, airflow cools it (more at speed). Tyres start at 70 °C (blanket temperature). Inside the ~30 °C working range grip is within 3% of peak; cold tyres lose about 7% per 15 °C below it and overheated tyres about 8% per 15 °C above it. Rear tyres are wider, so they heat and cool more slowly. Night races run cooler, desert tracks hotter.
+- **Wear:** proportional to sliding energy, faster when overheated or cold. Grip falls about 4% up to 70% wear, then drops off a cliff (−20% when fully worn). Calibrated so a medium lasts roughly 115 km before the cliff with normal driving; wheelspin and slides wear tyres much faster.
+- The HUD's tyre card (bottom left) shows each tyre's temperature (blue cold, green in range, red overheated) and remaining tread.
+
 Cars are `CarDefinition` resources (`resources/cars/*.tres`, each pointing at a `CarSetup`), tyres are `TyreCompound` resources (`resources/tyres/`), and both are listed in `resources/cars/garage_catalog.tres`. The livery colour only tints the built-in box car, not an external 3D model.
 
 ## Circuits
@@ -118,7 +124,7 @@ tests/       smoke_test.tscn (headless autopilot lap)
 - Steering speed depends on vehicle speed: large, fast steering at low speed; at high speed the maximum angle narrows to about 4.5° and the steering rate slows. For wheels, set `analog_steer_rate_multiplier` to 0 for direct passthrough.
 
 **Vehicle physics** (`car_controller.gd`, a custom RigidBody3D rather than VehicleBody3D)
-- Per-wheel raycast suspension → wheel load Fz → grip limit μ·Fz (μ includes the tyre compound's grip coefficient). Longitudinal (drive / brake) and lateral (slip angle curve) forces share a friction circle.
+- Per-wheel raycast suspension → wheel load Fz → grip limit μ·Fz (μ includes the tyre compound, temperature and wear). Longitudinal (drive / brake) and lateral (slip angle curve) forces share a friction circle.
 - When driven-wheel demand exceeds grip the wheels spin and lateral grip drops sharply.
   - **RWD**: all drive on the rear wheels with efficient transmission → higher top speed, but easy to spin with full throttle in low gears.
   - **AWD**: drive split 40/60 across all four wheels → stable on exit, grip on grass / run-off ×1.45, but more drivetrain loss and a lower top speed.

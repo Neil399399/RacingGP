@@ -1,7 +1,7 @@
 class_name Hud
 extends CanvasLayer
 ## 駕駛介面。版面以 1920x1080 設計（canvas_items 自動縮放）：
-## 左上計時卡、上方 Delta 條、右上地圖卡 + 狀態列、底部儀表、右下電子設定面板、左下按鍵提示。
+## 左上計時卡、上方 Delta 條、右上地圖卡 + 狀態列、底部儀表、右下電子設定面板、左下輪胎卡 + 按鍵提示。
 
 var car: CarController
 var timer: LapTimer
@@ -14,6 +14,7 @@ var map_card: HudMapCard
 var dash: HudDash
 var elec: HudElecPanel
 var hints: HudKeyHints
+var tyres: HudTyreCard
 var lights: HudStartLights
 var status_label: Label
 var center_label: Label
@@ -61,6 +62,9 @@ func _ready() -> void:
 
 	hints = HudKeyHints.new()
 	_place(hints, Vector2(28, -52 - 28), Control.PRESET_BOTTOM_LEFT)
+
+	tyres = HudTyreCard.new()
+	_place(tyres, Vector2(28, -52 - 28 - 16 - HudTyreCard.H), Control.PRESET_BOTTOM_LEFT)
 
 	lights = HudStartLights.new()
 	lights.visible = false
@@ -152,6 +156,7 @@ func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void
 	dash.car = car
 	dash.timer = timer
 	elec.car = car
+	tyres.car = car
 	timer.lap_completed.connect(_on_lap_completed)
 
 

@@ -38,9 +38,21 @@ func _apply_garage_choice() -> void:
 	if car_def:
 		car.apply_setup(car_def.setup)
 		car.set_livery(car_def.livery)
+	car.ambient_temp_c = track_temperature(track.def)
 	car.set_tyre(GameState.get_selected_tyre())
 	if car.setup.drivetrain != GameState.drivetrain:
 		car.toggle_drivetrain()
+
+
+## 賽道路面溫度（°C）：夜賽較涼、沙漠較熱。
+static func track_temperature(def: TrackDefinition) -> float:
+	if def == null:
+		return 35.0
+	if def.night:
+		return 28.0
+	if def.style == TrackDefinition.Style.DESERT:
+		return 42.0
+	return 35.0
 
 
 func _place_on_grid() -> void:
