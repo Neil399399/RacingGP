@@ -15,6 +15,9 @@ enum Style { PARK, CITY, DESERT }
 
 ## 俯視中心線 (x 向東, y 向南)，單位公尺，依行駛方向排列，第 0 點為起終點線。
 @export var points := PackedVector2Array()
+## 高度剖面（公尺，相對第 0 點）：沿中心線等距取樣、閉合，第 i 個樣本在全長的 i / size() 處。
+## 由 tools/add_track_elevation.py 從公開 DEM 產生；空陣列 = 平坦賽道。
+@export var elevation := PackedFloat32Array()
 @export var road_width := 13.0
 @export var style: Style = Style.PARK
 ## 夜賽：天空變暗、沿賽道加照明
@@ -32,3 +35,18 @@ func style_name() -> String:
 		Style.DESERT:
 			return "沙漠"
 	return "常設賽道"
+
+
+## 曲線上比例位置 t（0~1，0 = 第 0 點）的高度，樣本間以 Catmull-Rom 內插。
+func height_at_fraction(t: float) -> float:
+	var n := elevation.size()
+	if n == 0:
+		return 0.0
+	var x := fposmod(t, 1.0) * n
+	var i := floori(x)
+	var f := x - i
+	var p0 := elevation[posmod(i - 1, n)]
+	var p1 := elevation[i % n]
+	var p2 := elevation[(i + 1) % n]
+	var p3 := elevation[(i + 2) % n]
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * f + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * f * f + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * f * f * f)

@@ -1,0 +1,75 @@
+extends SceneTree
+## 檢查每條賽道的高低起伏：地形不會凸出路面 / 緩衝區、路面可被射線打到、坡度合理。
+## 用法：godot --headless -s res://tests/elevation_check.gd [賽道 id ...]
+
+var _ids: Array[String] = []
+
+
+func _initialize() -> void:
+	var catalog: TrackCatalog = load("res://resources/tracks/track_catalog.tres")
+	var filter := OS.get_cmdline_user_args()
+	for t in catalog.tracks:
+		var d := t as TrackDefinition
+		if filter.is_empty() or d.id in filter or d.resource_path.get_file().get_basename() in filter:
+			_ids.append(d.resource_path)
+	_next.call_deferred()
+
+
+func _next() -> void:
+	if _ids.is_empty():
+		quit()
+		return
+	var path: String = _ids.pop_front()
+	var def: TrackDefinition = load(path)
+	var track: Track = (load("res://scenes/track/track.tscn") as PackedScene).instantiate()
+	track.definition = def
+	root.add_child(track)
+	# 等 CSG 烘焙 + 物理同步
+	await process_frame
+	await physics_frame
+	await physics_frame
+	_check(track, def)
+	track.queue_free()
+	await process_frame
+	_next()
+
+
+func _check(track: Track, def: TrackDefinition) -> void:
+	var env := track.get_node(^"Generated/Environment") as TrackEnvironment
+	var space := track.get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.new()
+	var lo := INF
+	var hi := -INF
+	var max_grade := 0.0
+	var poke := 0
+	var poke_worst := 0.0
+	var miss := 0
+	var samples := 0
+	var reach := track.road_half_width + track.runoff_width - 0.3
+	var o := 0.0
+	var prev_y := 0.0
+	while o < track.length:
+		var t := track.transform_at_progress(o)
+		lo = minf(lo, t.origin.y)
+		hi = maxf(hi, t.origin.y)
+		if o > 0.0:
+			max_grade = maxf(max_grade, absf(t.origin.y - prev_y) / 5.0)
+		prev_y = t.origin.y
+		for lat: float in [-reach, -track.road_half_width * 0.5, 0.0, track.road_half_width * 0.5, reach]:
+			var p := t.origin + t.basis.x * lat
+			var g := env.ground_height(Vector2(p.x, p.z))
+			if g > p.y + 0.0:
+				poke += 1
+				poke_worst = maxf(poke_worst, g - p.y)
+			if absf(lat) <= track.road_half_width:
+				ray.from = p + Vector3.UP * 3.0
+				ray.to = p - Vector3.UP * 3.0
+				var hit := space.intersect_ray(ray)
+				samples += 1
+				if hit.is_empty() or Surfaces.from_collider(hit.collider) != Surfaces.ASPHALT:
+					miss += 1
+					if miss <= 3:
+						print("    未命中 progress %.0f lat %.1f → %s" % [o, lat, "無" if hit.is_empty() else String(hit.collider.name)])
+		o += 5.0
+	print("%-8s 高低差 %5.1f m  最大坡度 %4.1f%%  地形凸出 %d 點 (最多 %.2f m)  路面射線未命中 %d/%d" % [
+		def.id, hi - lo, max_grade * 100.0, poke, poke_worst, miss, samples])

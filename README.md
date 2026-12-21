@@ -19,7 +19,12 @@ Formula 1 風格的桌面版 3D 賽車原型（Godot 4 · GDScript · Forward+�
 - 中心線來自 [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits)（MIT，見 `resources/tracks/LICENSE-f1-circuits.md`），以真實比例轉成公尺，長度和官方數據差 1% 以內。
 - 重新產生：`python3 tools/convert_f1_circuits.py f1-circuits.geojson`（賽道風格、夜賽、路寬設定在腳本最上方）。
 - 起終點線是用「最長直線的 60% 處」推估，不一定和真實位置相同，可以改 `.tres` 的 `start_offset`（公尺）。
-- 目前賽道都是平面（沒有高低差），鈴鹿的立體交叉是平面交叉。
+- 高低起伏：每條賽道都有沿中心線每 10 m 一個樣本的高度剖面（`.tres` 的 `elevation`），
+  來自公開 DEM（AWS Terrain Tiles），濾掉建築 / 樹冠雜訊並限制坡度在 20% 內。例如
+  Spa 約 105 m、奧地利 63 m、蒙地卡羅 48 m、鈴鹿 43 m、Interlagos 43 m、蒙札 17 m。
+  - 重新產生：`python3 tools/add_track_elevation.py f1-circuits.geojson`（需要 Pillow；只改 `elevation` 一行）。
+  - 鈴鹿的立體交叉是真的橋（西直線從上面跨過）；新加坡 DEM 量到大樓屋頂，起伏已壓低。
+  - 路面只前後傾斜、不做側傾（banking）；周邊地形依賽道高度內插，看台 / 建築 / 樹都放在地形上。
 - 周邊環境依風格程序化生成，不是真實建築的複製：
   - 常設賽道：草地、緩衝區、護欄、樹林
   - 街道賽：貼著路面的水泥牆與沿路的城市建築
@@ -95,6 +100,7 @@ tests/       smoke_test.tscn（headless 自動駕駛跑圈）
 godot --headless --import
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922   # 指定賽道 id，跑完一圈結束
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # 草地極速
+godot --headless -s res://tests/elevation_check.gd                                # 每條賽道：高低差、坡度、地形有沒有穿出路面
 ```
 
 在 4.8 上自動駕駛可以在全部 25 條賽道完成有效計時圈。

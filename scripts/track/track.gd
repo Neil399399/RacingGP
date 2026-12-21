@@ -6,7 +6,9 @@ extends Node3D
 ## 並把 CSG 烘焙成靜態網格 + 碰撞，避免遊戲中 CSG 的額外成本。
 ##
 ## 賽道資料來自 TrackDefinition（resources/tracks/*.tres）；中心線點以
-## Catmull-Rom 平滑後寫入 Path3D。周邊環境由 TrackEnvironment 依風格生成。
+## Catmull-Rom 平滑後寫入 Path3D；有高度剖面（elevation）時再沿曲線每 RESAMPLE_STEP 公尺
+## 重新取樣成 3D 曲線，路面沿坡度起伏（左右保持水平，不做側傾）。
+## 周邊環境（含起伏地形）由 TrackEnvironment 依風格生成。
 
 ## 要建的賽道。留空時：遊戲中用 GameState 選到的賽道，編輯器中用測試賽道。
 @export var definition: TrackDefinition:
@@ -24,6 +26,11 @@ const VERTEX_COLOR_MAT_PATH := "res://resources/materials/vertex_color.tres"
 const CARBON_MAT_PATH := "res://resources/materials/carbon.tres"
 const ROAD_TOP := 0.06
 const KERB_TOP := 0.075
+## 緩衝區比路面低一點：坡道上兩者的折線近似不同，避免緩衝區從路面冒出來
+const RUNOFF_TOP := 0.0
+const RUNOFF_RAMP := 3.0
+## 有高度時，3D 曲線控制點間距（公尺）
+const RESAMPLE_STEP := 4.0
 
 @onready var path: Path3D = $TrackPath
 
@@ -71,7 +78,14 @@ func _rebuild() -> void:
 	var runoff := get_node_or_null(^"Runoff") as CSGPolygon3D
 	if runoff:
 		var r := road_half_width + runoff_width
-		runoff.polygon = PackedVector2Array([Vector2(-r, -0.4), Vector2(-r, 0.03), Vector2(r, 0.03), Vector2(r, -0.4)])
+		# 外緣做成斜坡接到地形（地形比路面略低），車子開出去 / 開回來不會卡在台階上。
+		# 街道賽牆就在旁邊、放不下斜坡：緩衝區平平延伸到牆底下。
+		if wall_offset - r >= RUNOFF_RAMP:
+			var e := r + RUNOFF_RAMP
+			runoff.polygon = PackedVector2Array([Vector2(-e, -0.5), Vector2(-r, RUNOFF_TOP), Vector2(r, RUNOFF_TOP), Vector2(e, -0.5)])
+		else:
+			var e := wall_offset + 0.3
+			runoff.polygon = PackedVector2Array([Vector2(-e, -0.5), Vector2(-e, RUNOFF_TOP), Vector2(e, RUNOFF_TOP), Vector2(e, -0.5)])
 	if path.curve == null:
 		path.curve = Curve3D.new()
 	_build_curve()
@@ -91,12 +105,11 @@ func transform_at_progress(progress: float, lateral := 0.0, height := 0.0) -> Tr
 	var off := fposmod(progress + start_offset, length)
 	var p := path.curve.sample_baked(off, true)
 	var ahead := path.curve.sample_baked(fposmod(off + 2.0, length), true)
-	var fwd := (ahead - p)
-	fwd.y = 0.0
-	fwd = fwd.normalized()
-	var right := fwd.cross(Vector3.UP)
-	var basis := Basis(right, Vector3.UP, -fwd)
-	return path.global_transform * Transform3D(basis, p + right * lateral + Vector3.UP * height)
+	var fwd := (ahead - p).normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	var up := right.cross(fwd)  # 隨坡度前後傾斜
+	var basis := Basis(right, up, -fwd)
+	return path.global_transform * Transform3D(basis, p + right * lateral + up * height)
 
 
 ## 只在上一次進度附近搜尋最近點：交叉賽道（如 8 字形）或兩段賽道很接近時不會跳到另一段。
@@ -138,6 +151,16 @@ func centerline_2d(step := 10.0) -> PackedVector2Array:
 	return out
 
 
+## 沿中心線每 step 公尺取樣的 3D 點（x, 高度, z），給環境生成地形用。
+func centerline_3d(step := 10.0) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var o := 0.0
+	while o < length:
+		out.append(path.curve.sample_baked(o, true))
+		o += step
+	return out
+
+
 ## 找離某位置最近的賽道中心（重置車輛用）。
 func reset_transform_near(global_pos: Vector3) -> Transform3D:
 	return transform_at_progress(get_progress(global_pos), 0.0, 0.4)
@@ -165,6 +188,8 @@ func _build_curve() -> void:
 			Vector3(-tangent.x, 0.0, -tangent.y) * len_in,
 			Vector3(tangent.x, 0.0, tangent.y) * len_out)
 	c.bake_interval = 1.0
+	if not def.elevation.is_empty():
+		_apply_elevation(c)
 	length = c.get_baked_length()
 	_baked = c.get_baked_points()
 	_baked_off.resize(_baked.size())
@@ -177,6 +202,26 @@ func _build_curve() -> void:
 	if acc > 0.0:
 		for i in _baked_off.size():
 			_baked_off[i] *= length / acc
+
+
+## 把平面曲線沿長度重新取樣，每點加上高度剖面，換成 3D 閉合曲線（Catmull-Rom 切線）。
+func _apply_elevation(c: Curve3D) -> void:
+	var flat_len := c.get_baked_length()
+	var m := maxi(16, int(flat_len / RESAMPLE_STEP))
+	var pts := PackedVector3Array()
+	pts.resize(m)
+	for k in m:
+		var off := flat_len * k / m
+		var p := c.sample_baked(off, true)
+		p.y = def.height_at_fraction(float(k) / m)
+		pts[k] = p
+	c.clear_points()
+	for k in m + 1:
+		var p := pts[k % m]
+		var prev := pts[(k - 1 + m) % m]
+		var next := pts[(k + 1) % m]
+		var t := (next - prev) / 6.0  # Catmull-Rom：(next - prev) / 2 再除以 3（Bezier 控制柄）
+		c.add_point(p, -t, t)
 
 
 # ---------------------------------------------------------------- 裝飾（路緣石 / 起終點 / 分段）
@@ -203,12 +248,14 @@ func _frame(off: float) -> Array:
 	var p := c.sample_baked(fposmod(off, length), true)
 	var a := c.sample_baked(fposmod(off + 1.0, length), true)
 	var fwd := (a - p).normalized()
-	return [p, fwd, fwd.cross(Vector3.UP)]
+	return [p, fwd, fwd.cross(Vector3.UP).normalized()]
 
 
 func _curvature(off: float) -> float:
 	var f1: Vector3 = _frame(off - 6.0)[1]
 	var f2: Vector3 = _frame(off + 6.0)[1]
+	f1.y = 0.0
+	f2.y = 0.0
 	return f1.angle_to(f2) / 12.0  # 1/半徑
 
 
@@ -236,7 +283,9 @@ func _build_kerbs() -> void:
 			var out0: Vector3 = a[0] + a[2] * side * (road_half_width + kerb_width)
 			var in1: Vector3 = b[0] + b[2] * side * road_half_width
 			var out1: Vector3 = b[0] + b[2] * side * (road_half_width + kerb_width)
-			in0.y = KERB_TOP; out0.y = KERB_TOP - 0.02; in1.y = KERB_TOP; out1.y = KERB_TOP - 0.02
+			var ya: float = a[0].y
+			var yb: float = b[0].y
+			in0.y = ya + KERB_TOP; out0.y = ya + KERB_TOP - 0.02; in1.y = yb + KERB_TOP; out1.y = yb + KERB_TOP - 0.02
 			_quad(st, in0, in1, out1, out0, col)
 	if not any:
 		return
@@ -263,7 +312,7 @@ func _build_start_line() -> void:
 			var p01: Vector3 = fa[0] + fa[2] * l1
 			var p10: Vector3 = fb[0] + fb[2] * l0
 			var p11: Vector3 = fb[0] + fb[2] * l1
-			p00.y = ROAD_TOP + 0.006; p01.y = p00.y; p10.y = p00.y; p11.y = p00.y
+			p00.y = fa[0].y + ROAD_TOP + 0.006; p01.y = p00.y; p10.y = fb[0].y + ROAD_TOP + 0.006; p11.y = p10.y
 			var col := Color.WHITE if (r + c) % 2 == 0 else Color(0.05, 0.05, 0.05)
 			_quad(st, p00, p10, p11, p01, col)
 	st.generate_normals()
@@ -280,7 +329,7 @@ func _build_start_line() -> void:
 	var gantry := Node3D.new()
 	gantry.name = "Gantry"
 	_decor.add_child(gantry)
-	gantry.transform = Transform3D(Basis(f[2], Vector3.UP, -f[1]), f[0])
+	gantry.transform = Transform3D(_upright_basis(f), f[0])
 	var mat: Material = load(CARBON_MAT_PATH)
 	for x in [-road_half_width - 2.0, road_half_width + 2.0]:
 		_box(gantry, Vector3(0.6, 7.0, 0.6), Vector3(x, 3.5, 0.0), mat)
@@ -298,7 +347,7 @@ func _build_sector_marker(progress: float, text: String, color: Color) -> void:
 	var holder := Node3D.new()
 	holder.name = "Sector_" + text
 	_decor.add_child(holder)
-	holder.transform = Transform3D(Basis(f[2], Vector3.UP, -f[1]), f[0])
+	holder.transform = Transform3D(_upright_basis(f), f[0])
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.emission_enabled = true
@@ -307,6 +356,8 @@ func _build_sector_marker(progress: float, text: String, color: Color) -> void:
 	for x in [-road_half_width - 1.8, road_half_width + 1.8]:
 		_box(holder, Vector3(0.3, 2.4, 0.3), Vector3(x, 1.2, 0.0), mat)
 	_box(holder, Vector3(road_half_width * 2.0, 0.01, 0.3), Vector3(0.0, ROAD_TOP + 0.004, 0.0), mat)
+	# 地上的分段線跟著坡度傾斜
+	(holder.get_child(holder.get_child_count() - 1) as Node3D).rotation.x = asin(clampf(f[1].y, -1.0, 1.0))
 	var lbl := Label3D.new()
 	lbl.text = text
 	lbl.font_size = 128
@@ -337,6 +388,14 @@ func _bake_csg() -> void:
 
 
 # ---------------------------------------------------------------- 工具
+
+## 直立（不隨坡度傾斜）的 basis：門架 / 標示桿用。
+func _upright_basis(f: Array) -> Basis:
+	var fwd: Vector3 = f[1]
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	return Basis(fwd.cross(Vector3.UP), Vector3.UP, -fwd)
+
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
 	st.set_color(col)

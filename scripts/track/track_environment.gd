@@ -2,7 +2,7 @@
 class_name TrackEnvironment
 extends Node3D
 ## 依賽道風格程序化生成周邊環境：
-## - 全部：地面、護牆（含碰撞）、主看台、彎道看台、維修區建築
+## - 全部：起伏地形（依賽道高度內插）、護牆（含碰撞）、主看台、彎道看台、維修區建築
 ## - PARK（常設賽道）：樹林
 ## - CITY（街道賽）：沿賽道的城市建築，牆緊貼路面
 ## - DESERT（沙漠）：沙地、棕櫚樹
@@ -13,6 +13,11 @@ extends Node3D
 
 const CELL := 40.0           ## 距離查詢用空間雜湊格大小
 const CHUNK := 300.0         ## MultiMesh 分塊大小
+const TERRAIN_STEP := 10.0   ## 地形網格間距
+const TERRAIN_MARGIN := 500.0  ## 地形網格超出賽道範圍的距離，外面接平面
+const COARSE := 40.0         ## 遠處地形（調和內插）的粗網格間距
+## 地形在賽道附近比路面低多少（藏在路面 / 緩衝區厚度之下）
+const TERRAIN_UNDER_ROAD := 0.3
 
 var track: Track
 var def: TrackDefinition
@@ -23,6 +28,12 @@ var _samples := PackedVector2Array()
 var _vc_mat: StandardMaterial3D
 var _vc_mat_double: StandardMaterial3D
 var _bounds := Rect2()
+## 地形高度網格（列優先，x 方向 _hm_w 個點）
+var _hm := PackedFloat32Array()
+var _hm_w := 0
+var _hm_d := 0
+var _hm_origin := Vector2.ZERO
+var _mean_h := 0.0
 
 
 func build(p_track: Track, p_def: TrackDefinition) -> void:
@@ -85,11 +96,11 @@ func dist_to_track(p: Vector2, limit := 120.0) -> float:
 	return sqrt(best)
 
 
-## 在進度 progress 處的位置 / 前方 / 右方（俯視 2D）。
+## 在進度 progress 處的位置 / 前方 / 右方（俯視 2D）與路面高度。
 func _frame2(progress: float) -> Array:
 	var t := track.transform_at_progress(progress)
 	var fwd := -t.basis.z
-	return [Vector2(t.origin.x, t.origin.z), Vector2(fwd.x, fwd.z).normalized(), Vector2(t.basis.x.x, t.basis.x.z).normalized()]
+	return [Vector2(t.origin.x, t.origin.z), Vector2(fwd.x, fwd.z).normalized(), Vector2(t.basis.x.x, t.basis.x.z).normalized(), t.origin.y]
 
 
 func _turn_rate(progress: float) -> float:
@@ -111,29 +122,245 @@ func _build_ground() -> void:
 		TrackDefinition.Style.DESERT: Surfaces.SAND,
 		TrackDefinition.Style.CITY: Surfaces.RUNOFF,
 	}
-	var size := maxf(_bounds.size.x, _bounds.size.y) + 2500.0
-	var center := _bounds.get_center()
+	_build_heightmap()
+	var mat := (load("res://resources/materials/grass.tres") as StandardMaterial3D).duplicate()
+	mat.albedo_color = colors[def.style]
+
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	body.set_meta(&"surface", surfaces[def.style])
-	body.position = Vector3(center.x, 0.0, center.y)
 	add_child(body)
-	var mat := (load("res://resources/materials/grass.tres") as StandardMaterial3D).duplicate()
-	mat.albedo_color = colors[def.style]
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(size, size)
-	plane.material = mat
 	var mi := MeshInstance3D.new()
-	mi.mesh = plane
+	mi.mesh = _terrain_mesh(mat)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(mi)
 	if not Engine.is_editor_hint():
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(size, 2.0, size)
+		# HeightMapShape3D 一格 = 1 單位，用等比縮放成 TERRAIN_STEP 公尺（高度先除回去）
+		var shape := HeightMapShape3D.new()
+		shape.map_width = _hm_w
+		shape.map_depth = _hm_d
+		var data := PackedFloat32Array()
+		data.resize(_hm.size())
+		for i in _hm.size():
+			data[i] = _hm[i] / TERRAIN_STEP
+		shape.map_data = data
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
-		cs.position = Vector3(0, -1.0, 0)
+		cs.scale = Vector3.ONE * TERRAIN_STEP
+		cs.position = Vector3(_hm_origin.x + (_hm_w - 1) * TERRAIN_STEP * 0.5, 0.0, _hm_origin.y + (_hm_d - 1) * TERRAIN_STEP * 0.5)
 		body.add_child(cs)
+
+	# 地形網格外圍：接一圈平面到遠方（高度 = 網格邊緣高度）
+	var ring := _ground_ring_mesh(mat)
+	var ring_mi := MeshInstance3D.new()
+	ring_mi.name = "GroundRing"
+	ring_mi.mesh = ring
+	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring_mi)
+
+
+## 地形高度（公尺），網格內雙線性內插。
+func ground_height(p: Vector2) -> float:
+	if _hm.is_empty():
+		return 0.0
+	var gx := clampf((p.x - _hm_origin.x) / TERRAIN_STEP, 0.0, _hm_w - 1.001)
+	var gz := clampf((p.y - _hm_origin.y) / TERRAIN_STEP, 0.0, _hm_d - 1.001)
+	var i := int(gx)
+	var j := int(gz)
+	var fx := gx - i
+	var fz := gz - j
+	var k := j * _hm_w + i
+	var a := lerpf(_hm[k], _hm[k + 1], fx)
+	var b := lerpf(_hm[k + _hm_w], _hm[k + _hm_w + 1], fx)
+	return lerpf(a, b, fz)
+
+
+## 地形高度網格：
+## 1. 粗網格：有賽道經過的格子固定為賽道平均高度，外框固定為全賽道平均，
+##    其餘以 SOR 解拉普拉斯方程（調和內插）→ 賽道之間是平滑的丘陵 / 谷地。
+## 2. 細網格：賽道附近（到護牆外一點）直接用最近中心線的高度（略低於路面），
+##    再往外平滑過渡到粗網格。
+func _build_heightmap() -> void:
+	var pts := track.centerline_3d(3.0)
+	_mean_h = 0.0
+	for p in pts:
+		_mean_h += p.y
+	_mean_h /= maxf(pts.size(), 1)
+	_hm_origin = _bounds.position - Vector2(TERRAIN_MARGIN, TERRAIN_MARGIN)
+	var span := _bounds.size + Vector2(TERRAIN_MARGIN, TERRAIN_MARGIN) * 2.0
+	_hm_w = ceili(span.x / TERRAIN_STEP) + 1
+	_hm_d = ceili(span.y / TERRAIN_STEP) + 1
+
+	# --- 粗網格（調和內插）
+	var cw := ceili(span.x / COARSE) + 2
+	var cd := ceili(span.y / COARSE) + 2
+	var val := PackedFloat32Array()
+	var cnt := PackedInt32Array()
+	val.resize(cw * cd)
+	cnt.resize(cw * cd)
+	for p in pts:
+		var ci := clampi(roundi((p.x - _hm_origin.x) / COARSE), 1, cw - 2)
+		var cj := clampi(roundi((p.z - _hm_origin.y) / COARSE), 1, cd - 2)
+		val[cj * cw + ci] += p.y
+		cnt[cj * cw + ci] += 1
+	var fixed := PackedByteArray()
+	fixed.resize(cw * cd)
+	for j in cd:
+		for i in cw:
+			var k := j * cw + i
+			if cnt[k] > 0:
+				val[k] /= cnt[k]
+				fixed[k] = 1
+			else:
+				val[k] = _mean_h
+				if i == 0 or j == 0 or i == cw - 1 or j == cd - 1:
+					fixed[k] = 1
+	for _iter in 160:
+		for j in range(1, cd - 1):
+			for i in range(1, cw - 1):
+				var k := j * cw + i
+				if fixed[k]:
+					continue
+				var avg := (val[k - 1] + val[k + 1] + val[k - cw] + val[k + cw]) * 0.25
+				val[k] += 1.85 * (avg - val[k])
+
+	# --- 賽道附近：最近中心線點的高度（以「蓋章」方式求近似距離場）
+	var band := maxf(track.wall_offset + 2.0, track.road_half_width + track.runoff_width + 16.0)
+	var blend := band + 40.0
+	# 路面 / 緩衝區周圍一格內若有「另一段」賽道（髮夾彎、立體交叉），取兩段中較低的高度，
+	# 地形才不會從較低那段的路面冒出來。同一段前後的點不算（否則坡道旁的地形會被壓低成溝）。
+	var zone := maxf(track.road_half_width + track.runoff_width + Track.RUNOFF_RAMP, track.wall_offset + 0.3) + TERRAIN_STEP * 1.5
+	var zone2 := zone * zone
+	var n := _hm_w * _hm_d
+	var near_d := PackedFloat32Array()
+	var near_h := PackedFloat32Array()
+	var near_i := PackedInt32Array()
+	var zone_h := PackedFloat32Array()
+	near_d.resize(n)
+	near_h.resize(n)
+	near_i.resize(n)
+	zone_h.resize(n)
+	near_d.fill(INF)
+	zone_h.fill(INF)
+	var r := ceili(blend / TERRAIN_STEP)
+	for si in pts.size():
+		var p := pts[si]
+		var gi := roundi((p.x - _hm_origin.x) / TERRAIN_STEP)
+		var gj := roundi((p.z - _hm_origin.y) / TERRAIN_STEP)
+		for j in range(maxi(gj - r, 0), mini(gj + r + 1, _hm_d)):
+			var dz := _hm_origin.y + j * TERRAIN_STEP - p.z
+			for i in range(maxi(gi - r, 0), mini(gi + r + 1, _hm_w)):
+				var dx := _hm_origin.x + i * TERRAIN_STEP - p.x
+				var d := dx * dx + dz * dz
+				var k := j * _hm_w + i
+				if d < near_d[k]:
+					near_d[k] = d
+					near_h[k] = p.y
+					near_i[k] = si
+	var m := pts.size()
+	var same := int((zone + 5.0) / 3.0)  # 沿線比 zone 還近的點，平面距離一定也在 zone 內 → 視為同一段
+	var rz := ceili(zone / TERRAIN_STEP)
+	for si in m:
+		var p := pts[si]
+		var gi := roundi((p.x - _hm_origin.x) / TERRAIN_STEP)
+		var gj := roundi((p.z - _hm_origin.y) / TERRAIN_STEP)
+		for j in range(maxi(gj - rz, 0), mini(gj + rz + 1, _hm_d)):
+			var dz := _hm_origin.y + j * TERRAIN_STEP - p.z
+			for i in range(maxi(gi - rz, 0), mini(gi + rz + 1, _hm_w)):
+				var dx := _hm_origin.x + i * TERRAIN_STEP - p.x
+				var k := j * _hm_w + i
+				if dx * dx + dz * dz >= zone2 or p.y >= zone_h[k]:
+					continue
+				var di := absi(si - near_i[k])
+				if mini(di, m - di) > same:
+					zone_h[k] = p.y
+
+	_hm.resize(n)
+	for j in _hm_d:
+		var cz := (j * TERRAIN_STEP) / COARSE
+		var cj := mini(int(cz), cd - 2)
+		var fz := cz - cj
+		for i in _hm_w:
+			var k := j * _hm_w + i
+			if i == 0 or j == 0 or i == _hm_w - 1 or j == _hm_d - 1:
+				_hm[k] = _mean_h - TERRAIN_UNDER_ROAD
+				continue
+			var cx := (i * TERRAIN_STEP) / COARSE
+			var ci := mini(int(cx), cw - 2)
+			var fx := cx - ci
+			var c0 := ci + cj * cw
+			var h := lerpf(lerpf(val[c0], val[c0 + 1], fx), lerpf(val[c0 + cw], val[c0 + cw + 1], fx), fz) - TERRAIN_UNDER_ROAD
+			var d := sqrt(near_d[k])
+			if d < blend:
+				var hn := near_h[k] - TERRAIN_UNDER_ROAD
+				h = hn if d <= band else lerpf(hn, h, smoothstep(band, blend, d))
+			_hm[k] = minf(h, zone_h[k] - TERRAIN_UNDER_ROAD)
+
+
+func _terrain_mesh(mat: Material) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var idx := PackedInt32Array()
+	verts.resize(_hm_w * _hm_d)
+	normals.resize(_hm_w * _hm_d)
+	for j in _hm_d:
+		for i in _hm_w:
+			var k := j * _hm_w + i
+			verts[k] = Vector3(_hm_origin.x + i * TERRAIN_STEP, _hm[k], _hm_origin.y + j * TERRAIN_STEP)
+			var hl := _hm[k - 1] if i > 0 else _hm[k]
+			var hr := _hm[k + 1] if i < _hm_w - 1 else _hm[k]
+			var hd := _hm[k - _hm_w] if j > 0 else _hm[k]
+			var hu := _hm[k + _hm_w] if j < _hm_d - 1 else _hm[k]
+			normals[k] = Vector3(hl - hr, 2.0 * TERRAIN_STEP, hd - hu).normalized()
+	idx.resize((_hm_w - 1) * (_hm_d - 1) * 6)
+	var t := 0
+	for j in _hm_d - 1:
+		for i in _hm_w - 1:
+			var a := j * _hm_w + i
+			var b := a + 1
+			var c := a + _hm_w
+			var d := c + 1
+			# Godot 以順時針為正面（從上往下看 +X 右、+Z 下）
+			idx[t] = a; idx[t + 1] = b; idx[t + 2] = c
+			idx[t + 3] = b; idx[t + 4] = d; idx[t + 5] = c
+			t += 6
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, mat)
+	return mesh
+
+
+func _ground_ring_mesh(mat: Material) -> ArrayMesh:
+	var y := _mean_h - TERRAIN_UNDER_ROAD
+	var x0 := _hm_origin.x
+	var z0 := _hm_origin.y
+	var x1 := x0 + (_hm_w - 1) * TERRAIN_STEP
+	var z1 := z0 + (_hm_d - 1) * TERRAIN_STEP
+	var far := 3000.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	st.set_color(Color.WHITE)
+	var rects := [
+		Rect2(x0 - far, z0 - far, (x1 - x0) + far * 2.0, far),   # 北
+		Rect2(x0 - far, z1, (x1 - x0) + far * 2.0, far),         # 南
+		Rect2(x0 - far, z0, far, z1 - z0),                       # 西
+		Rect2(x1, z0, far, z1 - z0),                             # 東
+	]
+	for rc in rects:
+		var a := Vector3(rc.position.x, y, rc.position.y)
+		var b := Vector3(rc.end.x, y, rc.position.y)
+		var c := Vector3(rc.end.x, y, rc.end.y)
+		var d := Vector3(rc.position.x, y, rc.end.y)
+		_quad_out(st, a, b, c, d, Vector3.UP)
+	var mesh := st.commit()
+	mesh.surface_set_material(0, mat)
+	return mesh
 
 
 # ---------------------------------------------------------------- 護牆
@@ -156,6 +383,7 @@ func _build_walls() -> void:
 		var prev_ok := false
 		var prev_in := Vector2.ZERO
 		var prev_out := Vector2.ZERO
+		var prev_y := 0.0
 		for i in n + 1:
 			var f: Array = _frame2(i * step)
 			var p_in: Vector2 = f[0] + f[2] * side * off
@@ -163,10 +391,11 @@ func _build_walls() -> void:
 			var ok := dist_to_track(p_in, off + 2.0) >= off - 0.4
 			if ok and prev_ok and prev_in.distance_to(p_in) < step * 3.0:
 				var col: Color = palette[int(i * step / 8.0) % palette.size()]
-				_wall_segment(st, prev_in, p_in, prev_out, p_out, h, col)
+				_wall_segment(st, prev_in, p_in, prev_out, p_out, prev_y, f[3], h, col)
 			prev_ok = ok
 			prev_in = p_in
 			prev_out = p_out
+			prev_y = f[3]
 	st.generate_normals()
 	var mesh := st.commit()
 	if mesh.get_surface_count() == 0:
@@ -187,13 +416,15 @@ func _build_walls() -> void:
 		body.add_child(cs)
 
 
-func _wall_segment(st: SurfaceTool, a_in: Vector2, b_in: Vector2, a_out: Vector2, b_out: Vector2, h: float, col: Color) -> void:
+## 護牆一段；ya / yb 是兩端的路面高度，牆底往下埋一點避免地形起伏露縫。
+func _wall_segment(st: SurfaceTool, a_in: Vector2, b_in: Vector2, a_out: Vector2, b_out: Vector2, ya: float, yb: float, h: float, col: Color) -> void:
 	st.set_color(col)
-	var ai0 := Vector3(a_in.x, 0.0, a_in.y)
-	var bi0 := Vector3(b_in.x, 0.0, b_in.y)
-	var ao0 := Vector3(a_out.x, 0.0, a_out.y)
-	var bo0 := Vector3(b_out.x, 0.0, b_out.y)
-	var up := Vector3(0, h, 0)
+	const BURY := 0.8
+	var ai0 := Vector3(a_in.x, ya - BURY, a_in.y)
+	var bi0 := Vector3(b_in.x, yb - BURY, b_in.y)
+	var ao0 := Vector3(a_out.x, ya - BURY, a_out.y)
+	var bo0 := Vector3(b_out.x, yb - BURY, b_out.y)
+	var up := Vector3(0, h + BURY, 0)
 	var inward := ai0 - ao0  # 朝賽道
 	_quad_out(st, ai0, bi0, bi0 + up, ai0 + up, inward)
 	_quad_out(st, ao0, bo0, bo0 + up, ao0 + up, -inward)
@@ -249,7 +480,7 @@ func _build_grandstands() -> void:
 		mi.name = "Grandstand%d" % placed
 		var z := Vector3(-facing.x, 0, -facing.y)
 		var x := Vector3.UP.cross(z).normalized()
-		mi.transform = Transform3D(Basis(x, Vector3.UP, z), Vector3(pos.x, 0, pos.y))
+		mi.transform = Transform3D(Basis(x, Vector3.UP, z), Vector3(pos.x, _footing(pos, 20.0), pos.y))
 		add_child(mi)
 		placed += 1
 
@@ -271,13 +502,14 @@ func _build_pit_building() -> void:
 		var z := Vector3(f[2].x, 0, f[2].y) * side
 		var x := Vector3.UP.cross(z).normalized()
 		var b := Basis(x, Vector3.UP, z)
-		var o := Vector3(pos.x, 0, pos.y)
-		_box_basis(st, o + Vector3(0, 4.0, 0), Vector3(12.4, 8.0, 14.0), b, Color(0.92, 0.92, 0.94) if i % 2 == 0 else Color(0.85, 0.86, 0.9))
+		var o := Vector3(pos.x, _footing(pos, 9.0), pos.y)
+		# 牆往下延伸 2 m，坡地上不會懸空
+		_box_basis(st, o + Vector3(0, 3.0, 0), Vector3(12.4, 10.0, 14.0), b, Color(0.92, 0.92, 0.94) if i % 2 == 0 else Color(0.85, 0.86, 0.9))
 		# 車庫門（深色）
 		_box_basis(st, o + b * Vector3(0, 2.0, -7.05), Vector3(9.0, 3.6, 0.1), b, Color(0.12, 0.12, 0.14))
 		# 維修道
 		var lane: Vector2 = f[0] + f[2] * side * lane_off
-		_box_basis(st, Vector3(lane.x, 0.02, lane.y), Vector3(12.4, 0.04, 10.0), b, Color(0.22, 0.22, 0.24))
+		_box_basis(st, Vector3(lane.x, ground_height(lane) - 0.45, lane.y), Vector3(12.4, 1.0, 10.0), b, Color(0.22, 0.22, 0.24))
 	if not any:
 		return
 	st.generate_normals()
@@ -287,6 +519,15 @@ func _build_pit_building() -> void:
 	mi.name = "PitBuilding"
 	mi.mesh = mesh
 	add_child(mi)
+
+
+## 物件底座高度：取周圍 radius 內地形的最低點（讓物件底部不懸空）。
+func _footing(p: Vector2, radius: float) -> float:
+	var h := ground_height(p)
+	for k in 8:
+		var a := k * TAU / 8.0
+		h = minf(h, ground_height(p + Vector2(cos(a), sin(a)) * radius))
+	return h
 
 
 ## 維修區在賽道「內側」（朝賽道中心的那一側）。
@@ -361,7 +602,7 @@ func _build_trees(palm: bool, count: int) -> void:
 			continue
 		var s := rng.randf_range(0.75, 1.5)
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.85, 1.2), s))
-		xforms.append(Transform3D(b, Vector3(pos.x, 0, pos.y)))
+		xforms.append(Transform3D(b, Vector3(pos.x, ground_height(pos) - 0.3, pos.y)))
 	_multimesh_chunks("Trees", _tree_mesh(palm), xforms, [], true)
 
 
@@ -398,8 +639,11 @@ func _build_city() -> void:
 					continue
 				var z := Vector3(f[2].x, 0, f[2].y)
 				var x := Vector3.UP.cross(z).normalized()
-				var b := Basis(x * w, Vector3.UP * h, z * d)
-				xforms.append(Transform3D(b, Vector3(pos.x, h * 0.5, pos.y)))
+				# 建築底部埋到坡地最低處以下
+				var base := _footing(pos, maxf(w, d) * 0.5) - 1.0
+				var hh := h + 1.0
+				var b := Basis(x * w, Vector3.UP * hh, z * d)
+				xforms.append(Transform3D(b, Vector3(pos.x, base + hh * 0.5, pos.y)))
 				var g := rng.randf_range(0.45, 0.85)
 				colors.append(Color(g, g * rng.randf_range(0.95, 1.02), g * rng.randf_range(0.95, 1.08)))
 		o += rng.randf_range(24.0, 34.0)
@@ -434,7 +678,7 @@ func _build_lights() -> void:
 			var z := Vector3(-f[2].x, 0, -f[2].y) * side  # 燈臂朝賽道
 			var x := Vector3.UP.cross(z).normalized()
 			var b := Basis(x, Vector3.UP, z)
-			var p3 := Vector3(pos.x, 0, pos.y)
+			var p3 := Vector3(pos.x, ground_height(pos) - 0.2, pos.y)
 			poles.append(Transform3D(b, p3))
 			heads.append(Transform3D(b, p3 + b * Vector3(0, 9.85, 2.4)))
 		o += 30.0

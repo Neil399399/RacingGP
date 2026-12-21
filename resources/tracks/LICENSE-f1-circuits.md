@@ -21,3 +21,11 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 資料非官方，與 Formula One 相關公司無關。
+
+## 高度資料
+
+`elevation` 欄位由 `tools/add_track_elevation.py` 從
+[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)（Mapzen terrarium 格式）取樣產生，
+經過濾波與平滑，並非精確測量。資料來源包含：SRTM（NASA）、USGS 3DEP / NED、GMTED2010、ETOPO1、
+EU-DEM（Copernicus）、Geoscience Australia、INEGI（墨西哥）、Canadian DEM 等，
+完整標示見 https://github.com/tilezen/joerd/blob/master/docs/attribution.md 。

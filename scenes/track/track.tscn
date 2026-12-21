@@ -21,7 +21,7 @@ path_node = NodePath("../TrackPath")
 path_interval_type = 0
 path_interval = 2.0
 path_simplify_angle = 0.0
-path_rotation = 2
+path_rotation = 1
 path_local = true
 path_continuous_u = true
 path_u_distance = 1.0
@@ -31,13 +31,13 @@ metadata/surface = &"asphalt"
 
 [node name="Runoff" type="CSGPolygon3D" parent="."]
 use_collision = true
-polygon = PackedVector2Array(-14, -0.4, -14, 0.03, 14, 0.03, 14, -0.4)
+polygon = PackedVector2Array(-14, -0.4, -14, 0, 14, 0, 14, -0.4)
 mode = 2
 path_node = NodePath("../TrackPath")
 path_interval_type = 0
-path_interval = 3.0
+path_interval = 2.0
 path_simplify_angle = 0.0
-path_rotation = 2
+path_rotation = 1
 path_local = true
 path_joined = true
 material = ExtResource("3")
