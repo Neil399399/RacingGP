@@ -1,0 +1,140 @@
+extends Node
+## Saved fastest laps, kept between game sessions in user://lap_records.cfg.
+##
+## One section per track (TrackDefinition.id). Inside it, one record per
+## car + tyre + drivetrain combination, so a soft-tyre lap does not hide
+## your hard-tyre best. The track record is the fastest of those combinations.
+## Only valid laps are saved. Each record also keeps the lap's distance/time
+## trace so the HUD delta can race against it from the first lap.
+
+signal record_set(track_id: String, combo: String, record: Dictionary)
+
+const SAVE_PATH := "user://lap_records.cfg"
+const VERSION := 1
+
+## Tests point this somewhere else so they never touch the player's records.
+var save_path := SAVE_PATH
+
+var _cfg: ConfigFile
+var _loaded_path := ""
+
+
+static func combo_key(car_id: String, tyre_id: String, drivetrain: int) -> String:
+	return "%s|%s|%s" % [car_id, tyre_id, "awd" if drivetrain == CarSetup.Drivetrain.AWD else "rwd"]
+
+
+## Combination of the current GameState choice.
+func current_combo() -> String:
+	var car := GameState.get_selected_car()
+	var tyre := GameState.get_selected_tyre()
+	return combo_key(car.id if car else "", tyre.id if tyre else "", GameState.drivetrain)
+
+
+## Record for one combination; {} if there is none.
+## Keys: time, sectors (Array of 3), car, tyre, drivetrain, date (unix seconds).
+func get_record(track_id: String, combo: String) -> Dictionary:
+	var cfg := _config()
+	if track_id == "" or not cfg.has_section_key(track_id, combo):
+		return {}
+	var rec = cfg.get_value(track_id, combo)
+	return rec if rec is Dictionary and rec.has("time") else {}
+
+
+## Fastest record on this track with any car / tyre / drivetrain; {} if none.
+func get_track_record(track_id: String) -> Dictionary:
+	var best := {}
+	for combo in combos(track_id):
+		var rec := get_record(track_id, combo)
+		if not rec.is_empty() and (best.is_empty() or rec.time < best.time):
+			best = rec
+	return best
+
+
+func combos(track_id: String) -> PackedStringArray:
+	var cfg := _config()
+	if not cfg.has_section(track_id):
+		return PackedStringArray()
+	return PackedStringArray(Array(cfg.get_section_keys(track_id)).filter(func(k): return not k.begins_with("trace:")))
+
+
+## Distance trace (lap time every LapTimer.TRACE_STEP m) of the record lap.
+func get_trace(track_id: String, combo: String) -> PackedFloat32Array:
+	var cfg := _config()
+	var key := "trace:" + combo
+	if not cfg.has_section_key(track_id, key):
+		return PackedFloat32Array()
+	var tr = cfg.get_value(track_id, key)
+	return tr if tr is PackedFloat32Array else PackedFloat32Array()
+
+
+## Offer a finished valid lap. Saves it if it beats the stored record for the
+## combination. Returns {"combo": bool, "track": bool, "previous": float}
+## (previous = old combo record, INF if this is the first).
+func submit(track_id: String, combo: String, lap_time: float, sectors: Array, trace: PackedFloat32Array) -> Dictionary:
+	var result := {"combo": false, "track": false, "previous": INF}
+	if track_id == "" or lap_time <= 0.0 or lap_time == INF:
+		return result
+	var old := get_record(track_id, combo)
+	var track_best := get_track_record(track_id)
+	if not old.is_empty():
+		result.previous = old.time
+		if lap_time >= old.time:
+			return result
+	var parts := combo.split("|")
+	var rec := {
+		"time": lap_time,
+		"sectors": sectors.duplicate(),
+		"car": parts[0] if parts.size() > 0 else "",
+		"tyre": parts[1] if parts.size() > 1 else "",
+		"drivetrain": parts[2] if parts.size() > 2 else "",
+		"date": int(Time.get_unix_time_from_system()),
+	}
+	var cfg := _config()
+	cfg.set_value(track_id, combo, rec)
+	cfg.set_value(track_id, "trace:" + combo, trace)
+	cfg.set_value("meta", "version", VERSION)
+	var err := cfg.save(save_path)
+	if err != OK:
+		push_warning("Could not save lap records to %s (%s)" % [save_path, error_string(err)])
+	result.combo = true
+	result.track = track_best.is_empty() or lap_time < track_best.time
+	record_set.emit(track_id, combo, rec)
+	return result
+
+
+## Forget every record of one track ("" = all tracks).
+func clear(track_id := "") -> void:
+	var cfg := _config()
+	if track_id == "":
+		cfg.clear()
+	elif cfg.has_section(track_id):
+		cfg.erase_section(track_id)
+	cfg.save(save_path)
+
+
+## "GP-1 · S · RWD" for a record (car name from the garage when available).
+static func describe(rec: Dictionary) -> String:
+	if rec.is_empty():
+		return ""
+	var car_name: String = rec.get("car", "")
+	var tyre_letter: String = String(rec.get("tyre", "")).left(1).to_upper()
+	var garage := GameState.get_garage()
+	if garage:
+		for c in garage.cars:
+			if c.id == car_name:
+				car_name = c.display_name
+		for t in garage.tyres:
+			if t.id == rec.get("tyre", ""):
+				tyre_letter = t.letter
+	return "%s · %s · %s" % [car_name, tyre_letter, String(rec.get("drivetrain", "")).to_upper()]
+
+
+func _config() -> ConfigFile:
+	if _cfg == null or _loaded_path != save_path:
+		_cfg = ConfigFile.new()
+		_loaded_path = save_path
+		if FileAccess.file_exists(save_path):
+			var err := _cfg.load(save_path)
+			if err != OK:
+				push_warning("Could not read lap records %s (%s)" % [save_path, error_string(err)])
+	return _cfg

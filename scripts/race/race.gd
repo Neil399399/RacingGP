@@ -27,6 +27,7 @@ func _ready() -> void:
 	_apply_lighting(track.def)
 	_place_on_grid()
 	timer.setup(track, car)
+	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo())
 	hud.bind(car, timer, camera)
 	if get_tree().current_scene == self:
 		begin.call_deferred()

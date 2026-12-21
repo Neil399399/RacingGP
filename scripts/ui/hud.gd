@@ -158,6 +158,7 @@ func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void
 	elec.car = car
 	tyres.car = car
 	timer.lap_completed.connect(_on_lap_completed)
+	timer.record_broken.connect(_on_record_broken)
 
 
 ## 起跑燈：n = 0~5 亮幾組；n < 0 隱藏。
@@ -232,3 +233,12 @@ func _on_lap_completed(lap_time: float, is_best: bool, valid: bool) -> void:
 		show_center(I18n.f("BEST LAP  %s", msg), 2.5, UiStyle.PURPLE)
 	else:
 		show_center(msg, 2.0)
+
+
+func _on_record_broken(lap_time: float, previous: float, is_track_record: bool) -> void:
+	var head := I18n.t("NEW TRACK RECORD") if is_track_record else I18n.t("NEW PERSONAL RECORD")
+	show_center("%s  %s" % [head, UiStyle.fmt_time(lap_time)], 3.0, UiStyle.PURPLE)
+	if previous < INF:
+		toast(I18n.f("Record saved · %.3f s faster than %s", [previous - lap_time, UiStyle.fmt_time(previous)]))
+	else:
+		toast(I18n.t("Record saved"))

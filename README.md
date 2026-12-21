@@ -124,9 +124,21 @@ All actions are registered in code in `scripts/autoload/input_setup.gd`, so ther
 - Gamepad bindings are bound per gamepad, so a wheel's pedal axes (which often rest at ±1) never act as triggers or menu navigation.
 - Force feedback on wheels is not supported yet: Godot only exposes simple rumble, so true wheel FFB would need a native plug-in (for example the Logitech SDK).
 
+## Lap records
+
+Your fastest valid lap on every circuit is saved between sessions in `user://lap_records.cfg`
+(on Windows: `%APPDATA%\Godot\app_userdata\RacingGP\`). There is one record per circuit for each
+car + tyre + drivetrain combination, so a soft-tyre lap does not hide your hard-tyre best, and the
+fastest of those is the circuit's track record.
+
+- Track select shows the circuit's track record and the setup it was set with.
+- Pre-race setup shows your best for the chosen car / tyre / drivetrain, and the track record if another setup holds it.
+- In the HUD, PB is the saved record for this setup and RECORD the track record. The delta bar races against your saved record lap from the first lap, and purple sectors mean a sector faster than your record.
+- Invalid laps (track limits, car reset) are never saved. Delete the file to clear all records.
+
 ## Driving HUD
 
-- Timing card (top left): current lap time, S1/S2/S3 (purple = personal best, green = faster than the previous lap), best and last lap.
+- Timing card (top left): current lap time, S1/S2/S3 (purple = personal best, green = faster than the previous lap), best and last lap, saved PB for this setup and the track record.
 - Delta bar (top): time gained or lost against your best lap at the same point on track (±1 s scale).
 - Map (top right): coloured by sector, with the car position, current sector and the next corner number (T1, T2…, detected automatically from curvature).
 - Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.
@@ -143,6 +155,7 @@ scripts/
   autoload/  input_setup.gd   InputMap registration, deadzones, active device detection
              game_state.gd    selected circuit and drivetrain across scenes
              i18n.gd          English / Traditional Chinese strings and language switching
+             lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
   core/      loading.gd       threaded loading + material / particle warmup
   vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
   track/     track.gd         Path3D + CSGPolygon3D track, kerbs, start line, progress queries, corner detection
@@ -155,7 +168,7 @@ resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_setti
 assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies)
 tools/       convert_f1_circuits.py (GeoJSON → track resources)
 ui/          hud.tscn, fonts/
-tests/       smoke_test.tscn (headless autopilot lap)
+tests/       smoke_test.tscn (headless autopilot lap), lap_records_check.gd
 ```
 
 ## Design notes
@@ -191,6 +204,7 @@ godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922 
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
+godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
 ```
 
