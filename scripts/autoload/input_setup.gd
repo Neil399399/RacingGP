@@ -49,6 +49,7 @@ const ACTIONS := [
 	[&"reset_car", &"button", [KEY_R], [JOY_BUTTON_BACK], []],
 	[&"pause", &"button", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], []],
 	[&"back_to_menu", &"button", [KEY_BACKSPACE], [JOY_BUTTON_B], []],
+	[&"restart_race", &"button", [KEY_F5], [], []],
 	[&"toggle_line", &"button", [KEY_L], [], []],
 	[&"toggle_hud", &"button", [KEY_H], [], []],
 	[&"toggle_language", &"button", [KEY_F2], [], []],

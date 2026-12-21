@@ -66,10 +66,14 @@ const ZH := {
 	"Loading failed: %s": "載入失敗：%s",
 	# HUD
 	"PAUSED": "暫停",
-	"ESC  RESUME      BACKSPACE  MENU      R  RESET CAR      F2  中文 / EN":
-		"ESC  繼續      BACKSPACE  回選單      R  重置車輛      F2  中文 / EN",
-	"ESC  RESUME      BACKSPACE  MENU      R  RESET CAR      F3  CONTROLLERS      F2  中文 / EN":
-		"ESC  繼續      BACKSPACE  回選單      R  重置車輛      F3  控制器      F2  中文 / EN",
+	# Pause menu (ESC)
+	"RESUME": "繼續比賽",
+	"RESTART RACE": "重新開始",
+	"RESET CAR": "重置車輛",
+	"CHANGE CAR / TYRES": "更換車輛 / 輪胎",
+	"MAIN MENU": "返回主選單",
+	"↑↓ SELECT · ENTER CONFIRM · ESC RESUME · CLICK OR TAP": "↑↓ 選擇 · ENTER 確定 · ESC 繼續 · 也可直接點選",
+	"D-PAD SELECT · A CONFIRM · B / START RESUME": "十字鍵選擇 · A 確定 · B / START 繼續",
 	"AUTO": "自排",
 	"MANUAL": "手排",
 	"CHASE": "追尾",
@@ -180,8 +184,6 @@ const ZH := {
 	"◀  STEER  ▶": "◀  轉向  ▶",
 	"CAM": "視角",
 	"RESET": "重置",
-	"RESUME": "繼續",
-	"RESET CAR": "重置賽車",
 	"MENU": "回選單",
 }
 
