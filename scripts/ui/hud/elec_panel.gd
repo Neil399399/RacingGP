@@ -106,6 +106,6 @@ func _draw() -> void:
 			foot_val = "%d%%" % int(round((1.0 - car.setup.brake_bias_front) * 100.0))
 		2:
 			foot = I18n.t("INPUT")
-			foot_val = I18n.t("KEYBOARD" if not InputSetup.is_using_joypad() else "GAMEPAD")
+			foot_val = I18n.t(InputSetup.device_label())
 	draw_string(wide, Vector2(26, H - 20), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiStyle.TEXT_DIM)
 	draw_string(mono, Vector2(W - 26 - (200), H - 20), foot_val, HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, UiStyle.LIME if tab == 0 and car.tc_cut > 0.03 else UiStyle.TEXT)

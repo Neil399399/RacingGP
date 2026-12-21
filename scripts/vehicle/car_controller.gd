@@ -65,6 +65,7 @@ var _wheels: Array[Wheel] = []
 var _shift_timer := 0.0
 var _reverse_timer := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
+var _rumble_timer := 0.0
 
 
 class Wheel:
@@ -394,6 +395,32 @@ func _process(delta: float) -> void:
 			spin_speed = maxf(spin_speed, 0.0) + 40.0
 		w.spin_angle = wrapf(w.spin_angle - spin_speed * delta, -PI, PI)
 		w.spin.rotation.x = w.spin_angle
+	_update_rumble(delta)
+
+
+## 手把震動：路肩（高頻）、草地 / 碎石（低頻）、輪胎打滑或鎖死。
+func _update_rumble(delta: float) -> void:
+	_rumble_timer -= delta
+	if _rumble_timer > 0.0 or not controls_enabled or get_tree().paused:
+		return
+	_rumble_timer = 0.06
+	var weak := 0.0
+	var strong := 0.0
+	var speed_t := clampf(absf(speed_kmh) / 200.0, 0.0, 1.0)
+	if absf(speed_kmh) > 15.0:
+		for w in _wheels:
+			if not w.grounded:
+				continue
+			if w.surface == Surfaces.KERB:
+				weak += 0.25 + 0.35 * speed_t
+			elif w.surface != Surfaces.ASPHALT:
+				strong += 0.12 + 0.18 * speed_t
+			if w.slipping:
+				if input.brake > 0.3:
+					weak += 0.15  # 鎖死
+				else:
+					strong += 0.08  # 滑胎 / 空轉
+	InputSetup.rumble(weak, strong, 0.12)
 
 
 func _resolve_pedals(delta: float) -> Vector2:

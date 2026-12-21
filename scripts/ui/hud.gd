@@ -142,7 +142,7 @@ func _build_pause() -> void:
 
 func _update_pause_text() -> void:
 	pause_title.text = I18n.t("PAUSED")
-	pause_sub.text = I18n.t("ESC  RESUME      BACKSPACE  MENU      R  RESET CAR      F2  中文 / EN")
+	pause_sub.text = I18n.t("ESC  RESUME      BACKSPACE  MENU      R  RESET CAR      F3  CONTROLLERS      F2  中文 / EN")
 
 
 func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void:
