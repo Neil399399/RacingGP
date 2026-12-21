@@ -53,7 +53,15 @@ The menu has the 24 real circuits of the 2026 calendar plus one test circuit.
 - Centrelines come from [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, see `resources/tracks/LICENSE-f1-circuits.md`), converted to metres at real scale. Lengths are within 1% of the official figures.
 - To regenerate: `python3 tools/convert_f1_circuits.py f1-circuits.geojson` (style, night race and road width are set at the top of the script).
 - The start/finish line is estimated at 60% of the longest straight, so it may not match the real position. Adjust `start_offset` (metres) in the `.tres` file.
-- All circuits are flat for now (no elevation); Suzuka's crossover is a flat crossing.
+- Elevation: every circuit has a height profile sampled every 10 m along the centreline (`elevation` in the `.tres`),
+  taken from public DEM data (AWS Terrain Tiles), filtered to remove buildings / tree canopy and limited to a 20% grade.
+  For example Spa ≈ 105 m, Austria 63 m, Monaco 48 m, Suzuka 43 m, Interlagos 43 m, Monza 17 m.
+  - To regenerate: `python3 tools/add_track_elevation.py f1-circuits.geojson` (needs Pillow; only rewrites the `elevation` line).
+  - Suzuka's crossover is a real bridge (the west straight passes over). Singapore's DEM picks up rooftops, so its relief is scaled down.
+  - The surrounding terrain is interpolated from the track heights, and grandstands, buildings and trees sit on it.
+- Banking: every corner on permanent circuits gets 0–3° of camber into the corner, scaled by curvature (street circuits get none).
+  Real banked corners are listed in `BANKED` in `tools/add_track_elevation.py` and stored as `banking` in the `.tres`:
+  Zandvoort's Hugenholtzbocht (19°) and Arie Luyendykbocht (18°).
 - Surroundings are generated procedurally by style, not copies of real buildings:
   - Permanent circuits: grass, run-off, barriers, trees
   - Street circuits: concrete walls hugging the road and city buildings along the track
@@ -182,6 +190,7 @@ godot --headless --import
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922   # circuit id; exits after one lap
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
+godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 ```
 
