@@ -29,6 +29,9 @@ const ZH := {
 	# Pre-race setup (car & tyres)
 	"PRE-RACE SETUP": "賽前設定",
 	"TYRES": "輪胎配方",
+	"NO 3D MODEL": "沒有 3D 模型",
+	"LOADING 3D MODEL…": "3D 模型載入中…",
+	"DRAG TO ROTATE": "拖曳旋轉",
 	"◀  BACK": "◀  返回",
 	"↑↓ CAR · ←→ TYRES · X DRIVETRAIN · ENTER / A START · ESC / B BACK · F2 LANGUAGE":
 		"↑↓ 選車 · ←→ 輪胎 · X 驅動方式 · ENTER / A 開始 · ESC / B 返回 · F2 語言",
