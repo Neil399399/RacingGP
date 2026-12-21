@@ -1,13 +1,14 @@
 class_name HudTimingCard
 extends Control
-## 左上計時卡：模式 / 圈數、單圈計時、S1-S3 方塊（含目前分段進度條）、BEST / LAST。
+## 左上計時卡：模式 / 圈數、單圈計時、S1-S3 方塊（含目前分段進度條）、BEST / LAST、
+## 存檔紀錄（本車款組合 PB / 賽道紀錄）。
 
 var timer: LapTimer
 var car: CarController
 var mode_text := "PRACTICE"
 
 const W := 500.0
-const H := 262.0
+const H := 296.0
 
 
 func _init() -> void:
@@ -76,6 +77,15 @@ func _draw() -> void:
 	draw_string(mono, Vector2(80, 244), UiStyle.fmt_time(timer.best_lap), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiStyle.PURPLE if timer.best_lap < INF else UiStyle.TEXT_DIM)
 	draw_string(wide, Vector2(W - 150 - (60), 244), I18n.t("LAST"), HORIZONTAL_ALIGNMENT_RIGHT, 60, 13, UiStyle.TEXT_DIM)
 	draw_string(mono, Vector2(W - 26 - (140), 244), UiStyle.fmt_time(timer.last_lap), HORIZONTAL_ALIGNMENT_RIGHT, 140, 16, UiStyle.TEXT)
+
+	# 存檔紀錄：本組合個人紀錄（PB）/ 整條賽道紀錄
+	draw_line(Vector2(26, 258), Vector2(W - 26, 258), Color(1, 1, 1, 0.08), 1.0)
+	var pb := timer.record_lap
+	draw_string(wide, Vector2(26, 282), I18n.t("PB"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
+	draw_string(mono, Vector2(80, 282), UiStyle.fmt_time(pb), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiStyle.TEXT if pb < INF else UiStyle.TEXT_FAINT)
+	var tr: Dictionary = timer.track_record
+	draw_string(wide, Vector2(W - 150 - (90), 282), I18n.t("RECORD"), HORIZONTAL_ALIGNMENT_RIGHT, 90, 13, UiStyle.TEXT_DIM)
+	draw_string(mono, Vector2(W - 26 - (140), 282), UiStyle.fmt_time(tr.get("time", INF)), HORIZONTAL_ALIGNMENT_RIGHT, 140, 16, UiStyle.PURPLE if not tr.is_empty() else UiStyle.TEXT_FAINT)
 
 
 ## 已完成分段的顏色：紫 = 最佳，綠 = 比上圈快，黃 = 較慢。
