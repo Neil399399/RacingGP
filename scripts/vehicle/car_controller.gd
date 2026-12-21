@@ -32,9 +32,13 @@ var steer_angle := 0.0
 var wheels_on_grass := 0
 var wheels_off_track := 0
 var is_wheelspinning := false
-## 牽引力控制：0 = 關，1~10 越高越早介入
-var tc_level := 0
+## 牽引力控制：0 = 關，1~10 越高越早介入。
+## 預設開在中間：鍵盤 / 手把玩家才有辦法出彎；想要純手感可在電子設定面板關掉。
 const TC_MAX := 10
+const TC_DEFAULT := 5
+## TC 介入時至少保留的縱向抓地力比例（避免彎中完全斷動力）
+const TC_MIN_LONG := 0.25
+var tc_level := TC_DEFAULT
 ## 本幀 TC 砍掉的驅動力比例（0~1），HUD 顯示用
 var tc_cut := 0.0
 ## 起跑前：可以踩油門拉轉速，但車子不動
@@ -199,6 +203,12 @@ func toggle_drivetrain() -> void:
 	drivetrain_changed.emit(setup.drivetrain_name())
 
 
+## TC 等級對應的抓地力使用上限（佔摩擦圓的比例）。
+## 1 = 很寬鬆（允許明顯空轉），10 = 很保守；5 ≈ 0.99，剛好壓在抓地力極限內。
+static func tc_allow(level: int) -> float:
+	return lerpf(1.15, 0.8, float(level - 1) / float(TC_MAX - 1))
+
+
 func set_tc_level(v: int) -> void:
 	tc_level = clampi(v, 0, TC_MAX)
 
@@ -316,15 +326,21 @@ func _physics_process(delta: float) -> void:
 			mu *= setup.awd_offroad_grip_bonus
 		var cap := mu * fz
 
+		# --- 側向滑移角（先算：TC 需要知道輪胎側向已經用掉多少抓地力）---
+		var slip_angle := atan2(v_lat, maxf(absf(v_long), 4.0))
+		var lat_use := absf(_tyre_curve(slip_angle))
+
 		# --- 縱向需求 ---
 		var fx := drive_force * w.drive_share
-		# 牽引力控制：限制驅動輪的需求不超過抓地力太多
+		# 牽引力控制：像真的 TC 一樣看輪胎的「合成」滑移（摩擦圓），
+		# 彎中輪胎側向已接近極限時就少給動力，避免出彎全油門把車尾甩出去。
 		if tc_level > 0 and fx > 0.0:
-			var allow := lerpf(1.35, 0.98, float(tc_level - 1) / float(TC_MAX - 1))
+			var allow := tc_allow(tc_level)
+			var budget := cap * sqrt(maxf(allow * allow - lat_use * lat_use, TC_MIN_LONG * TC_MIN_LONG))
 			cut_base += fx
-			if fx > cap * allow:
-				cut_sum += fx - cap * allow
-				fx = cap * allow
+			if fx > budget:
+				cut_sum += fx - budget
+				fx = budget
 		if launch_hold:
 			brake = 1.0
 		if brake > 0.0:
@@ -334,8 +350,7 @@ func _physics_process(delta: float) -> void:
 			fx -= clampf(v_long * 2000.0, -b, b)
 
 		# --- 側向（滑移角曲線）---
-		var slip_angle := atan2(v_lat, maxf(absf(v_long), 4.0))
-		var fy := -cap * _tyre_curve(slip_angle)
+		var fy := -cap * signf(slip_angle) * lat_use
 
 		# --- 摩擦圓：縱向優先，打滑時側向抓地力大減 ---
 		var ratio := absf(fx) / maxf(cap, 1.0)
