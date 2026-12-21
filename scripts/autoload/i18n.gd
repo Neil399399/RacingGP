@@ -184,8 +184,6 @@ const ZH := {
 	"◀  STEER  ▶": "◀  轉向  ▶",
 	"CAM": "視角",
 	"RESET": "重置",
-	"RESUME": "繼續",
-	"RESET CAR": "重置賽車",
 	"MENU": "回選單",
 }
 
