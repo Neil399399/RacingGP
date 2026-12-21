@@ -37,7 +37,7 @@ jobs:
           path: |
             ~/godot/Godot.app
             ~/Library/Application Support/Godot/export_templates/${{ env.GODOT_VERSION }}.stable
-          key: godot-${{ env.GODOT_RELEASE }}-macos-ios
+          key: godot-${{ env.GODOT_RELEASE }}-macos-arm64-ios
 
       - name: Download Godot ${{ env.GODOT_RELEASE }}
         if: steps.godot-cache.outputs.cache-hit != 'true'
@@ -45,7 +45,8 @@ jobs:
           set -euo pipefail
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE}"
           mkdir -p ~/godot && cd ~/godot
-          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_RELEASE}_macos.universal.zip"
+          # Since 4.8 the editor ships per architecture (no universal zip); runners are Apple Silicon.
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_RELEASE}_macos.arm64.zip"
           unzip -q godot.zip && rm godot.zip
           curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz"
           tdir="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
