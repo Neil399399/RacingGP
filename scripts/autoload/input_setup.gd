@@ -43,8 +43,13 @@ func register_actions() -> void:
 	_define(&"reset_car", 0.5, [KEY_R], [JOY_BUTTON_BACK], [])
 	_define(&"pause", 0.5, [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [])
 	_define(&"back_to_menu", 0.5, [KEY_BACKSPACE], [JOY_BUTTON_B], [])
-	_define(&"deadzone_down", 0.5, [KEY_BRACKETLEFT], [], [])
-	_define(&"deadzone_up", 0.5, [KEY_BRACKETRIGHT], [], [])
+	_define(&"toggle_line", 0.5, [KEY_L], [], [])
+	_define(&"toggle_hud", 0.5, [KEY_H], [], [])
+	_define(&"toggle_language", 0.5, [KEY_F2], [], [])
+	# 電子設定面板（TC / 煞車平衡 / 死區）
+	_define(&"elec_next_tab", 0.5, [KEY_TAB], [JOY_BUTTON_RIGHT_STICK], [])
+	_define(&"elec_decrease", 0.5, [KEY_BRACKETLEFT, KEY_MINUS], [JOY_BUTTON_DPAD_DOWN], [])
+	_define(&"elec_increase", 0.5, [KEY_BRACKETRIGHT, KEY_EQUAL], [JOY_BUTTON_DPAD_UP], [])
 
 
 ## 執行期調整轉向死區（會同步更新 InputMap）。

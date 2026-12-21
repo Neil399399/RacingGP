@@ -23,6 +23,14 @@ var best_sectors := [INF, INF, INF]
 var last_lap := INF
 var best_lap := INF
 
+## Delta：每 TRACE_STEP 公尺記錄一次本圈時間，和最佳圈比較
+const TRACE_STEP := 5.0
+var _trace := PackedFloat32Array()
+var _best_trace := PackedFloat32Array()
+var delta_to_best := NAN
+## 目前賽道進度（公尺），HUD 用
+var progress := 0.0
+
 var _last_progress := -1.0
 var _sector_start := 0.0
 
@@ -41,6 +49,7 @@ func _physics_process(delta: float) -> void:
 	if track == null or car == null:
 		return
 	var p := track.get_progress_near(car.global_position, _last_progress)
+	progress = p
 	if _last_progress < 0.0:
 		_last_progress = p
 		return
@@ -54,6 +63,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	lap_time += delta
+	_record_trace(p)
 	var b1 := L / 3.0
 	var b2 := L * 2.0 / 3.0
 	if current_sector == 0 and _crossed(_last_progress, p, b1):
@@ -64,6 +74,20 @@ func _physics_process(delta: float) -> void:
 		_finish_sector(2)
 		_finish_lap()
 	_last_progress = p
+
+
+func _record_trace(p: float) -> void:
+	var n := int(track.length / TRACE_STEP) + 1
+	if _trace.size() != n:
+		_trace.resize(n)
+		_trace.fill(-1.0)
+	var idx := clampi(int(p / TRACE_STEP), 0, n - 1)
+	if _trace[idx] < 0.0 and p < track.length - 30.0:
+		_trace[idx] = lap_time
+	if _best_trace.size() == n and _best_trace[idx] >= 0.0 and p < track.length - 30.0:
+		delta_to_best = lap_time - _best_trace[idx]
+	else:
+		delta_to_best = NAN
 
 
 func _crossed(a: float, b: float, boundary: float) -> bool:
@@ -78,6 +102,8 @@ func _start_lap() -> void:
 	current_sector = 0
 	lap_valid = true
 	sector_times = [0.0, 0.0, 0.0]
+	_trace.fill(-1.0)
+	delta_to_best = NAN
 	timing_started.emit()
 
 
@@ -99,6 +125,7 @@ func _finish_lap() -> void:
 	var is_best: bool = valid and lap_time < best_lap
 	if is_best:
 		best_lap = lap_time
+		_best_trace = _trace.duplicate()
 	lap_completed.emit(lap_time, is_best, valid)
 	_start_lap()
 

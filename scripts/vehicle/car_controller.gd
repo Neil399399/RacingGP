@@ -30,6 +30,13 @@ var steer_angle := 0.0
 var wheels_on_grass := 0
 var wheels_off_track := 0
 var is_wheelspinning := false
+## 牽引力控制：0 = 關，1~10 越高越早介入
+var tc_level := 0
+const TC_MAX := 10
+## 本幀 TC 砍掉的驅動力比例（0~1），HUD 顯示用
+var tc_cut := 0.0
+## 起跑前：可以踩油門拉轉速，但車子不動
+var launch_hold := false
 
 var tyre_smoke: Array[GPUParticles3D] = []
 var _wheels: Array[Wheel] = []
@@ -88,6 +95,14 @@ func toggle_drivetrain() -> void:
 	drivetrain_changed.emit(setup.drivetrain_name())
 
 
+func set_tc_level(v: int) -> void:
+	tc_level = clampi(v, 0, TC_MAX)
+
+
+func set_brake_bias(v: float) -> void:
+	setup.brake_bias_front = clampf(v, 0.45, 0.7)
+
+
 func toggle_gearbox() -> void:
 	auto_gearbox = not auto_gearbox
 
@@ -143,6 +158,8 @@ func _physics_process(delta: float) -> void:
 	_apply_aero(xf, fwd, vel)
 
 	var space := get_world_3d().direct_space_state
+	var cut_sum := 0.0
+	var cut_base := 0.0
 	var total_drive_slip := 0.0
 	var driven := 0
 	wheels_on_grass = 0
@@ -196,6 +213,15 @@ func _physics_process(delta: float) -> void:
 
 		# --- 縱向需求 ---
 		var fx := drive_force * w.drive_share
+		# 牽引力控制：限制驅動輪的需求不超過抓地力太多
+		if tc_level > 0 and fx > 0.0:
+			var allow := lerpf(1.35, 0.98, float(tc_level - 1) / float(TC_MAX - 1))
+			cut_base += fx
+			if fx > cap * allow:
+				cut_sum += fx - cap * allow
+				fx = cap * allow
+		if launch_hold:
+			brake = 1.0
 		if brake > 0.0:
 			var bias := setup.brake_bias_front if w.is_front else 1.0 - setup.brake_bias_front
 			var b := setup.max_brake_force * brake * bias * 0.5
@@ -236,6 +262,7 @@ func _physics_process(delta: float) -> void:
 				total_drive_slip += 1.0
 
 	is_wheelspinning = driven > 0 and total_drive_slip > 0.0
+	tc_cut = lerpf(tc_cut, cut_sum / cut_base if cut_base > 0.0 else 0.0, 0.3)
 	_update_smoke()
 
 
@@ -297,7 +324,7 @@ func _update_engine(delta: float, throttle: float) -> float:
 	target_rpm = clampf(target_rpm, setup.idle_rpm, setup.redline_rpm)
 	rpm = lerpf(rpm, target_rpm, 1.0 - exp(-delta * 18.0))
 
-	if _shift_timer > 0.0:
+	if _shift_timer > 0.0 or launch_hold:
 		return 0.0
 	var dir := -1.0 if gear < 0 else 1.0
 	if throttle <= 0.01:
