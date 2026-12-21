@@ -1,0 +1,62 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/track/track.gd" id="1"]
+[ext_resource type="Material" path="res://resources/materials/asphalt.tres" id="2"]
+[ext_resource type="Material" path="res://resources/materials/runoff.tres" id="3"]
+[ext_resource type="Material" path="res://resources/materials/grass.tres" id="4"]
+
+[sub_resource type="Curve3D" id="curve"]
+bake_interval = 1.0
+
+[sub_resource type="BoxShape3D" id="ground_shape"]
+size = Vector3(3000, 2, 3000)
+
+[sub_resource type="PlaneMesh" id="ground_mesh"]
+material = ExtResource("4")
+size = Vector2(3000, 3000)
+
+[node name="Track" type="Node3D"]
+script = ExtResource("1")
+
+[node name="TrackPath" type="Path3D" parent="."]
+curve = SubResource("curve")
+
+[node name="Road" type="CSGPolygon3D" parent="."]
+use_collision = true
+polygon = PackedVector2Array(-7, -0.4, -7, 0.06, 7, 0.06, 7, -0.4)
+mode = 2
+path_node = NodePath("../TrackPath")
+path_interval_type = 0
+path_interval = 2.0
+path_simplify_angle = 0.0
+path_rotation = 2
+path_local = true
+path_continuous_u = true
+path_u_distance = 1.0
+path_joined = true
+material = ExtResource("2")
+metadata/surface = &"asphalt"
+
+[node name="Runoff" type="CSGPolygon3D" parent="."]
+use_collision = true
+polygon = PackedVector2Array(-14, -0.4, -14, 0.03, 14, 0.03, 14, -0.4)
+mode = 2
+path_node = NodePath("../TrackPath")
+path_interval_type = 0
+path_interval = 3.0
+path_simplify_angle = 0.0
+path_rotation = 2
+path_local = true
+path_joined = true
+material = ExtResource("3")
+metadata/surface = &"runoff"
+
+[node name="Ground" type="StaticBody3D" parent="."]
+metadata/surface = &"grass"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+shape = SubResource("ground_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("ground_mesh")

@@ -1,0 +1,354 @@
+class_name CarController
+extends RigidBody3D
+## 街機 / 擬真混合的射線懸吊賽車。
+##
+## 每顆輪胎：射線懸吊（彈簧 + 阻尼）→ 依路面計算可用抓地力（μ·Fz）
+## → 縱向力（驅動 / 煞車）與側向力（滑移角曲線）共用摩擦圓。
+## 驅動輪的縱向需求超過抓地力時會打滑，並大幅降低側向抓地力：
+## RWD 大油門出彎容易甩尾；AWD 把驅動力分散到四輪，出彎穩定。
+
+signal drivetrain_changed(name: String)
+signal gear_changed(gear: int)
+
+const MS_TO_KMH := 3.6
+
+@export var setup: CarSetup
+
+var input := DriverInput.new()
+var controls_enabled := false:
+	set(v):
+		controls_enabled = v
+		input.enabled = v
+
+## 給 HUD / 攝影機 / 計時使用的狀態
+var speed_kmh := 0.0
+var forward_speed := 0.0
+var gear := 1
+var rpm := 4000.0
+var auto_gearbox := true
+var steer_angle := 0.0
+var wheels_on_grass := 0
+var wheels_off_track := 0
+var is_wheelspinning := false
+
+var tyre_smoke: Array[GPUParticles3D] = []
+var _wheels: Array[Wheel] = []
+var _shift_timer := 0.0
+var _reverse_timer := 0.0
+var _ray := PhysicsRayQueryParameters3D.new()
+
+
+class Wheel:
+	var node: Node3D          ## 懸吊安裝點（同時負責轉向的 yaw）
+	var spin: Node3D          ## 輪胎上下移動 + 滾動
+	var mount_local: Vector3
+	var is_front: bool
+	var drive_share := 0.0
+	var grounded := false
+	var compression := 0.0
+	var tyre_load := 0.0
+	var surface: StringName = Surfaces.ASPHALT
+	var slipping := false
+	var spin_angle := 0.0
+
+
+func _ready() -> void:
+	if setup == null:
+		setup = CarSetup.new()
+	else:
+		setup = setup.duplicate()  # 執行期切換驅動方式時不要改到磁碟上的資源
+	mass = setup.mass
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = setup.center_of_mass
+	inertia = setup.inertia
+	can_sleep = false
+	continuous_cd = true
+
+	for wheel_name in ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]:
+		var w := Wheel.new()
+		w.node = get_node(wheel_name)
+		w.spin = w.node.get_node("Spin")
+		w.mount_local = w.node.position
+		w.is_front = wheel_name.begins_with("WheelF")
+		_wheels.append(w)
+	_apply_drivetrain()
+
+	_ray.exclude = [get_rid()]
+	_ray.collide_with_areas = false
+	for smoke_name in ["SmokeRL", "SmokeRR"]:
+		var p := get_node_or_null(smoke_name) as GPUParticles3D
+		if p:
+			p.emitting = false
+			tyre_smoke.append(p)
+
+
+func toggle_drivetrain() -> void:
+	setup.drivetrain = CarSetup.Drivetrain.AWD if setup.drivetrain == CarSetup.Drivetrain.RWD else CarSetup.Drivetrain.RWD
+	_apply_drivetrain()
+	drivetrain_changed.emit(setup.drivetrain_name())
+
+
+func toggle_gearbox() -> void:
+	auto_gearbox = not auto_gearbox
+
+
+## 把車放到指定位置並清除速度（重置 / 發車格）。
+func teleport(xform: Transform3D) -> void:
+	global_transform = xform
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	gear = 1
+	rpm = setup.idle_rpm
+	input.steer = 0.0
+	reset_physics_interpolation()
+
+
+func _apply_drivetrain() -> void:
+	for w in _wheels:
+		if setup.drivetrain == CarSetup.Drivetrain.RWD:
+			w.drive_share = 0.0 if w.is_front else 0.5
+		else:
+			w.drive_share = (setup.awd_front_split if w.is_front else 1.0 - setup.awd_front_split) * 0.5
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not controls_enabled:
+		return
+	if event.is_action_pressed(&"gear_up"):
+		auto_gearbox = false
+		_shift(gear + 1 if gear >= 1 else 1)
+	elif event.is_action_pressed(&"gear_down"):
+		auto_gearbox = false
+		_shift(gear - 1 if gear > 1 else 1)
+
+
+func _physics_process(delta: float) -> void:
+	if freeze:
+		return
+	var xf := global_transform
+	var up := xf.basis.y
+	var fwd := -xf.basis.z
+	var vel := linear_velocity
+	forward_speed = vel.dot(fwd)
+	speed_kmh = vel.length() * MS_TO_KMH
+
+	input.update(delta, forward_speed * MS_TO_KMH, setup, InputSetup.settings)
+	steer_angle = input.steer * DriverInput.max_steer_angle(forward_speed * MS_TO_KMH, setup)
+
+	var pedals := _resolve_pedals(delta)
+	var throttle: float = pedals.x
+	var brake: float = pedals.y
+
+	var drive_force := _update_engine(delta, throttle)
+	_apply_aero(xf, fwd, vel)
+
+	var space := get_world_3d().direct_space_state
+	var total_drive_slip := 0.0
+	var driven := 0
+	wheels_on_grass = 0
+	wheels_off_track = 0
+
+	for w in _wheels:
+		var mount := xf * w.mount_local
+		var ray_len := setup.rest_length + setup.wheel_radius
+		_ray.from = mount
+		_ray.to = mount - up * ray_len
+		var hit := space.intersect_ray(_ray)
+		w.grounded = not hit.is_empty()
+		w.slipping = false
+		if not w.grounded:
+			w.compression = 0.0
+			w.tyre_load = 0.0
+			continue
+
+		var contact: Vector3 = hit.position
+		var offset := contact - xf.origin
+		w.compression = ray_len - mount.distance_to(contact)
+		w.surface = Surfaces.from_collider(hit.collider)
+		var surf := Surfaces.get_params(w.surface)
+		if w.surface == Surfaces.GRASS:
+			wheels_on_grass += 1
+		if surf.offroad:
+			wheels_off_track += 1
+
+		# --- 懸吊 ---
+		var point_vel := vel + angular_velocity.cross(offset)
+		var spring := setup.spring_stiffness * w.compression
+		var damp := -setup.damper * point_vel.dot(up)
+		var fz := maxf(0.0, spring + damp)
+		w.tyre_load = fz
+		apply_force(up * fz, offset)
+
+		# --- 輪胎方向 ---
+		var wheel_fwd := fwd
+		if w.is_front:
+			wheel_fwd = fwd.rotated(up, -steer_angle)
+		var wheel_right := wheel_fwd.cross(up)
+		var v_long := point_vel.dot(wheel_fwd)
+		var v_lat := point_vel.dot(wheel_right)
+
+		# --- 可用抓地力 ---
+		var mu: float = setup.tyre_grip * surf.grip
+		mu *= setup.front_grip_scale if w.is_front else setup.rear_grip_scale
+		if surf.offroad and setup.drivetrain == CarSetup.Drivetrain.AWD:
+			mu *= setup.awd_offroad_grip_bonus
+		var cap := mu * fz
+
+		# --- 縱向需求 ---
+		var fx := drive_force * w.drive_share
+		if brake > 0.0:
+			var bias := setup.brake_bias_front if w.is_front else 1.0 - setup.brake_bias_front
+			var b := setup.max_brake_force * brake * bias * 0.5
+			# 低速時用比例式煞車，避免在 0 附近來回抖動
+			fx -= clampf(v_long * 2000.0, -b, b)
+
+		# --- 側向（滑移角曲線）---
+		var slip_angle := atan2(v_lat, maxf(absf(v_long), 4.0))
+		var fy := -cap * _tyre_curve(slip_angle)
+
+		# --- 摩擦圓：縱向優先，打滑時側向抓地力大減 ---
+		var ratio := absf(fx) / maxf(cap, 1.0)
+		var lat_scale := 1.0
+		if ratio > 1.0:
+			fx = signf(fx) * cap * 0.9
+			# 需求越超過抓地力（油門越大），側向抓地力掉越多
+			lat_scale = lerpf(setup.wheelspin_lateral_grip, setup.wheelspin_lateral_grip * 0.55, clampf((ratio - 1.0) * 0.5, 0.0, 1.0))
+			w.slipping = true
+		else:
+			lat_scale = sqrt(maxf(0.0, 1.0 - ratio * ratio * 0.85))
+		fy *= lat_scale
+		if absf(slip_angle) > deg_to_rad(setup.peak_slip_angle_deg) * 1.6 and absf(v_lat) > 3.0:
+			w.slipping = true
+
+		# --- 路面阻力（草地 / 緩衝區吃速度，不受摩擦圓限制）---
+		var resist: float = -v_long * surf.rolling
+		var cap_kmh: float = surf.speed_cap_kmh
+		if cap_kmh > 0.0:
+			var excess := absf(v_long) - cap_kmh / MS_TO_KMH
+			if excess > 0.0:
+				resist -= signf(v_long) * minf(excess * mass * 0.5, mass * 0.25 * 9.81 * 1.1)
+
+		apply_force(wheel_fwd * (fx + resist) + wheel_right * fy, offset)
+
+		if w.drive_share > 0.0:
+			driven += 1
+			if w.slipping and throttle > 0.3:
+				total_drive_slip += 1.0
+
+	is_wheelspinning = driven > 0 and total_drive_slip > 0.0
+	_update_smoke()
+
+
+func _process(delta: float) -> void:
+	# 輪胎視覺：懸吊位置、轉向、滾動
+	for w in _wheels:
+		var y := -(setup.rest_length - w.compression) if w.grounded else -setup.rest_length
+		var target := Vector3(0.0, y, 0.0)
+		w.spin.position = w.spin.position.lerp(target, minf(1.0, delta * 30.0))
+		if w.is_front:
+			w.node.rotation.y = -steer_angle
+		var spin_speed := forward_speed / setup.wheel_radius
+		if w.slipping and w.drive_share > 0.0 and input.throttle > 0.3:
+			spin_speed = maxf(spin_speed, 0.0) + 40.0
+		w.spin_angle = wrapf(w.spin_angle - spin_speed * delta, -PI, PI)
+		w.spin.rotation.x = w.spin_angle
+
+
+func _resolve_pedals(delta: float) -> Vector2:
+	var throttle := input.throttle
+	var brake := input.brake
+	# 停車時持續按煞車 → 倒車檔；倒車中油門當煞車用
+	if gear >= 1:
+		if forward_speed < 0.8 and brake > 0.5 and throttle < 0.1:
+			_reverse_timer += delta
+			if _reverse_timer > 0.35:
+				_shift(-1)
+				_reverse_timer = 0.0
+		else:
+			_reverse_timer = 0.0
+		return Vector2(throttle, brake)
+	# gear == -1
+	if throttle > 0.1 and forward_speed > -0.8:
+		_shift(1)
+		return Vector2(throttle, 0.0)
+	return Vector2(brake, throttle)
+
+
+func _update_engine(delta: float, throttle: float) -> float:
+	_shift_timer = maxf(0.0, _shift_timer - delta)
+	var ratio := setup.total_ratio(gear)
+	var wheel_omega := absf(forward_speed) / setup.wheel_radius
+	var rpm_from_wheels := wheel_omega * ratio * 60.0 / TAU
+
+	if gear >= 1 and auto_gearbox and _shift_timer <= 0.0:
+		if rpm_from_wheels > setup.upshift_rpm and gear < setup.gear_ratios.size():
+			_shift(gear + 1)
+		elif gear > 1 and rpm_from_wheels < setup.downshift_rpm:
+			var lower_rpm := wheel_omega * setup.total_ratio(gear - 1) * 60.0 / TAU
+			if lower_rpm < setup.upshift_rpm - 600.0:
+				_shift(gear - 1)
+		ratio = setup.total_ratio(gear)
+		rpm_from_wheels = wheel_omega * ratio * 60.0 / TAU
+
+	# 起步離合器滑動 + 打滑時轉速上升
+	var target_rpm := maxf(rpm_from_wheels, setup.idle_rpm + throttle * 3500.0 * (1.0 - clampf(rpm_from_wheels / 9000.0, 0.0, 1.0)))
+	if is_wheelspinning:
+		target_rpm = maxf(target_rpm, rpm_from_wheels + 2500.0 * throttle)
+	target_rpm = clampf(target_rpm, setup.idle_rpm, setup.redline_rpm)
+	rpm = lerpf(rpm, target_rpm, 1.0 - exp(-delta * 18.0))
+
+	if _shift_timer > 0.0:
+		return 0.0
+	var dir := -1.0 if gear < 0 else 1.0
+	if throttle <= 0.01:
+		# 引擎煞車
+		return -signf(forward_speed) * setup.engine_brake_force * clampf(rpm_from_wheels / setup.redline_rpm, 0.0, 1.0)
+	if rpm_from_wheels >= setup.redline_rpm:
+		return 0.0  # 斷油
+	var torque := setup.engine_torque(rpm) * pow(throttle, setup.throttle_curve)
+	var force := torque * ratio * setup.drivetrain_efficiency() / setup.wheel_radius
+	force = minf(force, setup.max_wheel_force * throttle)
+	if gear < 0:
+		force = minf(force, mass * 4.0)  # 倒車限力
+	return force * dir
+
+
+func _apply_aero(xf: Transform3D, fwd: Vector3, vel: Vector3) -> void:
+	var v2 := vel.length_squared()
+	if v2 < 1.0:
+		return
+	var up := xf.basis.y
+	var down := setup.downforce_coef * forward_speed * forward_speed
+	var front_pt := xf.basis * Vector3(0.0, 0.2, -1.8)
+	var rear_pt := xf.basis * Vector3(0.0, 0.2, 1.8)
+	apply_force(-up * down * setup.aero_balance_front, front_pt)
+	apply_force(-up * down * (1.0 - setup.aero_balance_front), rear_pt)
+	apply_central_force(-vel.normalized() * setup.drag_coef * v2)
+
+
+func _shift(new_gear: int) -> void:
+	new_gear = clampi(new_gear, -1, setup.gear_ratios.size())
+	if new_gear == 0 or new_gear == gear:
+		return
+	gear = new_gear
+	_shift_timer = setup.shift_time
+	gear_changed.emit(gear)
+
+
+func _tyre_curve(slip_angle: float) -> float:
+	var x := absf(slip_angle) / deg_to_rad(setup.peak_slip_angle_deg)
+	var y: float
+	if x < 1.0:
+		y = x * (2.0 - x)
+	else:
+		y = lerpf(1.0, setup.slide_grip_ratio, clampf((x - 1.0) * 0.5, 0.0, 1.0))
+	return signf(slip_angle) * y
+
+
+func _update_smoke() -> void:
+	for i in tyre_smoke.size():
+		var w: Wheel = _wheels[2 + mini(i, 1)]  # 後輪
+		var dirt := w.grounded and w.surface != Surfaces.ASPHALT and w.surface != Surfaces.KERB and speed_kmh > 40.0
+		var on := w.grounded and ((w.slipping and speed_kmh > 8.0) or dirt)
+		if tyre_smoke[i].emitting != on:
+			tyre_smoke[i].emitting = on

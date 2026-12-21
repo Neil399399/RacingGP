@@ -1,0 +1,18 @@
+class_name InputSettings
+extends Resource
+## 玩家可調整的輸入設定。InputSetup 會在啟動時把這些值套用到 InputMap。
+
+@export_group("Deadzone")
+## 方向（左搖桿 X 軸 / 方向盤）死區，0~0.5。
+@export_range(0.0, 0.5, 0.01) var steer_deadzone := 0.08
+## 油門 / 煞車（RT / LT 扳機、踏板）死區。
+@export_range(0.0, 0.5, 0.01) var pedal_deadzone := 0.04
+
+@export_group("Steering feel")
+## 類比轉向的反應曲線指數：1 = 線性，>1 = 中心區更細膩。
+@export_range(0.5, 3.0, 0.05) var steer_linearity := 1.4
+## 類比裝置的轉向速率倍率（相對於 CarSetup 的轉向速率）。
+## 設為 0 代表直通（方向盤玩家建議設 0，避免和實體方向盤不同步）。
+@export_range(0.0, 10.0, 0.1) var analog_steer_rate_multiplier := 2.5
+## 鍵盤放開方向鍵時回正速度的倍率。
+@export_range(1.0, 5.0, 0.1) var keyboard_return_multiplier := 2.0

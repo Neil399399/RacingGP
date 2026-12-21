@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="InputSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/input_settings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+steer_deadzone = 0.08
+pedal_deadzone = 0.04
+steer_linearity = 1.4
+analog_steer_rate_multiplier = 2.5
+keyboard_return_multiplier = 2.0

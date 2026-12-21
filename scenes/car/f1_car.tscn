@@ -1,0 +1,288 @@
+[gd_scene load_steps=36 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle/car_controller.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/cars/f1_car_setup.tres" id="2"]
+[ext_resource type="Material" path="res://resources/materials/car_paint.tres" id="3"]
+[ext_resource type="Material" path="res://resources/materials/carbon.tres" id="4"]
+[ext_resource type="Material" path="res://resources/materials/tyre.tres" id="5"]
+[ext_resource type="Material" path="res://resources/materials/helmet.tres" id="6"]
+[ext_resource type="Material" path="res://resources/materials/tyre_smoke.tres" id="7"]
+
+[sub_resource type="PhysicsMaterial" id="phys"]
+friction = 0.25
+
+[sub_resource type="BoxShape3D" id="body_shape"]
+size = Vector3(1.0, 0.42, 4.6)
+
+[sub_resource type="CylinderMesh" id="wheel_front"]
+top_radius = 0.33
+bottom_radius = 0.33
+height = 0.32
+radial_segments = 24
+rings = 1
+
+[sub_resource type="CylinderMesh" id="wheel_rear"]
+top_radius = 0.33
+bottom_radius = 0.33
+height = 0.4
+radial_segments = 24
+rings = 1
+
+[sub_resource type="SphereMesh" id="helmet_mesh"]
+radius = 0.15
+height = 0.3
+radial_segments = 16
+rings = 8
+
+[sub_resource type="Curve" id="smoke_scale_curve"]
+_data = [Vector2(0, 0.4), 0.0, 1.5, 0, 0, Vector2(1, 1.6), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="smoke_scale_tex"]
+curve = SubResource("smoke_scale_curve")
+
+[sub_resource type="Gradient" id="smoke_grad"]
+colors = PackedColorArray(0.85, 0.85, 0.85, 0.55, 0.8, 0.8, 0.8, 0)
+
+[sub_resource type="GradientTexture1D" id="smoke_grad_tex"]
+gradient = SubResource("smoke_grad")
+
+[sub_resource type="ParticleProcessMaterial" id="smoke_process"]
+direction = Vector3(0, 1, 0.3)
+spread = 35.0
+initial_velocity_min = 1.0
+initial_velocity_max = 3.0
+gravity = Vector3(0, 0.6, 0)
+damping_min = 1.0
+damping_max = 2.0
+scale_min = 0.8
+scale_max = 1.3
+scale_curve = SubResource("smoke_scale_tex")
+color_ramp = SubResource("smoke_grad_tex")
+
+[sub_resource type="QuadMesh" id="smoke_quad"]
+material = ExtResource("7")
+size = Vector2(1.2, 1.2)
+
+[sub_resource type="BoxMesh" id="m_Floor"]
+material = ExtResource("4")
+size = Vector3(1.4, 0.06, 4.4)
+
+[sub_resource type="BoxMesh" id="m_Tub"]
+material = ExtResource("3")
+size = Vector3(0.72, 0.42, 2.6)
+
+[sub_resource type="BoxMesh" id="m_Nose"]
+material = ExtResource("3")
+size = Vector3(0.34, 0.2, 1.5)
+
+[sub_resource type="BoxMesh" id="m_FrontWing"]
+material = ExtResource("4")
+size = Vector3(1.95, 0.05, 0.5)
+
+[sub_resource type="BoxMesh" id="m_FrontWingFlap"]
+material = ExtResource("3")
+size = Vector3(1.8, 0.04, 0.25)
+
+[sub_resource type="BoxMesh" id="m_EndplateFL"]
+material = ExtResource("4")
+size = Vector3(0.04, 0.26, 0.6)
+
+[sub_resource type="BoxMesh" id="m_EndplateFR"]
+material = ExtResource("4")
+size = Vector3(0.04, 0.26, 0.6)
+
+[sub_resource type="BoxMesh" id="m_SidepodL"]
+material = ExtResource("3")
+size = Vector3(0.42, 0.36, 1.6)
+
+[sub_resource type="BoxMesh" id="m_SidepodR"]
+material = ExtResource("3")
+size = Vector3(0.42, 0.36, 1.6)
+
+[sub_resource type="BoxMesh" id="m_EngineCover"]
+material = ExtResource("3")
+size = Vector3(0.5, 0.5, 1.5)
+
+[sub_resource type="BoxMesh" id="m_Airbox"]
+material = ExtResource("4")
+size = Vector3(0.3, 0.3, 0.5)
+
+[sub_resource type="BoxMesh" id="m_Halo"]
+material = ExtResource("4")
+size = Vector3(0.06, 0.05, 0.8)
+
+[sub_resource type="BoxMesh" id="m_RearWing"]
+material = ExtResource("4")
+size = Vector3(1.0, 0.05, 0.42)
+
+[sub_resource type="BoxMesh" id="m_RearWingFlap"]
+material = ExtResource("3")
+size = Vector3(1.0, 0.04, 0.22)
+
+[sub_resource type="BoxMesh" id="m_EndplateRL"]
+material = ExtResource("4")
+size = Vector3(0.04, 0.5, 0.65)
+
+[sub_resource type="BoxMesh" id="m_EndplateRR"]
+material = ExtResource("4")
+size = Vector3(0.04, 0.5, 0.65)
+
+[sub_resource type="BoxMesh" id="m_Diffuser"]
+material = ExtResource("4")
+size = Vector3(1.0, 0.18, 0.4)
+
+[node name="F1Car" type="RigidBody3D"]
+physics_material_override = SubResource("phys")
+mass = 798.0
+continuous_cd = true
+can_sleep = false
+angular_damp = 0.6
+script = ExtResource("1")
+setup = ExtResource("2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 0.1)
+shape = SubResource("body_shape")
+
+[node name="Body" type="Node3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0.15)
+mesh = SubResource("m_Floor")
+
+[node name="Tub" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.2)
+mesh = SubResource("m_Tub")
+
+[node name="Nose" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, -2.05)
+mesh = SubResource("m_Nose")
+
+[node name="FrontWing" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -2.85)
+mesh = SubResource("m_FrontWing")
+
+[node name="FrontWingFlap" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, -2.7)
+mesh = SubResource("m_FrontWingFlap")
+
+[node name="EndplateFL" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.97, 0.2, -2.82)
+mesh = SubResource("m_EndplateFL")
+
+[node name="EndplateFR" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.97, 0.2, -2.82)
+mesh = SubResource("m_EndplateFR")
+
+[node name="SidepodL" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.56, 0.36, 0.25)
+mesh = SubResource("m_SidepodL")
+
+[node name="SidepodR" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.56, 0.36, 0.25)
+mesh = SubResource("m_SidepodR")
+
+[node name="EngineCover" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0.95)
+mesh = SubResource("m_EngineCover")
+
+[node name="Airbox" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0.2)
+mesh = SubResource("m_Airbox")
+
+[node name="Halo" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, -0.45)
+mesh = SubResource("m_Halo")
+
+[node name="RearWing" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.98, 2.35)
+mesh = SubResource("m_RearWing")
+
+[node name="RearWingFlap" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, 2.25)
+mesh = SubResource("m_RearWingFlap")
+
+[node name="EndplateRL" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.52, 0.82, 2.3)
+mesh = SubResource("m_EndplateRL")
+
+[node name="EndplateRR" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 0.82, 2.3)
+mesh = SubResource("m_EndplateRR")
+
+[node name="Diffuser" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 2.45)
+mesh = SubResource("m_Diffuser")
+
+[node name="Helmet" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, -0.1)
+mesh = SubResource("helmet_mesh")
+surface_material_override/0 = ExtResource("6")
+
+[node name="WheelFL" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.82, 0.63, -1.8)
+
+[node name="Spin" type="Node3D" parent="WheelFL"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="WheelFL/Spin"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("wheel_front")
+surface_material_override/0 = ExtResource("5")
+
+[node name="WheelFR" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.82, 0.63, -1.8)
+
+[node name="Spin" type="Node3D" parent="WheelFR"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="WheelFR/Spin"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("wheel_front")
+surface_material_override/0 = ExtResource("5")
+
+[node name="WheelRL" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0.63, 1.75)
+
+[node name="Spin" type="Node3D" parent="WheelRL"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="WheelRL/Spin"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("wheel_rear")
+surface_material_override/0 = ExtResource("5")
+
+[node name="WheelRR" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.63, 1.75)
+
+[node name="Spin" type="Node3D" parent="WheelRR"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="WheelRR/Spin"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("wheel_rear")
+surface_material_override/0 = ExtResource("5")
+
+[node name="SmokeRL" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0.15, 1.9)
+emitting = false
+amount = 48
+lifetime = 1.4
+local_coords = false
+visibility_aabb = AABB(-6, -2, -6, 12, 8, 12)
+process_material = SubResource("smoke_process")
+draw_pass_1 = SubResource("smoke_quad")
+
+[node name="SmokeRR" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.15, 1.9)
+emitting = false
+amount = 48
+lifetime = 1.4
+local_coords = false
+visibility_aabb = AABB(-6, -2, -6, 12, 8, 12)
+process_material = SubResource("smoke_process")
+draw_pass_1 = SubResource("smoke_quad")
+
+[node name="TCamMount" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.997564, 0.0697565, 0, -0.0697565, 0.997564, 0, 1.15, -0.12)
