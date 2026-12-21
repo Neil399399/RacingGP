@@ -12,6 +12,8 @@ var _tyre_index := 0
 var title: Label
 var track_label: Label
 var car_list: ItemList
+var preview: CarPreview
+var preview_hint: Label
 var name_label: Label
 var tagline_label: Label
 var stats: StatBars
@@ -68,6 +70,7 @@ func _refresh() -> void:
 		tyre_cards[i].queue_redraw()
 	if car == null:
 		return
+	preview.show_car(car)
 	var tyre := _tyres[_tyre_index] if not _tyres.is_empty() else null
 	name_label.text = car.display_name
 	tagline_label.text = I18n.t(car.tagline)
@@ -99,6 +102,7 @@ func _show_record(car: CarDefinition, tyre: TyreCompound) -> void:
 func _apply_language() -> void:
 	title.text = I18n.t("PRE-RACE SETUP")
 	tyre_title.text = I18n.t("TYRES")
+	preview_hint.text = I18n.t("DRAG TO ROTATE")
 	drive_option.set_item_text(0, I18n.t("RWD · rear-wheel drive (higher top speed, easier to spin)"))
 	drive_option.set_item_text(1, I18n.t("AWD · all-wheel drive (stable on exit, more grip on grass)"))
 	back_button.text = I18n.t("◀  BACK")
@@ -189,11 +193,30 @@ func _build_ui() -> void:
 	hbox.add_theme_constant_override(&"separation", 28)
 	vbox.add_child(hbox)
 
+	# 左欄：車款清單 + 3D 展示台
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(620, 0)
+	left.add_theme_constant_override(&"separation", 16)
+	hbox.add_child(left)
 	car_list = ItemList.new()
-	car_list.custom_minimum_size = Vector2(440, 0)
+	car_list.auto_height = true
 	car_list.add_theme_font_override(&"font", UiStyle.display())
 	car_list.add_theme_font_size_override(&"font_size", 26)
-	hbox.add_child(car_list)
+	left.add_child(car_list)
+	var stage := PanelContainer.new()
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var stage_sb := UiStyle.panel(22, UiStyle.PANEL_SOLID)
+	stage_sb.content_margin_right = 18
+	stage_sb.content_margin_bottom = 14
+	stage.add_theme_stylebox_override(&"panel", stage_sb)
+	left.add_child(stage)
+	preview = CarPreview.new()
+	stage.add_child(preview)
+	preview_hint = UiStyle.label("", UiStyle.mono_wide(), 13, UiStyle.TEXT_FAINT)
+	preview_hint.size_flags_vertical = Control.SIZE_SHRINK_END
+	preview_hint.size_flags_horizontal = Control.SIZE_SHRINK_END
+	preview_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(preview_hint)
 
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
