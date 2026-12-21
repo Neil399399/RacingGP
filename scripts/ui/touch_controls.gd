@@ -4,7 +4,7 @@ extends CanvasLayer
 ## - 左半邊：浮動轉向搖桿，手指按下的位置就是中心，左右拖曳 = 類比轉向
 ## - 右下：煞車、油門踏板（可同時按著轉向）
 ## - 右側：暫停、視角、重置；手排時多出升 / 降檔
-## - 暫停時：中央大按鈕「繼續 / 重置賽車 / 回選單 / 語言」
+## - 暫停時：整層藏起來，直接點 Hud 的暫停選單（PauseMenu，觸控會模擬成滑鼠點擊）
 ## 按鈕以 InputEventAction 送出，跟鍵盤 / 手把走同一套 InputMap 動作，Race 不用另外處理。
 ## 只在有觸控螢幕（iPad）或用 `-- --touch` 啟動時出現；改用手把 / 方向盤時自動隱藏，再摸螢幕就回來。
 
@@ -85,23 +85,6 @@ func _side_buttons() -> Array:
 	return out
 
 
-## 暫停選單的大按鈕（畫面中央偏下）。
-func _pause_buttons() -> Array:
-	var s := _size()
-	var items := [[&"pause", "RESUME"], [&"reset_car", "RESET CAR"], [&"back_to_menu", "MENU"], [&"toggle_language", "中文 / EN"]]
-	var w := 300.0
-	var h := 96.0
-	var gap := 24.0
-	var total := items.size() * w + (items.size() - 1) * gap
-	var x := (s.x - total) * 0.5
-	var y := s.y * 0.5 + 110.0
-	var out := []
-	for it in items:
-		out.append([it[0], it[1], Rect2(x, y, w, h)])
-		x += w + gap
-	return out
-
-
 func _steer_zone() -> Rect2:
 	var s := _size()
 	return Rect2(0, s.y * 0.3, s.x * 0.45, s.y * 0.7)
@@ -128,15 +111,14 @@ func _touch_down(index: int, pos: Vector2) -> void:
 		visible = true
 		if hud:
 			hud.set_touch_layout(true)
-	var buttons := _pause_buttons() if _paused else _side_buttons()
-	for b in buttons:
+	if _paused:
+		return  # 暫停選單自己處理點擊
+	for b in _side_buttons():
 		if (b[2] as Rect2).grow(10.0).has_point(pos):
 			_touches[index] = b[0]
 			_send_action(b[0])
 			_root.queue_redraw()
 			return
-	if _paused:
-		return
 	var pedals := _pedal_rects()
 	for action in pedals:
 		if (pedals[action] as Rect2).grow(14.0).has_point(pos):
@@ -217,6 +199,7 @@ func _process(_delta: float) -> void:
 	if p != _paused:
 		_paused = p
 		_release_all()
+		_root.visible = not p  # 不要和暫停選單疊在一起
 		_root.queue_redraw()
 	if car and _shown and not _paused:
 		_root.queue_redraw()  # 手排 / 自排切換、踏板亮度
@@ -226,10 +209,6 @@ func _process(_delta: float) -> void:
 
 func _draw_controls() -> void:
 	var font := UiStyle.mono_wide()
-	if _paused:
-		for b in _pause_buttons():
-			_draw_button(b[2], I18n.t(b[1]), _touches.values().has(b[0]), 22, 20)
-		return
 	# 轉向
 	var zone := _steer_zone()
 	var center := _steer_origin if _steer_index >= 0 else Vector2(zone.position.x + 300.0, zone.end.y - 260.0)

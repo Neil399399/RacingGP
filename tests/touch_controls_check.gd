@@ -36,19 +36,35 @@ func _ready() -> void:
 	# Side button sends the pause action
 	var btn: Array = tc._side_buttons()[0]
 	ok = _check(ok, btn[0] == &"pause", "first side button is pause")
+	var cam: Array = tc._side_buttons()[1]
+	_touch(tc, 5, (cam[2] as Rect2).get_center(), true)
+	_touch(tc, 5, Vector2.ZERO, false)
+	await get_tree().process_frame
+	ok = _check(ok, _actions.has(cam[0]), "side button tap sends %s" % cam[0])
 
-	# While paused, pedals are ignored and the pause menu buttons are active
+	# While paused, the touch layer hides and ignores touches (the HUD's PauseMenu takes taps)
 	get_tree().paused = true
 	await get_tree().process_frame
+	_actions.clear()
 	_touch(tc, 3, (pedals[&"accelerate"] as Rect2).get_center(), true)
 	ok = _check(ok, Input.get_action_strength(&"accelerate") == 0.0, "pedals ignored while paused")
 	_touch(tc, 3, Vector2.ZERO, false)
-	var names := tc._pause_buttons().map(func(b): return b[0])
-	ok = _check(ok, names == [&"pause", &"reset_car", &"back_to_menu", &"toggle_language"], "pause menu buttons")
+	_touch(tc, 4, (btn[2] as Rect2).get_center(), true)
+	_touch(tc, 4, Vector2.ZERO, false)
+	await get_tree().process_frame
+	ok = _check(ok, _actions.is_empty(), "side buttons ignored while paused")
+	ok = _check(ok, not tc._root.visible, "touch layer hidden behind the pause menu")
 	get_tree().paused = false
+	await get_tree().process_frame
+	ok = _check(ok, tc._root.visible, "touch layer back after resume")
 
 	print("TOUCH CONTROLS CHECK: ", "PASS" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventAction and event.pressed:
+		_actions.append(event.action)
 
 
 func _touch(tc: TouchControls, index: int, pos: Vector2, pressed: bool) -> void:
