@@ -5,30 +5,19 @@ extends Node3D
 ## 執行期另外以程式產生紅白路緣石（只放在彎道）、起終點線與分段標記，
 ## 並把 CSG 烘焙成靜態網格 + 碰撞，避免遊戲中 CSG 的額外成本。
 ##
-## 在編輯器中可直接拖動 TrackPath 的曲線點來改賽道；
-## 若曲線是空的，會從 control_points 自動產生（Catmull-Rom 平滑）。
+## 賽道資料來自 TrackDefinition（resources/tracks/*.tres）；中心線點以
+## Catmull-Rom 平滑後寫入 Path3D。周邊環境由 TrackEnvironment 依風格生成。
 
-## 俯視座標 (x, z)，依行駛方向排列；第 0 點附近是起終點直線。
-@export var control_points := PackedVector2Array([
-	Vector2(-250, 0), Vector2(-50, 0), Vector2(150, 0), Vector2(350, 0), Vector2(480, 0),
-	Vector2(545, -12), Vector2(572, -45), Vector2(555, -80), Vector2(505, -92),
-	Vector2(420, -115), Vector2(310, -175), Vector2(200, -215), Vector2(100, -245),
-	Vector2(0, -225), Vector2(-100, -250), Vector2(-230, -260), Vector2(-350, -215),
-	Vector2(-415, -130), Vector2(-400, -45), Vector2(-340, -8),
-])
-@export var road_half_width := 7.0
+## 要建的賽道。留空時：遊戲中用 GameState 選到的賽道，編輯器中用測試賽道。
+@export var definition: TrackDefinition:
+	set(v):
+		definition = v
+		if Engine.is_editor_hint() and is_inside_tree():
+			_rebuild()
 @export var kerb_width := 1.2
 @export var kerb_stripe_length := 1.6
 ## 曲率半徑小於此值（公尺）的路段才放路緣石。
 @export var kerb_max_radius := 220.0
-## 起終點線在曲線上的位置（公尺）。
-@export var start_offset := 120.0
-## 在 Inspector 勾選即可依 control_points 重建曲線。
-@export var regenerate_curve := false:
-	set(v):
-		if v and is_inside_tree():
-			_build_curve()
-			_build_decorations()
 
 # 以 load() 而非 preload()：preload 在多執行緒背景載入時可能和其他執行緒搶同一資源而失敗
 const VERTEX_COLOR_MAT_PATH := "res://resources/materials/vertex_color.tres"
@@ -39,18 +28,54 @@ const KERB_TOP := 0.075
 @onready var path: Path3D = $TrackPath
 
 var length := 0.0
+var road_half_width := 7.0
+var start_offset := 0.0
+## 路面外側（含緩衝區）到護牆的距離設定，依風格而定
+var runoff_width := 3.0
+var wall_offset := 20.0
+var def: TrackDefinition
 var _decor: Node3D
+var _baked := PackedVector3Array()
+var _baked_off := PackedFloat64Array()
 
 
 func _ready() -> void:
-	if path.curve == null:
-		path.curve = Curve3D.new()
-	if path.curve.point_count < 3:
-		_build_curve()
-	length = path.curve.get_baked_length()
-	_build_decorations()
+	_rebuild()
 	if not Engine.is_editor_hint():
 		_bake_csg.call_deferred()
+
+
+func _rebuild() -> void:
+	def = definition
+	if def == null:
+		if Engine.is_editor_hint() or not has_node(^"/root/GameState"):
+			def = load("res://resources/tracks/test_circuit.tres")
+		else:
+			def = get_node(^"/root/GameState").get_selected_track()
+	road_half_width = def.road_width * 0.5
+	start_offset = def.start_offset
+	match def.style:
+		TrackDefinition.Style.CITY:
+			runoff_width = 1.0
+			wall_offset = road_half_width + 1.6
+		TrackDefinition.Style.DESERT:
+			runoff_width = 6.0
+			wall_offset = road_half_width + 18.0
+		_:
+			runoff_width = 3.0
+			wall_offset = road_half_width + 15.0
+	var road := get_node_or_null(^"Road") as CSGPolygon3D
+	if road:
+		var w := road_half_width
+		road.polygon = PackedVector2Array([Vector2(-w, -0.4), Vector2(-w, ROAD_TOP), Vector2(w, ROAD_TOP), Vector2(w, -0.4)])
+	var runoff := get_node_or_null(^"Runoff") as CSGPolygon3D
+	if runoff:
+		var r := road_half_width + runoff_width
+		runoff.polygon = PackedVector2Array([Vector2(-r, -0.4), Vector2(-r, 0.03), Vector2(r, 0.03), Vector2(r, -0.4)])
+	if path.curve == null:
+		path.curve = Curve3D.new()
+	_build_curve()
+	_build_decorations()
 
 
 # ---------------------------------------------------------------- 查詢 API
@@ -74,6 +99,45 @@ func transform_at_progress(progress: float, lateral := 0.0, height := 0.0) -> Tr
 	return path.global_transform * Transform3D(basis, p + right * lateral + Vector3.UP * height)
 
 
+## 只在上一次進度附近搜尋最近點：交叉賽道（如 8 字形）或兩段賽道很接近時不會跳到另一段。
+## 找不到（例如被重置到很遠的地方）時退回全域搜尋。
+func get_progress_near(global_pos: Vector3, last_progress: float, window_m := 80.0) -> float:
+	var n := _baked.size()
+	if n == 0 or last_progress < 0.0:
+		return get_progress(global_pos)
+	var local := path.to_local(global_pos)
+	var center := _baked_off.bsearch(fposmod(last_progress + start_offset, length))
+	var half := int(window_m)
+	var best := INF
+	var best_i := center
+	for k in range(-half, half + 1):
+		var i := posmod(center + k, n)
+		var d := _baked[i].distance_squared_to(local)
+		if d < best:
+			best = d
+			best_i = i
+	if best > 60.0 * 60.0:
+		return get_progress(global_pos)
+	# 在最近點前後的線段上投影，得到連續的進度
+	var a := _baked[best_i]
+	var j := (best_i + 1) % n
+	var seg := _baked[j] - a
+	var t := clampf((local - a).dot(seg) / maxf(seg.length_squared(), 0.0001), 0.0, 1.0)
+	var off := _baked_off[best_i] + t * seg.length()
+	return fposmod(off - start_offset, length)
+
+
+## 俯視中心線（x, z），給小地圖用。
+func centerline_2d(step := 10.0) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var o := 0.0
+	while o < length:
+		var p := path.curve.sample_baked(o, true)
+		out.append(Vector2(p.x, p.z))
+		o += step
+	return out
+
+
 ## 找離某位置最近的賽道中心（重置車輛用）。
 func reset_transform_near(global_pos: Vector3) -> Transform3D:
 	return transform_at_progress(get_progress(global_pos), 0.0, 0.4)
@@ -84,6 +148,7 @@ func reset_transform_near(global_pos: Vector3) -> Transform3D:
 func _build_curve() -> void:
 	var c := path.curve
 	c.clear_points()
+	var control_points := def.points
 	var n := control_points.size()
 	if n < 3:
 		return
@@ -101,6 +166,17 @@ func _build_curve() -> void:
 			Vector3(tangent.x, 0.0, tangent.y) * len_out)
 	c.bake_interval = 1.0
 	length = c.get_baked_length()
+	_baked = c.get_baked_points()
+	_baked_off.resize(_baked.size())
+	var acc := 0.0
+	for i in _baked.size():
+		if i > 0:
+			acc += _baked[i].distance_to(_baked[i - 1])
+		_baked_off[i] = acc
+	# 與 Curve3D 的 offset 對齊（累加距離和 baked_length 可能有微小差異）
+	if acc > 0.0:
+		for i in _baked_off.size():
+			_baked_off[i] *= length / acc
 
 
 # ---------------------------------------------------------------- 裝飾（路緣石 / 起終點 / 分段）
@@ -116,6 +192,10 @@ func _build_decorations() -> void:
 	_build_start_line()
 	_build_sector_marker(length / 3.0, "S1", Color(0.95, 0.8, 0.1))
 	_build_sector_marker(length * 2.0 / 3.0, "S2", Color(0.95, 0.8, 0.1))
+	var env := TrackEnvironment.new()
+	env.name = "Environment"
+	_decor.add_child(env)
+	env.build(self, def)
 
 
 func _frame(off: float) -> Array:
@@ -170,7 +250,7 @@ func _build_start_line() -> void:
 	# 黑白格起終點線
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cols := 14
+	var cols := int(road_half_width * 2.0)
 	var rows := 2
 	var depth := 1.0
 	for r in rows:

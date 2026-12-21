@@ -25,6 +25,7 @@ const WHITE := Color(0.95, 0.95, 0.95)
 @onready var toast_label: Label = %ToastLabel
 @onready var pause_panel: Control = %PausePanel
 @onready var hint_label: Label = %HintLabel
+@onready var minimap: TrackMap = %Minimap
 
 var car: CarController
 var timer: LapTimer
@@ -47,6 +48,8 @@ func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void
 	for l in sector_labels:
 		l.text = "--.---"
 		l.modulate = WHITE
+	var track := timer.track
+	minimap.set_points(track.centerline_2d(15.0))
 
 
 func show_center(text: String, duration: float) -> void:
@@ -71,6 +74,8 @@ func _process(delta: float) -> void:
 	_set_text(speed_label, str(int(round(car.speed_kmh))))
 	_set_text(gear_label, "R" if car.gear < 0 else str(car.gear))
 	rpm_bar.rpm = car.rpm
+	var cp := car.global_position
+	minimap.set_car(Vector2(cp.x, cp.z))
 
 	if timer.state == LapTimer.State.RUNNING:
 		_set_text(lap_label, "LAP %d%s" % [timer.lap, "" if timer.lap_valid else "  ✕ INVALID"])

@@ -8,8 +8,24 @@ Formula 1 風格的桌面版 3D 賽車原型（Godot 4 · GDScript · Forward+�
 ## 執行
 
 1. 用 Godot 開啟 `project.godot`
-2. 按 F5：先進入 Loading 畫面（背景載入 + 著色器預熱），完成後倒數 3-2-1 開跑
-3. 也可以直接開 `scenes/race.tscn` 按 F6 跳過 Loading
+2. 按 F5：進入賽道選擇選單 → 選賽道與 RWD/AWD → Loading（背景載入 + 生成環境 + 著色器預熱）→ 倒數 3-2-1 開跑
+3. 比賽中按 Esc 暫停，再按 Backspace 回選單
+4. 也可以直接開 `scenes/race.tscn` 按 F6（使用測試賽道）
+
+## 賽道
+
+選單內有 2026 賽曆的 24 條真實賽道 + 1 條測試賽道。
+
+- 中心線來自 [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits)（MIT，見 `resources/tracks/LICENSE-f1-circuits.md`），以真實比例轉成公尺，長度和官方數據差 1% 以內。
+- 重新產生：`python3 tools/convert_f1_circuits.py f1-circuits.geojson`（賽道風格、夜賽、路寬設定在腳本最上方）。
+- 起終點線是用「最長直線的 60% 處」推估，不一定和真實位置相同，可以改 `.tres` 的 `start_offset`（公尺）。
+- 目前賽道都是平面（沒有高低差），鈴鹿的立體交叉是平面交叉。
+- 周邊環境依風格程序化生成，不是真實建築的複製：
+  - 常設賽道：草地、緩衝區、護欄、樹林
+  - 街道賽：貼著路面的水泥牆與沿路的城市建築
+  - 沙漠：沙地、棕櫚樹
+  - 夜賽：天空變暗、沿賽道照明
+  - 全部都有：主看台、彎道看台、維修區建築
 
 ## 操作
 
@@ -25,23 +41,26 @@ Formula 1 風格的桌面版 3D 賽車原型（Godot 4 · GDScript · Forward+�
 | 重置到賽道上（本圈不計） | R | Back |
 | 轉向死區 −/+ | [ / ] | |
 | 暫停 | Esc / P | Start |
+| 暫停中回選單 | Backspace | B |
 
 所有動作都在 `scripts/autoload/input_setup.gd` 以程式碼註冊，不需要在專案設定裡手動設定 InputMap。
 
 ## 專案結構
 
 ```
-scenes/      loading.tscn（入口）、race.tscn、car/f1_car.tscn、track/track.tscn
+scenes/      menu/track_select.tscn（入口）、loading.tscn、race.tscn、car/f1_car.tscn、track/track.tscn
 scripts/
   autoload/  input_setup.gd   InputMap 自動註冊、死區、偵測目前裝置
   core/      loading.gd       非同步載入 + 材質 / 粒子預熱
   vehicle/   car_controller.gd（射線懸吊車輛物理）、driver_input.gd、surfaces.gd
   track/     track.gd         Path3D + CSGPolygon3D 賽道、路緣石、起終點線、進度查詢
+             track_environment.gd  依風格生成牆、看台、維修區、樹、建築、燈
   race/      race.gd、lap_timer.gd（單圈 / 最佳 / S1-S3）
   camera/    race_camera.gd   Chase Cam（速度 FOV）/ T-Cam
   ui/        hud.gd、rpm_bar.gd
   resources/ car_setup.gd、input_settings.gd（自訂 Resource 類別）
-resources/   cars/f1_car_setup.tres、input/input_settings.tres、materials/
+resources/   tracks/*.tres（賽道）、cars/f1_car_setup.tres、input/input_settings.tres、materials/
+tools/       convert_f1_circuits.py（GeoJSON → 賽道資源）
 ui/          hud.tscn
 tests/       smoke_test.tscn（headless 自動駕駛跑圈）
 ```
@@ -74,8 +93,8 @@ tests/       smoke_test.tscn（headless 自動駕駛跑圈）
 
 ```bash
 godot --headless --import
-godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 120 rwd   # 或 awd
-godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass   # 草地極速
+godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922   # 指定賽道 id，跑完一圈結束
+godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # 草地極速
 ```
 
-在 4.8 上自動駕駛 RWD / AWD 都能完成計時圈（約 50 秒），RWD 直線較快、AWD 出彎不打滑。
+在 4.8 上自動駕駛可以在全部 25 條賽道完成有效計時圈。

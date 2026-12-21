@@ -40,7 +40,7 @@ func invalidate_lap() -> void:
 func _physics_process(delta: float) -> void:
 	if track == null or car == null:
 		return
-	var p := track.get_progress(car.global_position)
+	var p := track.get_progress_near(car.global_position, _last_progress)
 	if _last_progress < 0.0:
 		_last_progress = p
 		return

@@ -20,6 +20,8 @@ var _shown := 0.0
 
 
 func _ready() -> void:
+	var t := GameState.get_selected_track()
+	%Title.text = t.display_name.to_upper() if t else "RACING GP"
 	var err := ResourceLoader.load_threaded_request(target_scene, "", true)
 	if err != OK:
 		_fail("無法開始載入：%s" % error_string(err))
@@ -54,6 +56,9 @@ func _fail(msg: String) -> void:
 
 func _warmup_and_start() -> void:
 	var packed := ResourceLoader.load_threaded_get(target_scene) as PackedScene
+	status.text = "生成賽道與周邊環境…"
+	await get_tree().process_frame  # 先畫出文字，再做較重的生成
+	await get_tree().process_frame
 	var scene := packed.instantiate()
 	get_tree().root.add_child(scene)
 	# 讓 _ready 與延遲呼叫（例如 CSG 烘焙）跑完

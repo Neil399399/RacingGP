@@ -42,6 +42,7 @@ func register_actions() -> void:
 	_define(&"toggle_camera", 0.5, [KEY_C], [JOY_BUTTON_Y], [])
 	_define(&"reset_car", 0.5, [KEY_R], [JOY_BUTTON_BACK], [])
 	_define(&"pause", 0.5, [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [])
+	_define(&"back_to_menu", 0.5, [KEY_BACKSPACE], [JOY_BUTTON_B], [])
 	_define(&"deadzone_down", 0.5, [KEY_BRACKETLEFT], [], [])
 	_define(&"deadzone_up", 0.5, [KEY_BRACKETRIGHT], [], [])
 

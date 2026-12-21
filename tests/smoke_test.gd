@@ -1,6 +1,7 @@
 extends Node
 ## Headless 煙霧測試：載入比賽場景，用簡單的自動駕駛跑一圈，輸出速度 / 檔位 / 計時。
-## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd]
+## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass]
+## 完成一圈（或時間到）就結束。
 
 var race: Node
 var car: CarController
@@ -11,25 +12,39 @@ var duration := 150.0
 var next_log := 0.0
 var max_speed := 0.0
 var log_every := 3.0
-var grass_mode := false  ## 在草地上直線全油門，量測草地極速
+var grass_mode := false
+var laps_done := 0
+var max_laps := 1
+var resets := 0
+var _ap_progress := -1.0
+var _stuck_time := 0.0  ## 在草地上直線全油門，量測草地極速
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		duration = float(args[0])
+	var track_id := args[2] if args.size() > 2 else "test_circuit"
+	if track_id == "grass":
+		track_id = "test_circuit"
+		grass_mode = true
+	GameState.selected_track = load("res://resources/tracks/%s.tres" % track_id)
 	race = load("res://scenes/race.tscn").instantiate()
 	add_child(race)
 	race.begin()
 	car = race.get_node("Car")
 	track = race.get_node("Track")
 	timer = race.get_node("LapTimer")
-	if args.size() > 1 and args[1] == "awd":
+	if args.size() > 1 and args[1] == "awd" and car.setup.drivetrain_name() == "RWD":
 		car.toggle_drivetrain()
-	grass_mode = args.size() > 2 and args[2] == "grass"
-	timer.lap_completed.connect(func(t, best, valid): print("LAP %s best=%s valid=%s" % [LapTimer.format_time(t), best, valid]))
+	timer.lap_completed.connect(func(t, best, valid):
+		print("LAP %s best=%s valid=%s" % [LapTimer.format_time(t), best, valid])
+		laps_done += 1
+		if laps_done >= max_laps:
+			print("max speed %.1f km/h, resets %d" % [max_speed, resets])
+			get_tree().quit())
 	timer.sector_completed.connect(func(i, t, best): print("  S%d %.3f" % [i + 1, t]))
-	print("track length %.1f m, drivetrain %s" % [track.length, car.setup.drivetrain_name()])
+	print("%s: length %.1f m (official %.0f), drivetrain %s" % [track.def.display_name, track.length, track.def.official_length_m, car.setup.drivetrain_name()])
 
 
 func _process(delta: float) -> void:
@@ -58,7 +73,14 @@ func _autopilot() -> void:
 			car.teleport(Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 200)))
 		_press(&"accelerate", 1.0)
 		return
-	var p := track.get_progress(car.global_position)
+	var p := track.get_progress_near(car.global_position, _ap_progress)
+	_ap_progress = p
+	# 卡住（撞牆 / 打轉）超過 4 秒就重置，像玩家按 R
+	_stuck_time = _stuck_time + get_process_delta_time() if car.speed_kmh < 15.0 else 0.0
+	if _stuck_time > 4.0:
+		_stuck_time = 0.0
+		resets += 1
+		car.teleport(track.reset_transform_near(car.global_position))
 	var look := clampf(car.speed_kmh * 0.12, 8.0, 30.0)
 	var aim := track.transform_at_progress(p + look).origin
 	var local := car.global_transform.affine_inverse() * aim
