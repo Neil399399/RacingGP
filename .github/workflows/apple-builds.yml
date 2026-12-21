@@ -70,7 +70,7 @@ jobs:
       - name: Export macOS app
         run: |
           set -euo pipefail
-          mkdir -p build/macos
+          mkdir -p build/macos && touch build/.gdignore
           "$GODOT" --headless --export-release "macOS" build/macos/RacingGP.zip
           cd build/macos && ditto -x -k RacingGP.zip . && rm RacingGP.zip
           codesign --verify --deep --strict RacingGP.app && echo "signature OK (ad-hoc)"
@@ -78,7 +78,8 @@ jobs:
       - name: Build macOS installer (.dmg)
         run: |
           set -euo pipefail
-          stage=build/dmg && mkdir -p "$stage"
+          # Stage outside the project: Godot would otherwise scan the /Applications link on the next run.
+          stage="$RUNNER_TEMP/dmg" && mkdir -p "$stage"
           cp -R build/macos/RacingGP.app "$stage/"
           ln -s /Applications "$stage/Applications"
           mkdir -p dist
