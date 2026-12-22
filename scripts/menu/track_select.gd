@@ -1,7 +1,8 @@
 extends Control
 ## 賽道選擇選單：清單 + 俯視預覽 + 賽道資訊。
-## 鍵盤 / 手把：上下選擇，Enter / A 進入賽前設定（選車、輪胎、驅動方式）。
+## 鍵盤 / 手把：上下選擇，Enter / A 進入賽前設定（選車、輪胎、驅動方式），Esc / B 回首頁。
 
+const HOME_SCENE := "res://scenes/menu/main_menu.tscn"
 const CAR_SELECT_SCENE := "res://scenes/menu/car_select.tscn"
 
 @onready var list: ItemList = %TrackList
@@ -11,6 +12,7 @@ const CAR_SELECT_SCENE := "res://scenes/menu/car_select.tscn"
 @onready var start_button: Button = %StartButton
 
 var _tracks: Array[TrackDefinition] = []
+var back_button: Button
 var lang_button: Button
 var controllers_button: Button
 
@@ -40,7 +42,8 @@ func _ready() -> void:
 
 func _apply_language() -> void:
 	($Margin/VBox/Title as Label).text = I18n.t("SELECT CIRCUIT")
-	($Margin/VBox/Hint as Label).text = I18n.t("↑↓ SELECT · ENTER / A NEXT · F2 LANGUAGE · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)")
+	($Margin/VBox/Hint as Label).text = I18n.t("↑↓ SELECT · ENTER / A NEXT · ESC / B BACK · F2 LANGUAGE · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)")
+	back_button.text = I18n.t("◀  BACK")
 	start_button.text = I18n.t("NEXT  ▶")
 	lang_button.text = "EN  ·  中文"
 	controllers_button.text = I18n.t("CONTROLLERS  F3")
@@ -98,6 +101,13 @@ func _style_static() -> void:
 	hint.add_theme_font_size_override(&"font_size", 13)
 	hint.add_theme_color_override(&"font_color", UiStyle.TEXT_FAINT)
 	start_button.add_theme_font_size_override(&"font_size", 28)
+	back_button = Button.new()
+	back_button.custom_minimum_size = Vector2(160, 56)
+	back_button.add_theme_font_size_override(&"font_size", 22)
+	UiStyle.make_secondary(back_button)
+	back_button.pressed.connect(_back)
+	start_button.add_sibling(back_button)
+	start_button.get_parent().move_child(back_button, start_button.get_index())
 	preview.glow = true
 	preview.line_width = 7.0
 	_build_language_button()
@@ -141,6 +151,12 @@ func _start() -> void:
 	get_tree().change_scene_to_file(CAR_SELECT_SCENE)
 
 
+func _back() -> void:
+	get_tree().change_scene_to_file(HOME_SCENE)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_accept") and not start_button.has_focus():
+	if event.is_action_pressed(&"ui_cancel"):
+		_back()
+	elif event.is_action_pressed(&"ui_accept") and not start_button.has_focus() and not back_button.has_focus():
 		_start()

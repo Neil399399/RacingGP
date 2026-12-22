@@ -273,13 +273,7 @@ func _build_ui() -> void:
 	back_button = Button.new()
 	back_button.custom_minimum_size = Vector2(160, 56)
 	back_button.add_theme_font_size_override(&"font_size", 22)
-	var back_sb := UiStyle.panel(14, Color(1, 1, 1, 0.06))
-	back_sb.content_margin_left = 20
-	back_sb.content_margin_right = 20
-	for st in [&"normal", &"hover", &"pressed", &"focus"]:
-		back_button.add_theme_stylebox_override(st, back_sb)
-	for c in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
-		back_button.add_theme_color_override(c, UiStyle.TEXT)
+	UiStyle.make_secondary(back_button)
 	back_button.pressed.connect(_back)
 	bottom.add_child(back_button)
 	start_button = Button.new()
