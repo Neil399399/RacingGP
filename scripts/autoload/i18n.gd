@@ -11,7 +11,12 @@ const EN := "en"
 const ZH_TW := "zh"
 
 const ZH := {
-	# Menu
+	# Home menu
+	"START RACE": "開始比賽",
+	"QUIT GAME": "離開遊戲",
+	"↑↓ SELECT · ENTER CONFIRM": "↑↓ 選擇 · ENTER 確定",
+	"D-PAD SELECT · A CONFIRM": "十字鍵選擇 · A 確定",
+	# Track select
 	"SELECT CIRCUIT": "選擇賽道",
 	"START  ▶": "開始  ▶",
 	"LENGTH  %.3f KM": "長度  %.3f 公里",
@@ -23,8 +28,8 @@ const ZH := {
 	"  ·  NIGHT RACE": "  ·  夜賽",
 	"RWD · rear-wheel drive (higher top speed, easier to spin)": "RWD 後驅（極速高、易甩尾）",
 	"AWD · all-wheel drive (stable on exit, more grip on grass)": "AWD 四驅（出彎穩、草地抓地好）",
-	"↑↓ SELECT · ENTER / A NEXT · F2 LANGUAGE · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)":
-		"↑↓ 選擇 · ENTER / A 下一步 · F2 語言 · 賽道資料：BACINGER/F1-CIRCUITS (MIT)",
+	"↑↓ SELECT · ENTER / A NEXT · ESC / B BACK · F2 LANGUAGE · CIRCUIT DATA: BACINGER/F1-CIRCUITS (MIT)":
+		"↑↓ 選擇 · ENTER / A 下一步 · ESC / B 返回 · F2 語言 · 賽道資料：BACINGER/F1-CIRCUITS (MIT)",
 	"NEXT  ▶": "下一步  ▶",
 	# Pre-race setup (car & tyres)
 	"PRE-RACE SETUP": "賽前設定",

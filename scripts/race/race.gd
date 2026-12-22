@@ -13,7 +13,7 @@ extends Node3D
 ## 發車格位（0 = 桿位）
 @export_range(0, 21) var grid_position := 0
 
-const MAIN_MENU_SCENE := "res://scenes/menu/track_select.tscn"
+const MAIN_MENU_SCENE := "res://scenes/menu/main_menu.tscn"
 const SETUP_SCENE := "res://scenes/menu/car_select.tscn"
 
 var started := false
