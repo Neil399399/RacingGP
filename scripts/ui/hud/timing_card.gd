@@ -88,11 +88,11 @@ func _draw() -> void:
 	draw_string(mono, Vector2(W - 26 - (140), 282), UiStyle.fmt_time(tr.get("time", INF)), HORIZONTAL_ALIGNMENT_RIGHT, 140, 16, UiStyle.PURPLE if not tr.is_empty() else UiStyle.TEXT_FAINT)
 
 
-## 已完成分段的顏色：紫 = 最佳，綠 = 比上圈快，黃 = 較慢。
+## 已完成分段的顏色：紫 = 最佳，藍 = 比上圈快，黃 = 較慢。
 func _sector_color(i: int) -> Color:
 	var t: float = timer.sector_times[i]
 	if t <= timer.best_sectors[i] + 0.0005:
 		return UiStyle.PURPLE
 	if timer.last_sectors[i] > 0.0 and t < timer.last_sectors[i]:
-		return UiStyle.GREEN
+		return UiStyle.GOOD
 	return UiStyle.YELLOW

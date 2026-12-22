@@ -218,14 +218,14 @@ func _draw_controls() -> void:
 	var knob := center
 	if _steer_index >= 0:
 		knob.x += clampf(_steer_pos.x - _steer_origin.x, -STEER_RANGE, STEER_RANGE)
-	_root.draw_circle(knob, KNOB_R, Color(UiStyle.CYAN, 0.55 * alpha))
+	_root.draw_circle(knob, KNOB_R, Color(UiStyle.INFO, 0.55 * alpha))
 	_root.draw_string(font, center + Vector2(-BASE_R, BASE_R + 34.0), I18n.t("◀  STEER  ▶"),
 		HORIZONTAL_ALIGNMENT_CENTER, BASE_R * 2.0, 18, Color(1, 1, 1, 0.5 * alpha))
 	# 踏板
 	var pedals := _pedal_rects()
 	var held: Array = _touches.values()
 	_draw_pedal(pedals[&"brake"], I18n.t("BRAKE"), UiStyle.RED, held.has(&"brake"))
-	_draw_pedal(pedals[&"accelerate"], I18n.t("THROTTLE"), UiStyle.GREEN, held.has(&"accelerate"))
+	_draw_pedal(pedals[&"accelerate"], I18n.t("THROTTLE"), UiStyle.GOOD, held.has(&"accelerate"))
 	# 右側按鈕
 	for b in _side_buttons():
 		_draw_button(b[2], I18n.t(b[1]), held.has(b[0]), BTN * 0.5, 18)
