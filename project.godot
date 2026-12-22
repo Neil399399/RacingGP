@@ -22,6 +22,7 @@ InputSetup="*res://scripts/autoload/input_setup.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 I18n="*res://scripts/autoload/i18n.gd"
 LapRecords="*res://scripts/autoload/lap_records.gd"
+MenuMusic="*res://scripts/autoload/menu_music.gd"
 
 [display]
 

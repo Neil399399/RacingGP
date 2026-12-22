@@ -32,6 +32,7 @@ var _shown := 0.0
 
 
 func _ready() -> void:
+	MenuMusic.play()
 	def = GameState.get_selected_track()
 	_build_ui()
 	var err := ResourceLoader.load_threaded_request(target_scene, "", true)

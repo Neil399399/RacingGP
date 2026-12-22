@@ -89,6 +89,7 @@ func begin() -> void:
 	if started:
 		return
 	started = true
+	MenuMusic.stop()
 	car.freeze = false
 	car.launch_hold = true
 	car.controls_enabled = true

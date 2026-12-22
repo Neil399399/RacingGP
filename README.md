@@ -28,6 +28,18 @@ ffmpeg -i input.mp4 -vf "scale=1920:1080:force_original_aspect_ratio=increase,cr
 - The video keeps its proportions, fills the screen and is cropped at the edges on other aspect ratios (iPad, ultrawide).
 - It plays muted. For a video with music, keep the audio (`-c:a libvorbis` instead of `-an`) and set `video_volume_db` in `scripts/menu/menu_background.gd` to 0.
 
+## Menu music
+
+Bring your own track: save it as `menu_music.mp3` (or `menu_music.ogg`) in the game's user data folder. It loops
+from the home menu through track select, car select and the loading screen, and fades out when the start
+lights sequence begins. Without the file the menus are silent.
+
+- Windows: `%APPDATA%\Godot\app_userdata\RacingGP\`
+- macOS: `~/Library/Application Support/Godot/app_userdata/RacingGP/`
+
+The same folder is used when running from the editor and from an exported build. The file stays on your
+computer: do not commit commercial music to this repository.
+
 ## Windows
 
 GitHub Actions builds a single, self-contained Windows `.exe` on every push to `master` and attaches it
@@ -200,6 +212,7 @@ scripts/
              game_state.gd    selected circuit and drivetrain across scenes
              i18n.gd          English / Traditional Chinese strings and language switching
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
+             menu_music.gd    player-supplied music from the home menu until the race starts
   core/      loading.gd       threaded loading + material / particle warmup
   vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
              engine_audio.gd   engine, turbo and gearshift sounds
@@ -262,6 +275,7 @@ godot --headless -s res://tests/lap_records_check.gd   # lap record save / load 
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
 godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
+godot --headless res://tests/menu_music_check.tscn   # menu music plays across the menus and stops at the race
 godot --headless res://tests/track_model_check.tscn   # 3D circuit model: every track builds, signs not hiding the road, framing, loading fill
 godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
 ```
