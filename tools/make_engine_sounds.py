@@ -25,6 +25,44 @@ CYCLES = 160
 SAMPLES_PER_CYCLE = 720  # 48000 Hz / (8000 rpm / 120)
 N = CYCLES * SAMPLES_PER_CYCLE
 OVERSAMPLE = 4
+
+# amp / time: per-cylinder strength and timing error (in cycles), in firing order
+# revs: engine rpm heard at 1 rpm in the game (a V10 screams to ~18000 while the car's gearing
+#       keeps the 15000 rpm redline)
+# eq_on / eq_off: (centre Hz, width in octaves, gain dB); cutoff: high-frequency roll-off on / off
+PROFILES = {
+    "v6": dict(
+        revs=1.0, decay=0.00030, drive=1.5, noise=0.42,
+        amp=[1.12, 0.74, 1.18, 0.70, 1.08, 0.80], time=[0.0, 0.017, -0.003, 0.020, 0.002, 0.014],
+        eq_on=[(300, 0.6, 9), (900, 0.5, 2), (1750, 0.45, 7), (3100, 0.35, 6)],
+        eq_off=[(260, 0.6, 5), (620, 0.45, 5), (1400, 0.4, 3)], cutoff=(5200, 2300)),
+    # Same engine, heard from the exhaust side: more low end and growl, less edge
+    "v6_deep": dict(
+        revs=0.8, decay=0.00050, drive=2.0, noise=0.50,
+        amp=[1.25, 0.60, 1.20, 0.55, 1.15, 0.65], time=[0.0, 0.026, -0.004, 0.030, 0.003, 0.022],
+        eq_on=[(220, 0.7, 12), (520, 0.5, 6), (1300, 0.5, 4), (2600, 0.4, 2)],
+        eq_off=[(200, 0.7, 8), (480, 0.5, 5)], cutoff=(3300, 1700)),
+    # 2.4 l flat-plane V8, 18000 rpm era: hard, raw, strong half-bank component
+    "v8": dict(
+        revs=1.2, decay=0.00022, drive=2.2, noise=0.38,
+        amp=[1.24, 0.64, 1.16, 0.70, 1.22, 0.62, 1.18, 0.68], time=[0.0, 0.021, 0.001, 0.024, -0.002, 0.022, 0.003, 0.019],
+        eq_on=[(480, 0.7, 13), (1200, 0.5, 4), (2400, 0.45, 7), (4300, 0.4, 5)],
+        eq_off=[(420, 0.6, 5), (1000, 0.5, 5), (2100, 0.4, 3)], cutoff=(7500, 3400)),
+    # 3.0 l V10, 19000 rpm era: the high scream. The odd bank spacing gives order 2.5
+    "v10": dict(
+        revs=1.25, decay=0.00018, drive=1.9, noise=0.28,
+        amp=[1.22, 0.70, 1.18, 0.74, 1.24, 0.68, 1.16, 0.76, 1.20, 0.72],
+        time=[0.0, 0.018, 0.0, 0.020, -0.002, 0.018, 0.002, 0.016, 0.0, 0.020],
+        eq_on=[(650, 0.6, 13), (1500, 0.5, 4), (3000, 0.45, 8), (5200, 0.4, 5)],
+        eq_off=[(560, 0.6, 5), (1300, 0.5, 5), (2700, 0.4, 3)], cutoff=(8500, 4000)),
+    # 3.5 l V12, early 1990s: smooth and singing, the most even of them all
+    "v12": dict(
+        revs=1.0, decay=0.00020, drive=1.3, noise=0.20,
+        amp=[1.14, 0.82, 1.11, 0.85, 1.15, 0.81, 1.12, 0.86, 1.11, 0.83, 1.14, 0.84],
+        time=[0.0, 0.011, 0.0, 0.013, 0.0, 0.011, 0.002, 0.010, 0.0, 0.012, 0.0, 0.011],
+        eq_on=[(640, 0.6, 12), (1350, 0.5, 4), (2700, 0.5, 8), (4800, 0.4, 3)],
+        eq_off=[(500, 0.7, 6), (1100, 0.5, 5), (2300, 0.4, 3)], cutoff=(7500, 3600)),
+}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "audio", "engine")
 
 
@@ -55,23 +93,24 @@ def highpass(f, cutoff, order):
     return r ** order / np.sqrt(1.0 + r ** (2 * order))
 
 
-def engine_layer(rpm, on):
+def engine_layer(rpm, on, prof):
     """Complex spectrum (rfft of N samples) of one loop."""
     rng = np.random.default_rng(2026)  # the same firing events in every layer
     n = N * OVERSAMPLE
     # Stored time runs at NOMINAL_RPM; stretch converts stored Hz into real Hz at this rpm
-    stretch = rpm / NOMINAL_RPM
+    stretch = rpm * prof["revs"] / NOMINAL_RPM
     f = np.fft.rfftfreq(n, 1.0 / (SR * OVERSAMPLE)) * stretch
 
     # Firing events. Small fixed differences between cylinders and banks add the half orders
     # that make a V6 growl instead of buzz; random cycle-to-cycle variation adds roughness.
-    cyl_amp = np.array([1.12, 0.74, 1.18, 0.70, 1.08, 0.80])
-    cyl_time = np.array([0.0, 0.017, -0.003, 0.020, 0.002, 0.014])
+    cyl_amp = np.array(prof["amp"])
+    cyl_time = np.array(prof["time"])
+    cylinders = len(cyl_amp)
     cyc = np.arange(CYCLES)[:, None]
     jitter = 0.0012 if on else 0.003
     spread = 0.07 if on else 0.22
-    t = (cyc + np.arange(6) / 6.0 + cyl_time + rng.normal(0, 1, (CYCLES, 6)) * jitter) / CYCLES
-    a = cyl_amp * np.maximum(0.1, 1.0 + rng.normal(0, 1, (CYCLES, 6)) * spread)
+    t = (cyc + np.arange(cylinders) / cylinders + cyl_time + rng.normal(0, 1, (CYCLES, cylinders)) * jitter) / CYCLES
+    a = cyl_amp * np.maximum(0.1, 1.0 + rng.normal(0, 1, (CYCLES, cylinders)) * spread)
     pos = (t.ravel() % 1.0) * n
     i0 = np.floor(pos).astype(int)
     frac = pos - i0
@@ -81,7 +120,7 @@ def engine_layer(rpm, on):
     T = np.fft.rfft(train)
 
     # Exhaust blowdown pulse: fast rise, slower decay (seconds, independent of rpm)
-    rise, decay = (0.00004, 0.00030) if on else (0.00016, 0.00075)
+    rise, decay = (0.00004, prof["decay"]) if on else (0.00016, 0.00075)
     w = 2j * np.pi * f
     pulse = 1.0 / ((1 + w * rise) * (1 + w * decay))
     pulse *= (np.maximum(f, 20.0) / 1000.0) ** 0.6  # a pipe end radiates high frequencies better
@@ -93,29 +132,27 @@ def engine_layer(rpm, on):
     env = np.maximum(np.fft.irfft(T / (1 + w * 0.0007), n), 0.0)
     env /= env.mean()
     noise = rng.normal(0, 1, n)
-    x += noise * env * (0.42 if on else 0.30) * (0.7 + 0.5 * rpm / 15000.0)
+    x += noise * env * prof["noise"] * (1.0 if on else 0.7) * (0.7 + 0.5 * rpm / 15000.0)
 
     # Steep pressure fronts under load
-    drive = 1.5 if on else 0.7
+    drive = prof["drive"] * (1.0 if on else 0.45)
     x = np.tanh(drive * (x + 0.25))
     X = np.fft.rfft(x)[: N // 2 + 1] / OVERSAMPLE
     f = f[: N // 2 + 1]
 
     # Fixed resonances of tailpipe, airbox and bodywork, in real Hz
-    if on:
-        eq = bell(f, 300, 0.6, 9) * bell(f, 900, 0.5, 2) * bell(f, 1750, 0.45, 7)
-        eq *= bell(f, 3100, 0.35, 6) * lowpass(f, 5200, 2)
-    else:
-        eq = bell(f, 260, 0.6, 5) * bell(f, 620, 0.45, 5) * bell(f, 1400, 0.4, 3)
-        eq *= lowpass(f, 2300, 2)
+    eq = lowpass(f, prof["cutoff"][0 if on else 1], 2)
+    for band in prof["eq_on" if on else "eq_off"]:
+        eq = eq * bell(f, *band)
     X *= eq * highpass(f, 110, 2)
-    X *= lowpass(np.fft.rfftfreq(N, 1.0 / SR), 12000, 8)  # headroom for the highest pitch (x1.9)
+    X *= lowpass(np.fft.rfftfreq(N, 1.0 / SR), 12000 / prof["revs"], 8)  # headroom for the highest pitch
     X[0] = 0
     return X
 
 
-def make_engine():
-    layers = {(r, on): engine_layer(r, on) for r in ANCHORS for on in (True, False)}
+def engine_loops(profile):
+    prof = PROFILES[profile]
+    layers = {(r, on): engine_layer(r, on, prof) for r in ANCHORS for on in (True, False)}
     phase = np.exp(1j * np.angle(layers[(11000, True)]))
     out = {}
     for (rpm, on), X in layers.items():
@@ -124,8 +161,12 @@ def make_engine():
         level_db = np.interp(rpm, ANCHORS, [-9, -6.5, -4, -1.5, -0.5, 0]) + (0 if on else -8)
         out[(rpm, on)] = x * 10 ** (level_db / 20)
     peak = max(np.abs(x).max() for x in out.values())
-    for (rpm, on), x in out.items():
-        write_wav("engine_%s_%d" % ("on" if on else "off", rpm), x / peak * 0.95, loop=True)
+    return {k: x / peak * 0.95 for k, x in out.items()}
+
+
+def make_engine(profile="v6"):
+    for (rpm, on), x in engine_loops(profile).items():
+        write_wav("engine_%s_%d" % ("on" if on else "off", rpm), x, loop=True)
 
 
 def circular_noise(rng, n, lo, hi):
