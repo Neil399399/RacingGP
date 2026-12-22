@@ -10,13 +10,14 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 | ![Track select with the 3D circuit model](docs/images/track-select.jpg) | ![Pre-race setup](docs/images/car-setup.jpg) |
 | ![Cockpit view](docs/images/cockpit.jpg) | ![Night race in Singapore](docs/images/race-singapore-night.jpg) |
 
+- **Race up to 19 AI drivers** over a set number of laps, or practise alone
 - **24 real circuits** of the 2026 calendar at real scale, with elevation and banking, plus a test circuit
 - **Four 2026 cars** and three tyre compounds with temperature and wear, in RWD or AWD
 - **Keyboard, gamepad, steering wheel and iPad touch** controls, with remappable gamepad buttons
 - **Chase, cockpit and T-cam** views, a live braking line, sector times and saved lap records
 - **English and Traditional Chinese**
 
-It is a solo time-trial prototype: there are no AI opponents or multiplayer yet.
+It is a prototype: there is no multiplayer, and races have no pit stops or flags yet.
 
 ## Download
 
@@ -35,8 +36,8 @@ The builds are not signed by a paid developer account, so Windows and macOS show
 > Requires **Godot 4.8** (developed and tested on 4.8-stable). Uses Jolt physics and 3D physics interpolation.
 
 1. Open `project.godot` in Godot. The first import takes a few minutes (car models and textures).
-2. Press F5: home menu → Start race → track select → pick a circuit → pre-race setup (car, tyre compound, RWD/AWD) → loading screen (background load, environment generation, shader warmup) → press any key to enter the track → five-light start (the lights go out after a random delay; the brakes release when they do).
-3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres, controllers, graphics quality, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
+2. Press F5: home menu → Start race → track select → pick a circuit → pre-race setup (car, tyre compound, RWD/AWD) → race settings (AI drivers, laps…) → loading screen (background load, environment generation, shader warmup) → press any key to enter the track → five-light start (the lights go out after a random delay; the brakes release when they do).
+3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres / race settings, controllers, graphics quality, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
 4. You can also open `scenes/race.tscn` and press F6 (uses the test circuit).
 
 ## Home menu and background video
@@ -75,6 +76,24 @@ The game is available in **English** and **Traditional Chinese (繁體中文)**.
 - Switch at any time with **F2** (also while paused), or with the `EN · 中文` button in the top-right corner of the menu.
 - The choice is saved to `user://settings.cfg`. On first launch the game follows the OS language.
 - All strings live in `scripts/autoload/i18n.gd`: the English text is the key and `ZH` holds the Chinese translation. Missing keys fall back to English.
+
+## Race settings and AI drivers
+
+After picking a car, the race settings screen decides what kind of session follows. The choices are saved in `user://settings.cfg`.
+
+| Setting | Choices | Default |
+| --- | --- | --- |
+| Opponents (AI drivers) | 0–19 (up to 9 on iPad); 0 = practice alone | 9 (5 on iPad) |
+| Laps | 1, 2, 3, 5, 8, 10, 15, 20, 30, 50 or unlimited | 3 |
+| AI level | Rookie, Amateur, Pro, Elite | Amateur |
+| Starting position | Pole, midfield, back, random | Midfield |
+| Car contact | On, or off to drive through other cars | On |
+
+- **Same car, same physics:** AI cars run the same suspension, tyre and aero simulation as yours, with no speed boost and no catch-up. The AI level sets how close to the limit they corner and brake and how much power they use.
+- **Driving:** they follow a racing line worked out from each circuit, brake for corners, overtake when there is room, queue up on narrow streets, go around stopped cars and ease off when their tyres overheat or wear. One that stays stuck for 4 seconds is put back on the track.
+- **Tyres:** they choose a compound to suit the distance. There are no pit stops, so pick hards for a long race.
+- **Finish:** once the leader completes the last lap, everyone else finishes the next time they cross the line. The results show the gap, best lap and tyre of each driver.
+- Driver names are fictional. AI cars use lighter versions of the car models (`assets/cars/rivals/`), rebuilt with `godot --headless -s res://tools/bake_rival_cars.gd` after a car model changes.
 
 ## Cars & tyres
 
@@ -176,7 +195,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | Night races | flat fill light | one light per lamp post | one light per lamp post |
 
 - iPad uses the Mobile renderer, which always runs at Low (with 4× MSAA) and hides the menu item.
-- `scripts/race/motion_blur.gd` + `resources/shaders/motion_blur.glsl` rebuild each pixel's movement from depth. Pixels inside the car's bounding box use the car's own movement, so the car stays sharp while the track streaks past.
+- `scripts/race/motion_blur.gd` + `resources/shaders/motion_blur.glsl` rebuild each pixel's movement from depth. Pixels inside a car's bounding box (yours and up to 5 nearby AI cars) use that car's own movement, so cars stay sharp while the track streaks past.
 - `resources/shaders/road_surface.gdshader` paints the edge lines, and rubber along a racing line that `track.gd` estimates from the track shape (darker in braking zones and corners).
 - `tests/visual_shots.tscn` takes comparison screenshots; usage is at the top of the script.
 
@@ -234,8 +253,9 @@ fastest of those is the circuit's track record.
 ## Driving HUD
 
 - Timing card (top left): current lap time, S1/S2/S3 (purple = personal best, blue = faster than the previous lap), best and last lap, saved PB for this setup and the track record.
+- Standings (left, in races): position, driver and the gap to the car ahead. The timing card also shows your position and lap.
 - Delta bar (top): time gained or lost against your best lap at the same point on track (±1 s scale).
-- Map (top right): coloured by sector, with the car position, current sector and the next corner number (T1, T2…, detected automatically from curvature).
+- Map (top right): coloured by sector, with your car, the AI cars, the current sector and the next corner number (T1, T2…, detected automatically from curvature).
 - Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.
 - Tyre card (bottom left): compound, temperature and remaining tread of each tyre.
 - Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts.
@@ -247,7 +267,7 @@ fastest of those is the circuit's track record.
 ## Project layout
 
 ```
-scenes/      menu/main_menu.tscn (entry), menu/track_select.tscn, menu/car_select.tscn, loading.tscn, race.tscn, car/f1_car.tscn, track/track.tscn
+scenes/      menu/main_menu.tscn (entry), menu/track_select.tscn, menu/car_select.tscn, menu/race_setup.tscn, loading.tscn, race.tscn, car/f1_car.tscn, track/track.tscn
 scripts/
   autoload/  graphics.gd      graphics quality levels
              input_setup.gd   InputMap registration, deadzones, active device detection
@@ -263,14 +283,16 @@ scripts/
              track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
              trackside_kit.gd  meshes and materials for the trackside objects
   race/      race.gd, lap_timer.gd (lap / best / S1-S3 / delta), motion_blur.gd
+             race_director.gd (grid, AI cars, positions, finish), race_entry.gd (one driver), rival_audio.gd
+             race_line.gd (racing line and target speeds), ai_driver.gd (steering, pedals, overtaking)
   camera/    race_camera.gd   chase cam (speed-based FOV) / cockpit / T-cam
-  ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, track_model_view.gd (3D circuit model for track select and loading), hud/ (timing card, delta, map, dash, tyres, electronics, wheel screen, start lights)
+  ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, track_model_view.gd (3D circuit model for track select and loading), hud/ (timing card, delta, map, dash, tyres, electronics, wheel screen, start lights, standings), race_results.gd
              pause_menu.gd, controller_setup.gd (F3), gamepad_bindings_panel.gd, touch_controls.gd (iPad)
-  menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd
-  resources/ custom Resource classes: car_definition.gd, car_setup.gd, tyre_compound.gd, track_definition.gd, input_settings.gd, gamepad_bindings.gd, wheel_profile.gd …
+  menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd, race_setup.gd
+  resources/ custom Resource classes: car_definition.gd, car_setup.gd, tyre_compound.gd, race_settings.gd, rival_model.gd, track_definition.gd, input_settings.gd, gamepad_bindings.gd, wheel_profile.gd …
 resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/, shaders/
 assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds)
-tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py
+tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py, bake_rival_cars.gd (lighter car models for AI drivers)
 ui/          hud.tscn, fonts/
 tests/       headless autopilot laps and checks, see Headless tests
 docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README screenshots)
@@ -313,6 +335,8 @@ godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass    
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
 godot --headless -s res://tests/tyre_skin_check.gd   # every car wears the chosen compound's sidewall texture
 godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out: top speed, 0-200, braking distance
+godot --headless --fixed-fps 120 res://tests/ai_race_test.tscn -- it-1922 9 2 1   # full AI race: circuit, AI drivers, laps, difficulty 0-3 (optional: time limit, seed)
+godot --headless res://tests/race_setup_check.tscn   # race settings: every option, saving, menu flow, grid, finish and results
 godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
 godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road

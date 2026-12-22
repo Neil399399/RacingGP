@@ -5,6 +5,8 @@ extends Control
 var timer: LapTimer
 var track: Track
 var car: CarController
+## 有對手時在地圖上標出其他車
+var director: RaceDirector
 var map: TrackMap
 
 const W := 300.0
@@ -36,6 +38,12 @@ func _process(_d: float) -> void:
 	if car:
 		var p := car.global_position
 		map.set_car(Vector2(p.x, p.z))
+	if director:
+		var others := PackedVector2Array()
+		for e in director.entries:
+			if not e.is_player:
+				others.append(Vector2(e.car.global_position.x, e.car.global_position.z))
+		map.set_others(others)
 	queue_redraw()
 
 

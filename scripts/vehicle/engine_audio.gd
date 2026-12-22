@@ -60,7 +60,7 @@ func _ready() -> void:
 	if _car == null:
 		set_process(false)
 		return
-	_ensure_bus()
+	ensure_bus()
 	_bank = AudioStreamSynchronized.new()
 	_bank.stream_count = ANCHORS.size() * 2
 	for i in ANCHORS.size():
@@ -80,7 +80,7 @@ func _ready() -> void:
 
 
 ## 引擎聲走自己的 bus，方便之後做音量設定；限制器避免多個聲音疊加時破音。
-static func _ensure_bus() -> void:
+static func ensure_bus() -> void:
 	if AudioServer.get_bus_index(BUS) >= 0:
 		return
 	var i := AudioServer.bus_count

@@ -11,12 +11,18 @@ signal drivetrain_changed(name: String)
 signal gear_changed(gear: int)
 
 const MS_TO_KMH := 3.6
+## 碰撞層：賽道 / 牆在第 1 層，車子在第 2 層（懸吊射線只打第 1 層，不會踩到別台車）
+const LAYER_WORLD := 1
+const LAYER_CARS := 2
 
 @export var setup: CarSetup
 ## 輪胎配方；null 時抓地力係數視為 1.0
 @export var tyre: TyreCompound
 
+## 駕駛輸入；AI 車換成 AiDriver
 var input := DriverInput.new()
+## 玩家的車：會讀換檔鍵、震動手把。AI 車設為 false
+var is_player := true
 var controls_enabled := false:
 	set(v):
 		controls_enabled = v
@@ -106,6 +112,8 @@ func _ready() -> void:
 
 	_ray.exclude = [get_rid()]
 	_ray.collide_with_areas = false
+	_ray.collision_mask = LAYER_WORLD
+	set_car_contact(true)
 	for smoke_name in ["SmokeRL", "SmokeRR"]:
 		var p := get_node_or_null(smoke_name) as GPUParticles3D
 		if p:
@@ -129,6 +137,12 @@ func set_tyre(compound: TyreCompound) -> void:
 		w.temp_c = TYRE_START_TEMP_C
 		w.wear = 0.0
 		w.grip_factor = tyre_grip_factor(w.temp_c, w.wear)
+
+
+## 會不會和其他車碰撞；關閉時只和賽道 / 牆碰撞。
+func set_car_contact(on: bool) -> void:
+	collision_layer = LAYER_CARS
+	collision_mask = LAYER_WORLD | LAYER_CARS if on else LAYER_WORLD
 
 
 ## 目前輪胎的抓地力係數。
@@ -249,7 +263,7 @@ func _apply_drivetrain() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not controls_enabled:
+	if not controls_enabled or not is_player:
 		return
 	if event.is_action_pressed(&"gear_up"):
 		auto_gearbox = false
@@ -424,7 +438,7 @@ func _process(delta: float) -> void:
 ## 手把震動：路肩（高頻）、草地 / 碎石（低頻）、輪胎打滑或鎖死。
 func _update_rumble(delta: float) -> void:
 	_rumble_timer -= delta
-	if _rumble_timer > 0.0 or not controls_enabled or get_tree().paused:
+	if _rumble_timer > 0.0 or not is_player or not controls_enabled or get_tree().paused:
 		return
 	_rumble_timer = 0.06
 	var weak := 0.0

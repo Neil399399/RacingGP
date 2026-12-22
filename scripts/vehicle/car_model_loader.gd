@@ -86,6 +86,56 @@ func load_model(path: String, yaw_degrees := 0.0) -> bool:
 	return true
 
 
+## 對手車：掛上精簡車模（RivalModel）。網格與材質由所有同款車共用。
+func load_rival(rival: RivalModel, compound: TyreCompound) -> void:
+	_requested = true
+	_clear()
+	model = Node3D.new()
+	model.name = "Model"
+	add_child(model)
+	_add_mesh(model, "Body", rival.body)
+	for i in WHEEL_SLOTS.size():
+		var slot: String = WHEEL_SLOTS[i]
+		var pivot := Node3D.new()
+		pivot.name = "ModelWheel_%s" % slot
+		add_child(pivot)
+		pivot.position = rival.centers[i]
+		var roll := Node3D.new()
+		roll.name = "Roll"
+		pivot.add_child(roll)
+		var wheel := _add_mesh(roll, "Wheel", rival.wheels[i])
+		for s in wheel.mesh.get_surface_count():
+			var mat := wheel.mesh.surface_get_material(s) as ShaderMaterial
+			if mat and compound:
+				wheel.set_surface_override_material(s, _rival_tyre(mat, compound))
+		if rival.uprights[i]:
+			_add_mesh(pivot, "Upright", rival.uprights[i])
+		_attach_wheel(slot, pivot, roll, rival.centers[i], rival.axles[i])
+	_set_proxy_visible(false)
+
+
+func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	parent.add_child(mi)
+	return mi
+
+
+## 對手車的輪胎材質：每種配方一份，所有對手車共用。
+static var _rival_tyres := {}
+
+
+static func _rival_tyre(base: ShaderMaterial, compound: TyreCompound) -> ShaderMaterial:
+	var key := [base, compound]
+	if not _rival_tyres.has(key):
+		var m := base.duplicate() as ShaderMaterial
+		var list: Array[ShaderMaterial] = [m]
+		TyreSkin.set_compound(list, compound)
+		_rival_tyres[key] = m
+	return _rival_tyres[key]
+
+
 ## 換上這個配方的胎壁貼圖。可以在載入模型之前或之後呼叫。
 func set_tyre(compound: TyreCompound) -> void:
 	_tyre = compound
@@ -274,9 +324,14 @@ func _split_wheels() -> void:
 			carrier.name = "Upright"
 			carrier.mesh = _mesh_from_parts(carriers[slot], center)
 			pivot.add_child(carrier)
-		var wheel_node := _car.get_node_or_null(slot) as Node3D if _car else null
-		var spin := wheel_node.get_node_or_null("Spin") as Node3D if wheel_node else null
-		_wheels.append({"pivot": pivot, "roll": roll, "node": wheel_node, "spin": spin, "rest_center": center, "axle": axle})
+		_attach_wheel(slot, pivot, roll, center, axle)
+
+
+## 讓 pivot / roll 跟著車輛場景裡對應的輪子（懸吊、轉向、滾動），見 _process()。
+func _attach_wheel(slot: String, pivot: Node3D, roll: Node3D, center: Vector3, axle: Vector3) -> void:
+	var wheel_node := _car.get_node_or_null(slot) as Node3D if _car else null
+	var spin := wheel_node.get_node_or_null("Spin") as Node3D if wheel_node else null
+	_wheels.append({"pivot": pivot, "roll": roll, "node": wheel_node, "spin": spin, "rest_center": center, "axle": axle})
 
 
 ## 把一顆輪子裡的輪胎材質換成 TyreSkin 的材質（_mesh_from_parts 會把頂點移到以 center 為原點）。

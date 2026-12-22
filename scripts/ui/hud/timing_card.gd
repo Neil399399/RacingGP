@@ -6,6 +6,11 @@ extends Control
 var timer: LapTimer
 var car: CarController
 var mode_text := "PRACTICE"
+## 有名次的比賽；練習時為 null
+var director: RaceDirector:
+	set(v):
+		director = v
+		mode_text = "RACE"
 
 const W := 500.0
 const H := 296.0
@@ -35,8 +40,15 @@ func _draw() -> void:
 	draw_string(disp, Vector2(26, 44), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, UiStyle.BG)
 	var hw := disp.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 	var lap_txt := I18n.f(" · LAP %d", timer.lap) if running else I18n.t(" · OUT LAP")
+	if director:
+		var me := director.player
+		var laps := director.settings.laps
+		lap_txt = I18n.f(" · LAP %d/%d", [mini(me.current_lap(), laps), laps]) if laps > 0 else I18n.f(" · LAP %d", me.current_lap())
 	draw_string(disp, Vector2(26 + hw, 44), lap_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(UiStyle.BG, 0.45))
-	draw_string(wide, Vector2(W - 26 - (120), 40), car.setup.drivetrain_name() if car else "", HORIZONTAL_ALIGNMENT_RIGHT, 120, 14, Color(UiStyle.BG, 0.6))
+	if director and director.entries.size() > 1:
+		draw_string(disp, Vector2(W - 26 - 160, 44), "P%d/%d" % [director.player.position, director.entries.size()], HORIZONTAL_ALIGNMENT_RIGHT, 160, 30, UiStyle.BG)
+	else:
+		draw_string(wide, Vector2(W - 26 - (120), 40), car.setup.drivetrain_name() if car else "", HORIZONTAL_ALIGNMENT_RIGHT, 120, 14, Color(UiStyle.BG, 0.6))
 
 	# 單圈時間
 	var t := UiStyle.fmt_time(timer.lap_time) if running else "0:00.000"
@@ -44,7 +56,7 @@ func _draw() -> void:
 	draw_string(mono, Vector2(26, 132), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 58, col)
 	if running and not timer.lap_valid:
 		draw_string(wide, Vector2(W - 26 - (200), 128), I18n.t("INVALID"), HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, UiStyle.RED)
-	elif not running:
+	elif not running and director == null:
 		draw_string(wide, Vector2(W - 26 - (260), 128), I18n.t("CROSS THE LINE"), HORIZONTAL_ALIGNMENT_RIGHT, 260, 13, UiStyle.TEXT_DIM)
 
 	# 分段方塊
