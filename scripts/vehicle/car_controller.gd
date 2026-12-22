@@ -136,6 +136,14 @@ func tyre_grip_coef() -> float:
 	return tyre.grip_coef if tyre else 1.0
 
 
+## 四輪平均的輪胎狀態（溫度 × 磨耗）抓地力倍率，1.0 = 最佳。
+func tyre_condition() -> float:
+	var sum := 0.0
+	for w in _wheels:
+		sum += w.grip_factor
+	return sum / _wheels.size()
+
+
 ## 胎溫與磨耗造成的抓地力倍率。沒有指定配方時固定為 1。
 ## - 工作範圍內：最多掉 3%（中心最好）
 ## - 低於範圍：每 15 °C 再掉約 7%（冷胎打滑），最低 0.78

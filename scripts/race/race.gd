@@ -56,6 +56,14 @@ func _apply_garage_choice() -> void:
 	car.set_tyre(GameState.get_selected_tyre())
 	if car.setup.drivetrain != GameState.drivetrain:
 		car.toggle_drivetrain()
+	if track.speed_line:
+		track.speed_line.set_car(car.setup, car.tyre_grip_coef())
+
+
+## 煞車參考線依目前車速與輪胎狀態變色。
+func _process(_delta: float) -> void:
+	if track.speed_line:
+		track.speed_line.update_car(car.forward_speed, car.tyre_condition())
 
 
 ## 賽道路面溫度（°C）：夜賽較涼、沙漠較熱。

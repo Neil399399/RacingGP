@@ -486,81 +486,14 @@ func _curvature(off: float) -> float:
 	return f1.angle_to(f2) / 12.0  # 1/半徑
 
 
-## 賽道上的煞車參考線（虛線）：綠 = 全油門，紅 = 煞車區，黃 = 彎中。
-## 速度曲線用彎道半徑估算過彎極速，再做前後向加減速推算。
-var speed_line: MeshInstance3D
+## 賽道上的煞車參考線，依目前車速變色（見 SpeedLine）。
+var speed_line: SpeedLine
 
 
 func _build_speed_line() -> void:
-	var step := 2.0
-	var n := int(length / step)
-	if n < 10:
-		return
-	var g := 9.81
-	var vmax := 95.0
-	var radius := PackedFloat32Array()
-	radius.resize(n)
-	for i in n:
-		var a := _heading(i * step - 8.0)
-		var b := _heading(i * step + 8.0)
-		var ang := absf(a.angle_to(b))
-		radius[i] = 16.0 / maxf(ang, 0.0001)
-	var v_corner := PackedFloat32Array()
-	v_corner.resize(n)
-	for i in n:
-		var r := radius[i]
-		var denom := 1.0 - 0.0045 * r  # 下壓力讓高速彎可以更快
-		v_corner[i] = vmax if denom <= 0.05 else minf(vmax, sqrt(1.55 * g * r / denom))
-	# 前向（加速）與後向（煞車）推算，各跑兩圈處理閉合
-	var fwd := v_corner.duplicate()
-	for k in 2 * n:
-		var i := k % n
-		var j := (k + 1) % n
-		var acc := maxf(1.5, 12.0 - fwd[i] * 0.11)
-		fwd[j] = minf(fwd[j], sqrt(fwd[i] * fwd[i] + 2.0 * acc * step))
-	var bwd := fwd.duplicate()
-	for k in 2 * n:
-		var i := n - 1 - (k % n)
-		var j := (i + 1) % n
-		var dec := 2.6 * g + 0.004 * bwd[j] * bwd[j]
-		bwd[i] = minf(bwd[i], sqrt(bwd[j] * bwd[j] + 2.0 * dec * step))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var green := Color(0.2, 0.95, 0.55)
-	var red := Color(1.0, 0.16, 0.24)
-	var yellow := Color(1.0, 0.85, 0.1)
-	var half := 0.4
-	var dash := 3  # 每 3 段（6m）畫 2 段
-	for i in n:
-		if i % dash == dash - 1:
-			continue
-		var braking := bwd[i] < fwd[i] - 0.5
-		var col := green
-		if braking:
-			col = red
-		elif v_corner[i] < vmax * 0.85 and absf(bwd[i] - v_corner[i]) < 2.0:
-			col = yellow
-		var a: Array = _frame(start_offset + i * step)
-		var b: Array = _frame(start_offset + (i + 1) * step)
-		var y := ROAD_TOP + 0.012
-		var p0 := _on_surface(a, -half, y)
-		var p1 := _on_surface(a, half, y)
-		var p2 := _on_surface(b, half, y)
-		var p3 := _on_surface(b, -half, y)
-		_quad(st, p0, p1, p2, p3, col)
-	st.generate_normals()
-	var mesh := st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1, 1, 1, 0.75)
-	mesh.surface_set_material(0, mat)
-	speed_line = MeshInstance3D.new()
-	speed_line.name = "SpeedLine"
-	speed_line.mesh = mesh
-	speed_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	speed_line = SpeedLine.new()
 	_decor.add_child(speed_line)
+	speed_line.build(self)
 
 
 func _build_kerbs() -> void:

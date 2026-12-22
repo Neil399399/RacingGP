@@ -187,7 +187,7 @@ fastest of those is the circuit's track record.
 - Map (top right): coloured by sector, with the car position, current sector and the next corner number (T1, T2…, detected automatically from curvature).
 - Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.
 - Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone.
-- Braking line on the track: green = full throttle, red = braking zone, yellow = mid-corner (toggle with L).
+- Braking line on the track, coloured live from your current speed: green = you can take that stretch at this speed, yellow = close to the limit, red = too fast, brake before you get there (toggle with L). The limits come from the corner radius, the car's grip / downforce / brakes, the tyre compound and its temperature and wear.
 - The visual style is inspired by [LibreCorsa](https://github.com/librecorsa/librecorsa). All code and assets were written from scratch; none of its AGPL code or assets are used.
 - Fonts: Saira and JetBrains Mono (SIL OFL, licences in `ui/fonts/`). Chinese text falls back to a system font.
 
@@ -253,6 +253,7 @@ godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass    
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
 godot --headless -s res://tests/tyre_skin_check.gd   # every car wears the chosen compound's sidewall texture
 godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
+godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
