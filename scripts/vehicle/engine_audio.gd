@@ -3,7 +3,7 @@ extends Node
 ## 引擎與換檔音效（掛在 CarController 底下）。
 ##
 ## 引擎聲 = 多層迴圈：每個轉速錨點各有「有油門 / 收油門」兩層，依轉速與負載交叉淡化，
-## 再用 rpm / NOMINAL_RPM 調整音高。所有層的引擎循環數與相位都相同，放在同一個
+## 再用 rpm × PITCH / NOMINAL_RPM 調整音高。所有層的引擎循環數與相位都相同，放在同一個
 ## AudioStreamSynchronized 裡同步播放，淡化時不會互相抵消或產生拍頻。
 ## 換檔：轉速直接取自 CarController，所以音高會跟著齒比跳動；另外
 ## - 升檔：點火切斷（瞬間收掉負載層）+ 排氣爆裂聲
@@ -14,7 +14,9 @@ extends Node
 
 const DIR := "res://assets/audio/engine/"
 const BUS := &"Engine"
-## 以下兩項需與 tools/make_engine_sounds.py 一致
+## 以下三項需與 tools/make_engine_sounds.py 一致（PITCH = 所用引擎設定的 revs）。
+## 目前是低沉 V6：聽起來的轉速是遊戲轉速的 0.8 倍。
+const PITCH := 0.8
 const NOMINAL_RPM := 8000.0
 const ANCHORS: Array[float] = [4000.0, 6000.0, 8500.0, 11000.0, 13000.0, 15000.0]
 
@@ -127,7 +129,7 @@ func _process(delta: float) -> void:
 	var throttle := _engine_throttle()
 
 	_update_load(delta, throttle, rpm)
-	engine.pitch_scale = rpm / NOMINAL_RPM
+	engine.pitch_scale = rpm * PITCH / NOMINAL_RPM
 	engine.volume_db = ENGINE_DB + linear_to_db(maxf(_fade, 0.0001))
 	_mix_layers(rpm)
 	_update_turbo(delta, throttle, rev)

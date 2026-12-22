@@ -128,7 +128,7 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 - Also: turbo whistle and bypass hiss on lift-off, MGU-K whine under power and braking, overrun crackle, rev-limiter stutter. Turbo and MGU-K are louder in the T-cam.
 - All of it goes through an `Engine` audio bus and pauses with the race.
 
-The sounds are synthesised by `python3 tools/make_engine_sounds.py` (needs numpy); there are no recordings or third-party samples.
+The sounds are synthesised by `python3 tools/make_engine_sounds.py` (needs numpy). The game uses its `v6_deep` profile; `v6`, `v8`, `v10` and `v12` are also there (pass the name, then set `PITCH` in `engine_audio.gd` to the value it prints). There are no recordings or third-party samples.
 
 ## Controls
 
