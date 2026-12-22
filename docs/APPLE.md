@@ -6,8 +6,11 @@ do not need a Mac to produce them.
 
 ## Getting the files
 
-- **Any push to `master`, or a manual run** (Actions → *Apple builds (macOS + iPad)* → *Run workflow*):
+- **A merge to `master`, or a manual run** (Actions → *Apple builds (macOS + iPad)* → *Run workflow*):
   open the finished run and download the `RacingGP-<version>-apple` artifact (a zip containing both files).
+  A merged pull request whose last commit already passed this workflow is not built again; its files are
+  under the pull request's own run. A newer push to the same branch cancels the older unfinished build.
+  Imported textures come from a shared cache (`import-cache.yml`), so only changed assets are imported.
 - **A release**: push a tag such as `v0.2.0`. The same files are attached to the GitHub Release of that tag.
 
 | File | For |

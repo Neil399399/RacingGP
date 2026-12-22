@@ -60,6 +60,7 @@ void fragment() {
 	}
 	float d = mix(1.0, clamp(lum / detail_mean, 0.4, 1.6), detail_strength);
 	ALBEDO = COLOR.rgb * d;
+	SPECULAR = 0.35;
 	ROUGHNESS = mix(paint_roughness, rough, roughness_detail);
 	// 擾動量只保留與表面垂直的分量，加回幾何法線
 	nw -= N * dot(nw, N);
