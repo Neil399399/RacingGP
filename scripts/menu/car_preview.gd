@@ -22,6 +22,8 @@ var status_label: Label
 
 var _cache := {}          # model_path -> Node3D（已載入、已縮放置中）
 var _pending := {}        # model_path -> yaw_degrees，背景載入中
+var _tyre_materials := {}  # model_path -> Array[ShaderMaterial]
+var _tyre: TyreCompound
 var _current_path := ""
 var _drag := false
 var _idle_time := RESUME_DELAY
@@ -139,6 +141,13 @@ func show_car(car: CarDefinition) -> void:
 			_finish_load(path, car.model_yaw_degrees, load(path) as PackedScene)
 
 
+## 展示台上的車換上這個配方的輪胎（之後載入的車也會套用）。
+func show_tyre(compound: TyreCompound) -> void:
+	_tyre = compound
+	for path in _tyre_materials:
+		TyreSkin.set_compound(_tyre_materials[path], compound)
+
+
 func _process(delta: float) -> void:
 	for path in _pending.keys():
 		var st := ResourceLoader.load_threaded_get_status(path)
@@ -166,6 +175,8 @@ func _finish_load(path: String, yaw: float, packed: PackedScene) -> void:
 	turntable.add_child(holder)
 	holder.add_child(model)
 	_fit(holder, model, yaw)
+	_tyre_materials[path] = TyreSkin.apply_to_model(holder, model)
+	TyreSkin.set_compound(_tyre_materials[path], _tyre)
 	holder.visible = path == _current_path
 	_cache[path] = holder
 	if path == _current_path:

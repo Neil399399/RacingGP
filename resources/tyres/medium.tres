@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="TyreCompound" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TyreCompound" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/tyre_compound.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/tyres/tyre_medium.png" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -8,6 +9,7 @@ id = "medium"
 display_name = "MEDIUM"
 letter = "M"
 color = Color(1, 0.83, 0, 1)
+sidewall_texture = ExtResource("2")
 description = "The balance between grip, warm-up and tyre life"
 grip_coef = 1.0
 peak_slip_scale = 1.0

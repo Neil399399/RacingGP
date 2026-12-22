@@ -70,8 +70,9 @@ func _refresh() -> void:
 		tyre_cards[i].queue_redraw()
 	if car == null:
 		return
-	preview.show_car(car)
 	var tyre := _tyres[_tyre_index] if not _tyres.is_empty() else null
+	preview.show_tyre(tyre)
+	preview.show_car(car)
 	name_label.text = car.display_name
 	tagline_label.text = I18n.t(car.tagline)
 	stats.set_car(car, tyre, _cars, _tyres)

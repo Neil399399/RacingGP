@@ -38,6 +38,8 @@ var model: Node3D
 var _car: Node3D
 var _wheels: Array[Dictionary] = []   ## {pivot, roll, node, spin, rest_center}
 var _requested := false
+var _tyre: TyreCompound
+var _tyre_materials: Array[ShaderMaterial] = []
 
 
 func _ready() -> void:
@@ -75,7 +77,14 @@ func load_model(path: String, yaw_degrees := 0.0) -> bool:
 	return true
 
 
+## 換上這個配方的胎壁貼圖。可以在載入模型之前或之後呼叫。
+func set_tyre(compound: TyreCompound) -> void:
+	_tyre = compound
+	TyreSkin.set_compound(_tyre_materials, compound)
+
+
 func _clear() -> void:
+	_tyre_materials.clear()
 	for w in _wheels:
 		(w.pivot as Node).queue_free()
 	_wheels.clear()
@@ -223,6 +232,7 @@ func _split_wheels() -> void:
 		if not boxes.has(slot):
 			continue
 		var center: Vector3 = (boxes[slot] as AABB).get_center()
+		_skin_tyres(parts[slot], center)
 		var pivot := Node3D.new()
 		pivot.name = "ModelWheel_%s" % slot
 		add_child(pivot)
@@ -243,6 +253,20 @@ func _split_wheels() -> void:
 		var wheel_node := _car.get_node_or_null(slot) as Node3D if _car else null
 		var spin := wheel_node.get_node_or_null("Spin") as Node3D if wheel_node else null
 		_wheels.append({"pivot": pivot, "roll": roll, "node": wheel_node, "spin": spin, "rest_center": center})
+
+
+## 把一顆輪子裡的輪胎材質換成 TyreSkin 的材質（_mesh_from_parts 會把頂點移到以 center 為原點）。
+func _skin_tyres(list: Array, center: Vector3) -> void:
+	var tyres := list.filter(func(p): return TyreSkin.is_tyre_material(p.material))
+	if tyres.is_empty():
+		return
+	var box := _box_of_parts(tyres)
+	box.position -= center
+	var wheel: Array[Vector4] = [TyreSkin.wheel_from_box(box)]
+	for p in tyres:
+		p.material = TyreSkin.make_material(p.material, Transform3D.IDENTITY, wheel)
+		_tyre_materials.append(p.material)
+	TyreSkin.set_compound(_tyre_materials, _tyre)
 
 
 func _box_of_parts(list: Array) -> AABB:

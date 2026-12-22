@@ -12,6 +12,8 @@ extends Resource
 ## 輪胎側壁上的字母
 @export var letter := "M"
 @export var color := Color("ffd400")
+## 車上輪胎的胎壁貼圖（assets/tyres），由 TyreSkin 套用
+@export var sidewall_texture: Texture2D
 ## 英文說明（也是 I18n 的 key）
 @export_multiline var description := ""
 

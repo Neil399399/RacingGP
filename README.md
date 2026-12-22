@@ -53,6 +53,7 @@ The tyre model follows the behaviour Pirelli describes for its F1 slicks:
 - **Slip curve:** each compound scales the peak slip angle and the grip left once sliding, so softs feel sharper and hards are easier to catch.
 - **Temperature:** one tread temperature per wheel. Sliding (force × slip speed) and carcass flex heat it, airflow cools it (more at speed). Tyres start at 70 °C (blanket temperature). Inside the ~30 °C working range grip is within 3% of peak; cold tyres lose about 7% per 15 °C below it and overheated tyres about 8% per 15 °C above it. Rear tyres are wider, so they heat and cool more slowly. Night races run cooler, desert tracks hotter.
 - **Wear:** proportional to sliding energy, faster when overheated or cold. Grip falls about 4% up to 70% wear, then drops off a cliff (−20% when fully worn). Calibrated so a medium lasts roughly 115 km before the cliff with normal driving; wheelspin and slides wear tyres much faster.
+- **Look:** the car wears the chosen compound's sidewall (red soft, yellow medium, white hard), both on the setup screen turntable and in the race. Textures are in `assets/tyres`, set per compound with `TyreCompound.sidewall_texture`.
 - The HUD's tyre card (bottom left) shows each tyre's temperature (blue cold, green in range, red overheated) and remaining tread.
 
 Cars are `CarDefinition` resources (`resources/cars/*.tres`, each pointing at a `CarSetup`), tyres are `TyreCompound` resources (`resources/tyres/`), and both are listed in `resources/cars/garage_catalog.tres`. The livery colour only tints the built-in box car, not an external 3D model.
@@ -218,6 +219,7 @@ godot --headless --import
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922   # circuit id; exits after one lap
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
+godot --headless -s res://tests/tyre_skin_check.gd   # every car wears the chosen compound's sidewall texture
 godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare

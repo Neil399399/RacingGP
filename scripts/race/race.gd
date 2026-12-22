@@ -51,6 +51,7 @@ func _apply_garage_choice() -> void:
 		var model_loader := car.get_node_or_null("ExternalModel") as CarModelLoader
 		if model_loader:
 			model_loader.load_model(car_def.model_path, car_def.model_yaw_degrees)
+			model_loader.set_tyre(GameState.get_selected_tyre())
 	car.ambient_temp_c = track_temperature(track.def)
 	car.set_tyre(GameState.get_selected_tyre())
 	if car.setup.drivetrain != GameState.drivetrain:
