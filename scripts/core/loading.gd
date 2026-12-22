@@ -262,6 +262,13 @@ func _collect(node: Node, materials: Dictionary, particles: Array[GPUParticles3D
 				var m := mi.get_active_material(s)
 				if m:
 					materials[m] = true
+	elif node is MultiMeshInstance3D:
+		var mm := (node as MultiMeshInstance3D).multimesh
+		if mm and mm.mesh:
+			for s in mm.mesh.get_surface_count():
+				var m := mm.mesh.surface_get_material(s)
+				if m:
+					materials[m] = true
 	elif node is CSGShape3D and node.get(&"material"):
 		materials[node.get(&"material")] = true
 	if node is GPUParticles3D:

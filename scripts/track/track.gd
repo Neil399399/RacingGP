@@ -2,7 +2,7 @@
 class_name Track
 extends Node3D
 ## 閉合賽道：Path3D 定義中心線，沿曲線以程式產生路面 / 緩衝區網格（含碰撞）、
-## 紅白路緣石（只放在彎道）、起終點線與分段標記。
+## 紅白路緣石（只放在彎道）、起終點線、發車格與分段標記。
 ##
 ## 賽道資料來自 TrackDefinition（resources/tracks/*.tres）；中心線點以
 ## Catmull-Rom 平滑後寫入 Path3D；有高度剖面（elevation）時再沿曲線每 RESAMPLE_STEP 公尺
@@ -39,6 +39,13 @@ const SURFACE_STEP := 2.0
 const AUTO_BANK_MAX_DEG := 3.0
 const AUTO_BANK_PER_CURVATURE := 250.0
 const BANK_STEP := 2.0
+## 發車格：22 格左右交錯。桿位車輛中心在起終點線後 GRID_FIRST 公尺，之後每格再往後 GRID_GAP 公尺
+const GRID_SLOTS := 22
+const GRID_FIRST := 16.0
+const GRID_GAP := 8.0
+const GRID_SLOT_WIDTH := 2.7
+## 格線前緣在車輛中心前方多遠（車長 5.6 m，車頭剛好在線後）
+const GRID_NOSE := 3.05
 ## 有高度時，3D 曲線控制點間距（公尺）
 const RESAMPLE_STEP := 4.0
 
@@ -318,6 +325,7 @@ func _build_decorations() -> void:
 	_build_kerbs()
 	_build_start_line()
 	_detect_corners()
+	_build_grid()
 	_build_speed_line()
 	_build_sector_marker(length / 3.0, "S1", Color(0.95, 0.8, 0.1))
 	_build_sector_marker(length * 2.0 / 3.0, "S2", Color(0.95, 0.8, 0.1))
@@ -632,6 +640,47 @@ func _build_start_line() -> void:
 	lbl.pixel_size = 0.01
 	lbl.position = Vector3(0.0, 6.8, 0.45)  # +Z 一側面向來車
 	gantry.add_child(lbl)
+
+
+## 第 index 個發車格（0 = 桿位）的 [進度, 橫向位置]。桿位在第一個彎的外側（賽車線那一側）。
+func grid_slot(index: int) -> Vector2:
+	var pole_side := -1.0
+	if not corners.is_empty() and _corner_sign(corners[0]) < 0.0:
+		pole_side = 1.0
+	var side := pole_side if index % 2 == 0 else -pole_side
+	return Vector2(length - GRID_FIRST - index * GRID_GAP, side * road_half_width * 0.48)
+
+
+## 發車格白線：每格前緣一條橫線，兩端各往後一小段（ㄇ 字形）。
+func _build_grid() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var white := Color(0.92, 0.92, 0.92)
+	var w := GRID_SLOT_WIDTH * 0.5
+	var line := 0.15
+	for i in GRID_SLOTS:
+		var slot := grid_slot(i)
+		var front := slot.x + GRID_NOSE
+		_paint(st, front, front + line, slot.y - w, slot.y + w, white)
+		for side: float in [-1.0, 1.0]:
+			var edge := slot.y + side * w
+			_paint(st, front - 1.2, front, minf(edge, edge - side * line), maxf(edge, edge - side * line), white)
+	st.generate_normals()
+	var mesh := st.commit()
+	mesh.surface_set_material(0, load(VERTEX_COLOR_MAT_PATH))
+	var mi := MeshInstance3D.new()
+	mi.name = "StartingGrid"
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decor.add_child(mi)
+
+
+## 路面上的漆：進度 p0~p1、橫向 l0~l1 的矩形，跟著坡度與側傾。
+func _paint(st: SurfaceTool, p0: float, p1: float, l0: float, l1: float, col: Color) -> void:
+	var a: Array = _frame(start_offset + p0)
+	var b: Array = _frame(start_offset + p1)
+	var y := ROAD_TOP + 0.008
+	_quad(st, _on_surface(a, l0, y), _on_surface(b, l0, y), _on_surface(b, l1, y), _on_surface(a, l1, y), col)
 
 
 func _build_sector_marker(progress: float, text: String, color: Color) -> void:

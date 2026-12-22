@@ -10,8 +10,8 @@ extends Node3D
 @onready var timer: LapTimer = $LapTimer
 @onready var hud: Hud = $Hud
 
-## 發車位置：起終點線後方幾公尺
-@export var grid_distance := 25.0
+## 發車格位（0 = 桿位）
+@export_range(0, 21) var grid_position := 0
 
 const MAIN_MENU_SCENE := "res://scenes/menu/track_select.tscn"
 const SETUP_SCENE := "res://scenes/menu/car_select.tscn"
@@ -70,7 +70,8 @@ static func track_temperature(def: TrackDefinition) -> float:
 
 
 func _place_on_grid() -> void:
-	car.teleport(track.transform_at_progress(track.length - grid_distance, 0.0, 0.05))
+	var slot := track.grid_slot(grid_position)
+	car.teleport(track.transform_at_progress(slot.x, slot.y, 0.05))
 	camera.snap()
 
 
