@@ -119,6 +119,17 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 - Trackside scenery (grandstands with spectators, barriers, debris fences, ad boards, trees, pit building, city blocks) is generated in code: `trackside_kit.gd` builds the meshes, `track_environment.gd` places them. Ad boards use fictional brands plus the circuit's place name; after editing `AD_TEXTS`, rerun `tools/make_trackside_textures.py`.
 - To swap a texture, replace the three JPGs in `assets/textures/<name>/` (OpenGL-style normal maps) and adjust `tile_size` (metres per tile) in the matching `resources/materials/*.tres`.
 
+## Engine and gearbox sound
+
+`scripts/vehicle/engine_audio.gd` (a child of the car) plays the power unit during a session:
+
+- **Engine:** twelve looped layers (six rpm points, on and off throttle) crossfaded by rpm and load, with the pitch following `CarController.rpm`. The layers hold the same engine cycles in the same phase and run in one `AudioStreamSynchronized`, so they never beat against each other.
+- **Upshift:** ignition cut, exhaust crack, and the pitch drops with the gear ratio. **Downshift:** throttle blip and a softer double pop as the revs jump up. Works for both the automatic and the manual gearbox.
+- Also: turbo whistle and bypass hiss on lift-off, MGU-K whine under power and braking, overrun crackle, rev-limiter stutter. Turbo and MGU-K are louder in the T-cam.
+- All of it goes through an `Engine` audio bus and pauses with the race.
+
+The sounds are synthesised by `python3 tools/make_engine_sounds.py` (needs numpy); there are no recordings or third-party samples.
+
 ## Controls
 
 | Action | Keyboard | Gamepad | Wheel (e.g. Logitech G923) |
@@ -191,6 +202,7 @@ scripts/
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
   core/      loading.gd       threaded loading + material / particle warmup
   vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
+             engine_audio.gd   engine, turbo and gearshift sounds
   track/     track.gd         Path3D + CSGPolygon3D track, kerbs, start line, progress queries, corner detection
              track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
              trackside_kit.gd  meshes and materials for the trackside objects
@@ -200,8 +212,8 @@ scripts/
   menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd
   resources/ car_setup.gd, input_settings.gd (custom Resource classes)
 resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/, shaders/
-assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional)
-tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py
+assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds)
+tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py
 ui/          hud.tscn, fonts/
 tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn (on/off keyboard-style driver), lap_records_check.gd, trackside_check.tscn (nothing placed on the road; needs a renderer, not --headless)
 ```
@@ -244,6 +256,7 @@ godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
+godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
 godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
 ```
