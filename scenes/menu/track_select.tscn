@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/menu/track_select.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/ui/track_map.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/ui/track_model_view.gd" id="2"]
 
 [sub_resource type="StyleBoxFlat" id="bg"]
 bg_color = Color(0.06, 0.06, 0.09, 1)
@@ -74,40 +74,55 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("card")
 
-[node name="VBox" type="VBoxContainer" parent="Margin/VBox/HBox/Card"]
+[node name="Preview" type="SubViewportContainer" parent="Margin/VBox/HBox/Card"]
+unique_name_in_owner = true
 layout_mode = 2
+stretch = true
+script = ExtResource("2")
+focus = Rect2(0.2, 0.17, 0.77, 0.7)
+corner_radius = 21.0
+
+[node name="Content" type="MarginContainer" parent="Margin/VBox/HBox/Card"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/HBox/Card/Content"]
+layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 14
 
-[node name="NameLabel" type="Label" parent="Margin/VBox/HBox/Card/VBox"]
+[node name="NameLabel" type="Label" parent="Margin/VBox/HBox/Card/Content/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 36
 text = "Track"
 
-[node name="InfoLabel" type="Label" parent="Margin/VBox/HBox/Card/VBox"]
+[node name="InfoLabel" type="Label" parent="Margin/VBox/HBox/Card/Content/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.75, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 
-[node name="Preview" type="Control" parent="Margin/VBox/HBox/Card/VBox"]
-unique_name_in_owner = true
+[node name="Gap" type="Control" parent="Margin/VBox/HBox/Card/Content/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-script = ExtResource("2")
-line_width = 6.0
-background = Color(0, 0, 0, 0)
-padding = 24.0
+mouse_filter = 2
 
-[node name="Bottom" type="HBoxContainer" parent="Margin/VBox/HBox/Card/VBox"]
+[node name="Bottom" type="HBoxContainer" parent="Margin/VBox/HBox/Card/Content/VBox"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 16
 
-[node name="Spacer" type="Control" parent="Margin/VBox/HBox/Card/VBox/Bottom"]
+[node name="Spacer" type="Control" parent="Margin/VBox/HBox/Card/Content/VBox/Bottom"]
 layout_mode = 2
 size_flags_horizontal = 3
+mouse_filter = 2
 
-[node name="StartButton" type="Button" parent="Margin/VBox/HBox/Card/VBox/Bottom"]
+[node name="StartButton" type="Button" parent="Margin/VBox/HBox/Card/Content/VBox/Bottom"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 56)
 layout_mode = 2

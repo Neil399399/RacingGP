@@ -9,6 +9,8 @@ extends CanvasLayer
 @export_file("*.tscn") var target_scene := "res://scenes/race.tscn"
 ## 預熱時連續渲染的幀數
 @export var warmup_frames := 8
+## 顯示的百分比追上實際進度的最快速度（%/秒），讓賽道是一路填過去而不是跳一大段
+@export var fill_speed := 120.0
 
 var status: Label
 var pct_label: Label
@@ -17,13 +19,15 @@ var bar: Control
 var dots: Control
 var enter_box: Control
 var footer: Label
-var map: TrackMap
+var map: TrackModelView
 var def: TrackDefinition
 var _scene: Node
 
 enum Phase { LOADING, WARMUP, READY, DONE, FAILED }
 var _phase := Phase.LOADING
 var _progress: Array = []
+## 實際進度與畫面上顯示的進度（0~100）；百分比、賽道填色、進度條都跟著 _shown
+var _target := 0.0
 var _shown := 0.0
 
 
@@ -36,6 +40,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _phase != Phase.FAILED and _shown < _target:
+		# 建構場景會卡住一幀，delta 設上限才不會因此跳一大段
+		_show_progress(move_toward(_shown, _target, fill_speed * minf(delta, 1.0 / 30.0)))
 	if _phase != Phase.LOADING:
 		return
 	var st := ResourceLoader.load_threaded_get_status(target_scene, _progress)
@@ -51,10 +58,15 @@ func _process(delta: float) -> void:
 
 
 func _set_progress(value: float, text: String) -> void:
-	_shown = maxf(_shown, value)
+	_target = maxf(_target, value)
+	status.text = text
+
+
+func _show_progress(value: float) -> void:
+	_shown = value
+	map.progress = _shown / 100.0
 	pct_label.text = "%d%%" % int(_shown)
 	pct_right.text = "%d%%" % int(_shown)
-	status.text = text
 	bar.queue_redraw()
 	dots.queue_redraw()
 
@@ -120,7 +132,10 @@ func _warmup_and_start() -> void:
 	var track := scene.get_node_or_null(^"Track") as Track
 	if track:
 		footer.text = I18n.f("%s, %.2f km, %d turns", [def.display_name, track.length / 1000.0, track.corners.size()])
-	_set_progress(100.0, I18n.t("Ready"))
+	_target = 100.0
+	while _shown < 100.0:  # 等賽道整圈填滿才算完成
+		await get_tree().process_frame
+	status.text = I18n.t("Ready")
 	enter_box.visible = true
 	_phase = Phase.READY
 
@@ -149,18 +164,29 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	map = TrackMap.new()
-	map.glow = true
-	map.line_width = 9.0
-	map.padding = 40.0
+	# 3D 賽道鋪滿背景，賽道本體取景在右半邊；填色跟著載入百分比走
+	map = TrackModelView.new()
+	map.interactive = false
+	map.reveal = false
+	map.progress = 0.0
+	map.focus = Rect2(0.44, 0.1, 0.52, 0.74)
 	map.set_anchors_preset(Control.PRESET_FULL_RECT)
-	map.anchor_left = 0.5
-	map.offset_top = 120
-	map.offset_bottom = -170
-	map.offset_right = -100
 	bg.add_child(map)
 	if def:
-		map.set_points(def.points)
+		map.set_track(def)
+	# 左側壓暗，讓文字清楚
+	var grad := Gradient.new()
+	grad.set_color(0, Color(UiStyle.BG, 0.92))
+	grad.set_color(1, Color(UiStyle.BG, 0.0))
+	var shade_tex := GradientTexture2D.new()
+	shade_tex.gradient = grad
+	var shade := TextureRect.new()
+	shade.texture = shade_tex
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.anchor_right = 0.55
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(shade)
 
 	var col := VBoxContainer.new()
 	col.position = Vector2(144, 150)
