@@ -1,11 +1,14 @@
 class_name RaceCamera
 extends Camera3D
-## 兩種視角：
+## 三種視角，依序切換：
 ## - CHASE：追尾，跟隨車頭方向（無位置延遲 → 低延遲手感），FOV 隨速度增加
+## - COCKPIT：車手眼睛的位置，看得到 Halo 和跟著轉的方向盤
 ## - TCAM：架在車頂 airbox 上方的 T-Cam
 ## 在 _process 讀取物理插值後的車輛 Transform，高刷新率螢幕也平滑。
 
-enum Mode { CHASE, TCAM }
+enum Mode { CHASE, COCKPIT, TCAM }
+
+const MODE_NAMES := {Mode.CHASE: "CHASE", Mode.COCKPIT: "COCKPIT", Mode.TCAM: "T-CAM"}
 
 @export var target: CarController
 @export var mode := Mode.CHASE
@@ -25,6 +28,7 @@ enum Mode { CHASE, TCAM }
 @export var base_fov := 62.0
 @export var max_fov := 70.0
 @export var fov_speed_ref_kmh := 320.0
+@export var cockpit_fov := 64.0
 @export var tcam_fov := 78.0
 
 var _heading := Vector3.FORWARD
@@ -39,12 +43,17 @@ func _ready() -> void:
 
 
 func toggle_mode() -> void:
-	mode = Mode.TCAM if mode == Mode.CHASE else Mode.CHASE
+	mode = ((mode + 1) % Mode.size()) as Mode
 	snap()
 
 
 func mode_name() -> String:
-	return "CHASE" if mode == Mode.CHASE else "T-CAM"
+	return MODE_NAMES[mode]
+
+
+## 車載視角（駕駛艙 / T-Cam），固定在車身上。
+func is_onboard() -> bool:
+	return mode != Mode.CHASE
 
 
 ## 立刻對齊（切換視角 / 重置車輛時用）。
@@ -76,10 +85,16 @@ func _update(delta: float, t: Transform3D) -> void:
 			var target_fov := lerpf(base_fov, max_fov, speed_t * speed_t)
 			_fov = lerpf(_fov, target_fov, 1.0 - exp(-4.0 * delta)) if delta > 0.0 else target_fov
 			fov = _fov
+		Mode.COCKPIT:
+			_mount_on(^"CockpitMount", t)
+			fov = cockpit_fov + 4.0 * speed_t
 		Mode.TCAM:
-			var mount := target.get_node(^"TCamMount") as Node3D
-			global_transform = t * mount.transform
+			_mount_on(^"TCamMount", t)
 			fov = tcam_fov + 4.0 * speed_t
+
+
+func _mount_on(path: NodePath, t: Transform3D) -> void:
+	global_transform = t * (target.get_node(path) as Node3D).transform
 
 
 func _flat(v: Vector3) -> Vector3:

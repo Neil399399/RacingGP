@@ -212,7 +212,7 @@ func _update_overrun(delta: float, throttle: float, rev: float) -> void:
 ## 車載視角離引擎較近，渦輪與電機聲更明顯。
 func _onboard_db() -> float:
 	var cam := get_viewport().get_camera_3d() as RaceCamera
-	return 5.0 if cam and cam.mode == RaceCamera.Mode.TCAM else 0.0
+	return 5.0 if cam and cam.is_onboard() else 0.0
 
 
 func _on_gear_changed(gear: int) -> void:
