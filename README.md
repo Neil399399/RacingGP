@@ -8,9 +8,25 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 ## Running
 
 1. Open `project.godot` in Godot.
-2. Press F5: track select menu → pick a circuit → pre-race setup (car, tyre compound, RWD/AWD) → loading screen (background load, environment generation, shader warmup) → press any key to enter the track → five-light start (the lights go out after a random delay; the brakes release when they do).
+2. Press F5: home menu → Start race → track select → pick a circuit → pre-race setup (car, tyre compound, RWD/AWD) → loading screen (background load, environment generation, shader warmup) → press any key to enter the track → five-light start (the lights go out after a random delay; the brakes release when they do).
 3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres, controllers, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
 4. You can also open `scenes/race.tscn` and press F6 (uses the test circuit).
+
+## Home menu and background video
+
+The game opens on a home menu (start race, controllers, language, quit). Its background is a looping video:
+put an **Ogg Theora** file at `assets/video/menu_background.ogv` and it is picked up automatically, no code
+changes needed. Until that file exists, the menu crossfades between in-game stills from `assets/menu/`.
+
+Godot only plays Ogg Theora, so convert an MP4 first:
+
+```bash
+ffmpeg -i input.mp4 -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30" -c:v libtheora -q:v 7 -an assets/video/menu_background.ogv
+```
+
+- 10–30 seconds with matching first and last frames loops best. Keep the left third calm: the menu sits there, over a dark gradient.
+- The video keeps its proportions, fills the screen and is cropped at the edges on other aspect ratios (iPad, ultrawide).
+- It plays muted. For a video with music, keep the audio (`-c:a libvorbis` instead of `-an`) and set `video_volume_db` in `scripts/menu/menu_background.gd` to 0.
 
 ## Windows
 
@@ -167,7 +183,7 @@ fastest of those is the circuit's track record.
 ## Project layout
 
 ```
-scenes/      menu/track_select.tscn (entry), menu/car_select.tscn, loading.tscn, race.tscn, car/f1_car.tscn, track/track.tscn
+scenes/      menu/main_menu.tscn (entry), menu/track_select.tscn, menu/car_select.tscn, loading.tscn, race.tscn, car/f1_car.tscn, track/track.tscn
 scripts/
   autoload/  input_setup.gd   InputMap registration, deadzones, active device detection
              game_state.gd    selected circuit and drivetrain across scenes
@@ -181,9 +197,10 @@ scripts/
   race/      race.gd, lap_timer.gd (lap / best / S1-S3 / delta)
   camera/    race_camera.gd   chase cam (speed-based FOV) / T-cam
   ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, hud/ (timing card, delta, map, dash, electronics, start lights)
+  menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd
   resources/ car_setup.gd, input_settings.gd (custom Resource classes)
 resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/, shaders/
-assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies)
+assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional)
 tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py
 ui/          hud.tscn, fonts/
 tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn (on/off keyboard-style driver), lap_records_check.gd, trackside_check.tscn (nothing placed on the road; needs a renderer, not --headless)
@@ -227,6 +244,7 @@ godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
+godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
 godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
 ```
 

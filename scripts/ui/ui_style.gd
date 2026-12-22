@@ -131,6 +131,17 @@ static func draw_round_rect(ci: CanvasItem, rect: Rect2, color: Color, radius :=
 	ci.draw_style_box(sb, rect)
 
 
+## 次要按鈕（例如「返回」）：深色底、白字，跟萊姆綠主按鈕區分。
+static func make_secondary(b: Button) -> void:
+	var sb := panel(14, Color(1, 1, 1, 0.06))
+	sb.content_margin_left = 20
+	sb.content_margin_right = 20
+	for st in [&"normal", &"hover", &"pressed", &"focus"]:
+		b.add_theme_stylebox_override(st, sb)
+	for c in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
+		b.add_theme_color_override(c, TEXT)
+
+
 ## 選單用的 Theme（深色卡片、萊姆綠選取、萊姆綠主按鈕）。
 static func menu_theme() -> Theme:
 	var th := Theme.new()

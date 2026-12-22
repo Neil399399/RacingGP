@@ -170,7 +170,7 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	_button(menu, &"main_menu_requested").pressed.emit()
 	await _wait(0.5)
-	_check(get_tree().current_scene and get_tree().current_scene.scene_file_path == Race.MAIN_MENU_SCENE and not get_tree().paused, "MAIN MENU goes to track select")
+	_check(get_tree().current_scene and get_tree().current_scene.scene_file_path == Race.MAIN_MENU_SCENE and not get_tree().paused, "MAIN MENU goes to the home menu")
 
 	print("ALL PASS" if _fail == 0 else "%d FAILED" % _fail)
 	get_tree().quit(0 if _fail == 0 else 1)
