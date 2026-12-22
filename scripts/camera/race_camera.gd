@@ -11,23 +11,24 @@ enum Mode { CHASE, TCAM }
 @export var mode := Mode.CHASE
 
 @export_group("Chase")
-@export var chase_distance := 6.2
-@export var chase_height := 1.9
+@export var chase_distance := 5.6
+@export var chase_height := 1.85
 @export var chase_look_ahead := 6.0
 @export var chase_look_height := 0.9
 ## 速度越快，攝影機往後拉一點
-@export var chase_speed_pullback := 1.2
+@export var chase_speed_pullback := 0.5
 ## 跟隨車頭方向的平滑度（越大越緊）
 @export var heading_stiffness := 7.0
 
 @export_group("FOV")
-@export var base_fov := 68.0
-@export var max_fov := 86.0
+## 垂直 FOV。太廣角時高速下車子和前方的路都會變得很小，所以隨速度只略微增加
+@export var base_fov := 62.0
+@export var max_fov := 70.0
 @export var fov_speed_ref_kmh := 320.0
 @export var tcam_fov := 78.0
 
 var _heading := Vector3.FORWARD
-var _fov := 68.0
+var _fov := 62.0
 
 
 func _ready() -> void:
