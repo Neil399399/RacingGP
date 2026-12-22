@@ -1,0 +1,58 @@
+name: Import cache
+
+# Keeps the shared cache of imported (compressed) textures up to date. Pull requests and release tags
+# can only read caches made on master, and merges usually skip the builds, so this is the one job that
+# always runs there. It uses Linux because those runners are quick to get; the result is the same
+# for the Windows, macOS and iPad builds.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "assets/**"
+      - "resources/**"
+      - "ui/**"
+      - "**/*.import"
+      - icon.svg
+      - project.godot
+      - .github/workflows/import-cache.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_RELEASE: "4.8-stable"
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore imported assets
+        id: import-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot/imported
+          key: imported-${{ env.GODOT_RELEASE }}-${{ hashFiles('assets/**', 'resources/**', 'ui/**', 'icon.svg', '**/*.import', 'project.godot') }}
+          restore-keys: imported-${{ env.GODOT_RELEASE }}-
+          enableCrossOsArchive: true
+
+      - name: Import project
+        if: steps.import-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          "$RUNNER_TEMP/godot/Godot_v${GODOT_RELEASE}_linux.x86_64" --headless --import
+
+      - name: Save imported assets
+        if: steps.import-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .godot/imported
+          key: ${{ steps.import-cache.outputs.cache-primary-key }}
+          enableCrossOsArchive: true
