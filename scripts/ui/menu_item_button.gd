@@ -1,7 +1,7 @@
 class_name MenuItemButton
 extends Button
 ## 選單的大按鈕（首頁選單、暫停選單共用）：左邊文字、右邊快捷鍵提示。
-## 滑鼠移上去就取得焦點，滑鼠 / 鍵盤 / 手把選到的樣子一致（整顆變萊姆綠）。
+## 滑鼠移上去就取得焦點，滑鼠 / 鍵盤 / 手把選到的樣子一致（整顆變主色）。
 
 const MIN_SIZE := Vector2(520, 64)
 
@@ -12,19 +12,19 @@ var _hover: StyleBoxFlat
 var _active: StyleBoxFlat
 
 
-## primary：主要動作（沒選到時也有萊姆綠外框）。
+## primary：主要動作（沒選到時也有主色外框）。
 func _init(primary := false) -> void:
 	custom_minimum_size = MIN_SIZE
 	focus_mode = Control.FOCUS_ALL
 	alignment = HORIZONTAL_ALIGNMENT_LEFT
 	add_theme_font_override(&"font", UiStyle.body())
 	add_theme_font_size_override(&"font_size", 24)
-	add_theme_color_override(&"font_focus_color", UiStyle.BG)
-	add_theme_color_override(&"font_hover_pressed_color", UiStyle.BG)
-	add_theme_color_override(&"font_pressed_color", UiStyle.BG)
-	_normal = _box(Color(1, 1, 1, 0.1) if primary else UiStyle.PANEL, UiStyle.LIME if primary else UiStyle.LINE)
-	_hover = _box(Color(1, 1, 1, 0.16), UiStyle.LIME)
-	_active = _box(UiStyle.LIME, UiStyle.LIME)
+	add_theme_color_override(&"font_focus_color", UiStyle.ON_ACCENT)
+	add_theme_color_override(&"font_hover_pressed_color", UiStyle.ON_ACCENT)
+	add_theme_color_override(&"font_pressed_color", UiStyle.ON_ACCENT)
+	_normal = _box(Color(1, 1, 1, 0.1) if primary else UiStyle.PANEL, UiStyle.ACCENT if primary else UiStyle.LINE)
+	_hover = _box(Color(1, 1, 1, 0.16), UiStyle.ACCENT)
+	_active = _box(UiStyle.ACCENT, UiStyle.ACCENT)
 	add_theme_stylebox_override(&"pressed", _active)
 	add_theme_stylebox_override(&"hover_pressed", _active)
 	add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())
@@ -38,7 +38,7 @@ func _init(primary := false) -> void:
 	add_child(key_label)
 
 	_set_look(false)
-	# 鍵盤 / 手把選到的按鈕整顆變萊姆綠（focus 樣式只是疊一層外框，不夠明顯）
+	# 鍵盤 / 手把選到的按鈕整顆變主色（focus 樣式只是疊一層外框，不夠明顯）
 	focus_entered.connect(_set_look.bind(true))
 	focus_exited.connect(_set_look.bind(false))
 	gui_input.connect(_on_gui_input)
@@ -67,10 +67,10 @@ static func link_focus(buttons: Array[Button]) -> void:
 func _set_look(focused: bool) -> void:
 	add_theme_stylebox_override(&"normal", _active if focused else _normal)
 	add_theme_stylebox_override(&"hover", _active if focused else _hover)
-	var fc := UiStyle.BG if focused else UiStyle.TEXT
+	var fc := UiStyle.ON_ACCENT if focused else UiStyle.TEXT
 	add_theme_color_override(&"font_color", fc)
 	add_theme_color_override(&"font_hover_color", fc)
-	key_label.add_theme_color_override(&"font_color", Color(UiStyle.BG, 0.7) if focused else UiStyle.TEXT_DIM)
+	key_label.add_theme_color_override(&"font_color", Color(UiStyle.ON_ACCENT, 0.7) if focused else UiStyle.TEXT_DIM)
 
 
 func _box(bg: Color, border: Color) -> StyleBoxFlat:
