@@ -345,7 +345,7 @@ class StatBars extends Control:
 			var r := Rect2(label_w, y - 4, size.x - label_w, 10)
 			UiStyle.draw_round_rect(self, r, Color(1, 1, 1, 0.08), 5)
 			var fill: float = _rows[i][1]
-			UiStyle.draw_round_rect(self, Rect2(r.position, Vector2(r.size.x * fill, r.size.y)), UiStyle.LIME, 5)
+			UiStyle.draw_round_rect(self, Rect2(r.position, Vector2(r.size.x * fill, r.size.y)), UiStyle.ACCENT, 5)
 
 
 ## 一張輪胎卡：彩色胎圈 + 字母 + 名稱 + 抓地力係數。
@@ -367,7 +367,7 @@ class TyreCard extends Control:
 		if compound == null:
 			return
 		var r := Rect2(Vector2.ZERO, size)
-		UiStyle.draw_round_rect(self, r, Color(1, 1, 1, 0.1) if selected else UiStyle.PANEL_INNER, 18, UiStyle.LIME if selected else UiStyle.LINE)
+		UiStyle.draw_round_rect(self, r, Color(1, 1, 1, 0.1) if selected else UiStyle.PANEL_INNER, 18, UiStyle.ACCENT if selected else UiStyle.LINE)
 		var c := Vector2(size.x * 0.5, 74)
 		draw_circle(c, 48, Color(0.07, 0.07, 0.08))
 		draw_arc(c, 42, 0, TAU, 48, compound.color, 7.0, true)
@@ -375,4 +375,4 @@ class TyreCard extends Control:
 		draw_string(UiStyle.display(), c + Vector2(-48, 12), compound.letter, HORIZONTAL_ALIGNMENT_CENTER, 96, 30, compound.color)
 		var text_c := UiStyle.TEXT if selected else UiStyle.TEXT_DIM
 		draw_string(UiStyle.display(), Vector2(0, 156), I18n.t(compound.display_name), HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, text_c)
-		draw_string(UiStyle.mono(), Vector2(0, 184), "×%.3f" % compound.grip_coef, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, UiStyle.LIME if selected else UiStyle.TEXT_FAINT)
+		draw_string(UiStyle.mono(), Vector2(0, 184), "×%.3f" % compound.grip_coef, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, UiStyle.ACCENT if selected else UiStyle.TEXT_FAINT)

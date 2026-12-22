@@ -102,7 +102,7 @@ func begin() -> void:
 	await get_tree().create_timer(randf_range(0.4, 1.6), false).timeout
 	hud.set_start_lights(-1)
 	car.launch_hold = false
-	hud.show_center(I18n.t("GO!"), 0.8, UiStyle.LIME)
+	hud.show_center(I18n.t("GO!"), 0.8, UiStyle.ACCENT)
 
 
 ## HDRI 天空（Poly Haven，CC0）。sun_uv = 全景圖中太陽（夜晚為月亮）的位置，

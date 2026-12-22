@@ -54,7 +54,7 @@ On a touch screen an on-screen layout appears during a session:
 | Control | Where |
 | --- | --- |
 | Steer (analog) | Put a finger anywhere on the lower left and slide left / right; where you touch is the centre |
-| Throttle / brake | The green and red pedals at the bottom right (hold them together with steering) |
+| Throttle / brake | The blue and red pedals at the bottom right (hold them together with steering) |
 | Pause, camera, reset | Round buttons on the right, under the track map (manual gearbox adds − / + shift buttons) |
 | Paused | Resume, Reset car, Menu and 中文 / EN buttons in the middle |
 

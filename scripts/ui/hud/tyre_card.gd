@@ -1,6 +1,6 @@
 class_name HudTyreCard
 extends Control
-## 左下輪胎卡：配方、四輪胎溫（藍 = 冷、綠 = 工作範圍、紅 = 過熱）與磨耗。
+## 左下輪胎卡：配方、四輪胎溫（藍 = 冷、白 = 工作範圍、紅 = 過熱）與磨耗。
 
 var car: CarController
 
@@ -24,10 +24,10 @@ static func temp_color(tyre: TyreCompound, t: float) -> Color:
 	var lo := tyre.optimal_temp_c - tyre.temp_window_c
 	var hi := tyre.optimal_temp_c + tyre.temp_window_c
 	if t < lo:
-		return COLD.lerp(UiStyle.GREEN, clampf(1.0 - (lo - t) / 30.0, 0.0, 1.0) * 0.5)
+		return COLD.lerp(UiStyle.NORMAL, clampf(1.0 - (lo - t) / 30.0, 0.0, 1.0) * 0.5)
 	if t > hi:
 		return UiStyle.YELLOW.lerp(UiStyle.RED, clampf((t - hi) / 15.0, 0.0, 1.0))
-	return UiStyle.GREEN
+	return UiStyle.NORMAL
 
 
 func _draw() -> void:
