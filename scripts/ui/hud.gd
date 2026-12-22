@@ -23,6 +23,7 @@ var toast_label: Label
 var warn_panel: PanelContainer
 var warn_label: Label
 var pause_menu: PauseMenu
+var wheel_screen: HudWheelScreen   ## 方向盤螢幕；車模沒有螢幕時為 null
 
 var _center_time := 0.0
 var _toast_time := 0.0
@@ -132,8 +133,22 @@ func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void
 	dash.timer = timer
 	elec.car = car
 	tyres.car = car
+	_setup_wheel_screen()
 	timer.lap_completed.connect(_on_lap_completed)
 	timer.record_broken.connect(_on_record_broken)
+
+
+## 把檔位與車速畫到車模的方向盤螢幕上。
+func _setup_wheel_screen() -> void:
+	var model := car.get_node_or_null(^"ExternalModel") as CarModelLoader
+	if model == null or model.cockpit == null or not model.cockpit.has_screen():
+		return
+	wheel_screen = HudWheelScreen.new()
+	wheel_screen.name = "WheelScreen"
+	wheel_screen.car = car
+	wheel_screen.camera = camera
+	add_child(wheel_screen)
+	model.cockpit.show_on_screen(wheel_screen.get_texture())
 
 
 ## 起跑燈：n = 0~5 亮幾組；n < 0 隱藏。
@@ -203,6 +218,12 @@ func _process(delta: float) -> void:
 	if _fps_accum > 0.25:
 		_fps_accum = 0.0
 		status_label.text = "%s · %s · %s · %d FPS" % [car.setup.drivetrain_name(), I18n.t("AUTO" if car.auto_gearbox else "MANUAL"), I18n.t(camera.mode_name()), Engine.get_frames_per_second()]
+
+	# 駕駛艙視角：檔位與車速改由方向盤螢幕顯示，收起底部儀表；警告往上移，不擋方向盤
+	var on_wheel := wheel_screen != null and camera.mode == RaceCamera.Mode.COCKPIT
+	dash.visible = not on_wheel
+	warn_panel.offset_top = -HudDash.H - 28 - (180 if on_wheel else 70)
+	warn_panel.offset_bottom = warn_panel.offset_top + warn_panel.size.y
 
 	var off := car.wheels_off_track >= 2
 	warn_panel.visible = off

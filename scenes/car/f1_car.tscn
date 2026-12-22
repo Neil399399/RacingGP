@@ -293,5 +293,8 @@ script = ExtResource("8")
 [node name="TCamMount" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.997564, 0.0697565, 0, -0.0697565, 0.997564, 0, 1.15, -0.12)
 
+[node name="CockpitMount" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, -0.2)
+
 [node name="EngineAudio" type="Node" parent="."]
 script = ExtResource("9")

@@ -125,7 +125,7 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 
 - **Engine:** twelve looped layers (six rpm points, on and off throttle) crossfaded by rpm and load, with the pitch following `CarController.rpm`. The layers hold the same engine cycles in the same phase and run in one `AudioStreamSynchronized`, so they never beat against each other.
 - **Upshift:** ignition cut, exhaust crack, and the pitch drops with the gear ratio. **Downshift:** throttle blip and a softer double pop as the revs jump up. Works for both the automatic and the manual gearbox.
-- Also: turbo whistle and bypass hiss on lift-off, MGU-K whine under power and braking, overrun crackle, rev-limiter stutter. Turbo and MGU-K are louder in the T-cam.
+- Also: turbo whistle and bypass hiss on lift-off, MGU-K whine under power and braking, overrun crackle, rev-limiter stutter. Turbo and MGU-K are louder in the cockpit and T-cam views.
 - All of it goes through an `Engine` audio bus and pauses with the race.
 
 The sounds are synthesised by `python3 tools/make_engine_sounds.py` (needs numpy). The game uses its `v6_deep` profile; `v6`, `v8`, `v10` and `v12` are also there (pass the name, then set `PITCH` in `engine_audio.gd` to the value it prints). There are no recordings or third-party samples.
@@ -141,7 +141,7 @@ The sounds are synthesised by `python3 tools/make_engine_sounds.py` (needs numpy
 | Controller setup (calibrate wheel, steering lock, rumble) | F3 | | |
 | Automatic / manual gearbox | M | Left stick press |
 | RWD / AWD | X | X |
-| Chase / T-cam | C | Y |
+| Chase / cockpit / T-cam | C | Y |
 | Reset onto the track (lap invalidated) | R | Back |
 | Electronics tab (TC / BIAS / DZ) | Tab | Right stick press |
 | Current tab value −/+ | [ / ] (or - / =) | D-pad ↓ / ↑ |
@@ -207,7 +207,7 @@ scripts/
              track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
              trackside_kit.gd  meshes and materials for the trackside objects
   race/      race.gd, lap_timer.gd (lap / best / S1-S3 / delta)
-  camera/    race_camera.gd   chase cam (speed-based FOV) / T-cam
+  camera/    race_camera.gd   chase cam (speed-based FOV) / cockpit / T-cam
   ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, hud/ (timing card, delta, map, dash, electronics, start lights)
   menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd
   resources/ car_setup.gd, input_settings.gd (custom Resource classes)
@@ -242,6 +242,7 @@ tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn 
 **Performance / latency**
 - 120 Hz physics with physics interpolation. The camera reads the interpolated transform in `_process`, so it stays smooth on high refresh rate displays.
 - The chase cam smooths only its direction, with no positional lag, for immediate feedback.
+- The cockpit view sits at the driver's eye point. `cockpit_rig.gd` splits the steering wheel out of each car model, turns it with the front wheels and derives the eye point from its position. Gear, speed and rev lights are drawn on the wheel's own screen (`hud/wheel_screen.gd`), and the bottom dash is hidden in this view.
 - V-Sync uses Mailbox (falls back to regular V-Sync when unsupported).
 - During loading every material in the scene is drawn on a small quad in front of the camera and every particle system is duplicated and emitted, rendering several frames so shaders finish compiling before the race.
 
