@@ -9,6 +9,8 @@ extends CanvasLayer
 @export_file("*.tscn") var target_scene := "res://scenes/race.tscn"
 ## 預熱時連續渲染的幀數
 @export var warmup_frames := 8
+## 顯示的百分比追上實際進度的最快速度（%/秒），讓賽道是一路填過去而不是跳一大段
+@export var fill_speed := 120.0
 
 var status: Label
 var pct_label: Label
@@ -24,6 +26,8 @@ var _scene: Node
 enum Phase { LOADING, WARMUP, READY, DONE, FAILED }
 var _phase := Phase.LOADING
 var _progress: Array = []
+## 實際進度與畫面上顯示的進度（0~100）；百分比、賽道填色、進度條都跟著 _shown
+var _target := 0.0
 var _shown := 0.0
 
 
@@ -36,6 +40,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _phase != Phase.FAILED and _shown < _target:
+		# 建構場景會卡住一幀，delta 設上限才不會因此跳一大段
+		_show_progress(move_toward(_shown, _target, fill_speed * minf(delta, 1.0 / 30.0)))
 	if _phase != Phase.LOADING:
 		return
 	var st := ResourceLoader.load_threaded_get_status(target_scene, _progress)
@@ -51,10 +58,15 @@ func _process(delta: float) -> void:
 
 
 func _set_progress(value: float, text: String) -> void:
-	_shown = maxf(_shown, value)
+	_target = maxf(_target, value)
+	status.text = text
+
+
+func _show_progress(value: float) -> void:
+	_shown = value
+	map.progress = _shown / 100.0
 	pct_label.text = "%d%%" % int(_shown)
 	pct_right.text = "%d%%" % int(_shown)
-	status.text = text
 	bar.queue_redraw()
 	dots.queue_redraw()
 
@@ -120,7 +132,10 @@ func _warmup_and_start() -> void:
 	var track := scene.get_node_or_null(^"Track") as Track
 	if track:
 		footer.text = I18n.f("%s, %.2f km, %d turns", [def.display_name, track.length / 1000.0, track.corners.size()])
-	_set_progress(100.0, I18n.t("Ready"))
+	_target = 100.0
+	while _shown < 100.0:  # 等賽道整圈填滿才算完成
+		await get_tree().process_frame
+	status.text = I18n.t("Ready")
 	enter_box.visible = true
 	_phase = Phase.READY
 
@@ -153,6 +168,7 @@ func _build_ui() -> void:
 	map.glow = true
 	map.line_width = 9.0
 	map.padding = 40.0
+	map.progress = 0.0
 	map.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map.anchor_left = 0.5
 	map.offset_top = 120

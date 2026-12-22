@@ -12,6 +12,13 @@ extends Control
 ## 外發光（Loading 畫面用）
 @export var glow := false
 @export var show_start := true
+## 沿賽道填色的比例（0~1，從起終點線依行駛方向、按路徑長度計算）；未填的部分畫成 unfilled_color。
+## 1 = 整圈都是 line_color（預設）。
+@export_range(0.0, 1.0) var progress := 1.0:
+	set(value):
+		progress = clampf(value, 0.0, 1.0)
+		queue_redraw()
+@export var unfilled_color := Color(UiStyle.TEXT, 0.16)
 
 var _points := PackedVector2Array()
 var _scaled := PackedVector2Array()
@@ -62,14 +69,37 @@ func _to_map(p: Vector2) -> Vector2:
 	return (p - _min) * _scale + _offset
 
 
+## 折線從頭算起、佔全長 ratio（0~1）的那一段；終點在線段中間時會內插。
+static func partial_polyline(points: PackedVector2Array, ratio: float) -> PackedVector2Array:
+	if ratio >= 1.0 or points.size() < 2:
+		return points
+	var out := PackedVector2Array()
+	if ratio <= 0.0:
+		return out
+	var total := 0.0
+	for i in range(1, points.size()):
+		total += points[i - 1].distance_to(points[i])
+	var left := total * ratio
+	out.append(points[0])
+	for i in range(1, points.size()):
+		var seg := points[i - 1].distance_to(points[i])
+		if seg >= left:
+			out.append(points[i - 1].move_toward(points[i], left))
+			break
+		out.append(points[i])
+		left -= seg
+	return out
+
+
 func _draw() -> void:
 	if background.a > 0.0:
 		UiStyle.draw_round_rect(self, Rect2(Vector2.ZERO, size), background, 14)
 	if _scaled.size() < 2:
 		return
-	if glow:
-		draw_polyline(_scaled, Color(line_color, 0.06), line_width * 6.0, true)
-		draw_polyline(_scaled, Color(line_color, 0.12), line_width * 3.0, true)
+	var filled := partial_polyline(_scaled, progress)
+	if glow and filled.size() >= 2:
+		draw_polyline(filled, Color(line_color, 0.06), line_width * 6.0, true)
+		draw_polyline(filled, Color(line_color, 0.12), line_width * 3.0, true)
 	draw_polyline(_scaled, Color(0, 0, 0, 0.55), line_width + 4.0, true)
 	if sector_colors:
 		var n := _scaled.size()
@@ -78,7 +108,10 @@ func _draw() -> void:
 			var b := mini(n, int(n * (s + 1) / 3.0) + 1)
 			draw_polyline(_scaled.slice(a, b), UiStyle.SECTOR_COLORS[s], line_width, true)
 	else:
-		draw_polyline(_scaled, line_color, line_width, true)
+		if progress < 1.0:
+			draw_polyline(_scaled, unfilled_color, line_width, true)
+		if filled.size() >= 2:
+			draw_polyline(filled, line_color, line_width, true)
 	if show_start:
 		var p0 := _scaled[0]
 		var dir := (_scaled[1] - p0).normalized()
