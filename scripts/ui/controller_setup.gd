@@ -2,6 +2,7 @@ extends CanvasLayer
 ## 控制器設定（F3，任何畫面都能開）：
 ## - 顯示目前連接的手把 / 方向盤與即時輸入（轉向、油門、煞車、離合器）
 ## - 方向盤校正精靈：自動偵測轉向軸、各踏板的軸與行程、撥片 / 按鍵
+## - 手把按鍵對應頁（GamepadBindingsPanel）
 ## - 調整方向盤硬體角度、遊戲內轉向鎖定、手把震動強度
 ## 開啟時會暫停遊戲，關閉後恢復原本狀態。
 
@@ -31,6 +32,9 @@ var _wizard_sub: Label
 var _rows := {}
 var _calibrate_button: Button
 var _kind_button: Button
+var _main_page: Control
+var _bindings_button: Button
+var _bindings_page: GamepadBindingsPanel
 var _close_button: Button
 var _hint: Label
 
@@ -97,6 +101,11 @@ func _build() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 16)
 	card.add_child(box)
+	_main_page = box
+	_bindings_page = GamepadBindingsPanel.new(_button)
+	_bindings_page.visible = false
+	_bindings_page.closed.connect(_close_bindings)
+	card.add_child(_bindings_page)
 
 	_title = UiStyle.label("", UiStyle.display(), 52)
 	box.add_child(_title)
@@ -130,6 +139,8 @@ func _build() -> void:
 	box.add_child(buttons)
 	_calibrate_button = _button(buttons, 24)
 	_calibrate_button.pressed.connect(_start_wizard)
+	_bindings_button = _button(buttons, 20, true)
+	_bindings_button.pressed.connect(_open_bindings)
 	_kind_button = _button(buttons, 20, true)
 	_kind_button.pressed.connect(_toggle_kind)
 	var spacer := Control.new()
@@ -153,6 +164,7 @@ func _button(parent: Node, font_size: int, secondary := false) -> Button:
 		var hover := sb.duplicate() as StyleBoxFlat
 		hover.bg_color = Color(1, 1, 1, 0.14)
 		b.add_theme_stylebox_override(&"normal", sb)
+		b.add_theme_stylebox_override(&"disabled", sb)
 		b.add_theme_stylebox_override(&"hover", hover)
 		b.add_theme_stylebox_override(&"pressed", hover)
 		for c in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
@@ -213,6 +225,7 @@ func _refresh_texts() -> void:
 	_set_row(&"rumble", "GAMEPAD RUMBLE", I18n.t("OFF") if r <= 0.0 else "%d%%" % int(round(r * 100.0)))
 
 	_calibrate_button.text = I18n.t("CALIBRATE WHEEL")
+	_bindings_button.text = I18n.t("GAMEPAD BUTTONS")
 	var dev := _target_device()
 	_kind_button.visible = dev >= 0
 	if dev >= 0:
@@ -220,6 +233,8 @@ func _refresh_texts() -> void:
 	_close_button.text = I18n.t("CLOSE")
 	_hint.text = I18n.t("ESC / F3  CLOSE   ·   ENTER  SKIP OPTIONAL STEP   ·   F2  中文 / EN")
 	_update_wizard_text()
+	if _bindings_page.visible:
+		_bindings_page.refresh()
 
 
 func _set_row(id: StringName, label: String, value: String) -> void:
@@ -276,6 +291,19 @@ func _toggle_kind() -> void:
 	var to_wheel := InputSetup.joypad_kind(dev) != InputSetup.WHEEL
 	InputSetup.set_device_kind(dev, InputSetup.WHEEL if to_wheel else InputSetup.JOYPAD)
 	_refresh_texts()
+
+
+func _open_bindings() -> void:
+	if _step != Step.IDLE and _step != Step.DONE:
+		return  # 校正中
+	_main_page.visible = false
+	_bindings_page.open()
+
+
+func _close_bindings() -> void:
+	_bindings_page.visible = false
+	_main_page.visible = true
+	_bindings_button.grab_focus()
 
 
 # --- 校正精靈 -----------------------------------------------------------------
@@ -460,6 +488,10 @@ func _update_wizard_text() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _bindings_page.visible:
+		if _bindings_page.handle_input(event):
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventJoypadMotion:
 		return  # 讓 InputSetup 照常記錄軸值
 	var wizard := _step != Step.IDLE and _step != Step.DONE

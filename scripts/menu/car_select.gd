@@ -145,13 +145,14 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"toggle_drivetrain"):
-		drive_option.select(1 - drive_option.selected)
-		_refresh()
-	elif event.is_action_pressed(&"ui_cancel"):
+	# 選單鍵優先：驅動切換可能被玩家改到手把的 A / B
+	if event.is_action_pressed(&"ui_cancel"):
 		_back()
 	elif event.is_action_pressed(&"ui_accept") and not start_button.has_focus() and not back_button.has_focus():
 		_start()
+	elif event.is_action_pressed(&"toggle_drivetrain") and not event.is_action(&"ui_accept"):
+		drive_option.select(1 - drive_option.selected)
+		_refresh()
 
 
 # ---------------------------------------------------------------- UI

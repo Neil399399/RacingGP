@@ -232,16 +232,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if get_tree().paused:
-		if event.is_action_pressed(&"reset_car"):
+		# 手把的選單鍵固定（十字鍵 / A / B），優先於玩家改過的按鍵對應
+		if event is InputEventJoypadButton and event.is_action_pressed(&"ui_cancel"):
+			set_paused(false)
+		elif _is_menu_key(event):
+			pass
+		elif event.is_action_pressed(&"reset_car"):
 			_reset_car_from_menu()
 		elif event.is_action_pressed(&"restart_race"):
 			restart()
 		elif event.is_action_pressed(&"back_to_menu"):
-			# 手把 B = 取消（回到比賽）；鍵盤 Backspace = 回主選單
-			if event is InputEventJoypadButton:
-				set_paused(false)
-			else:
-				go_to_main_menu()
+			go_to_main_menu()  # 鍵盤 Backspace
 		elif event.is_action_pressed(&"ui_cancel"):
 			set_paused(false)
 		return
@@ -271,6 +272,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.elec.adjust(-1)
 	elif event.is_action_pressed(&"elec_increase"):
 		hud.elec.adjust(1)
+
+
+func _is_menu_key(event: InputEvent) -> bool:
+	if not event is InputEventJoypadButton:
+		return false
+	return [&"ui_accept", &"ui_up", &"ui_down", &"ui_left", &"ui_right"].any(
+		func(a: StringName): return event.is_action(a))
 
 
 func set_paused(p: bool) -> void:
