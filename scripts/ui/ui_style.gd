@@ -17,7 +17,8 @@ const RED := Color("ff2a3c")
 const GREEN := Color("1fe07a")
 const PURPLE := Color("b45cff")
 const YELLOW := Color("ffd400")
-const SECTOR_COLORS := [Color("ccff00"), Color("00e5ff"), Color("ff4f7b")]
+## S1 紅、S2 藍、S3 黃（同 F1 轉播的分段配色）
+const SECTOR_COLORS := [Color("ff2a3c"), Color("2f80ff"), Color("ffd92e")]
 
 const DISPLAY_FONT_PATH := "res://ui/fonts/Saira-ExtraBoldItalic.ttf"
 const MONO_FONT_PATH := "res://ui/fonts/JetBrainsMono-Bold.ttf"

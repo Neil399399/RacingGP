@@ -110,6 +110,7 @@ const ZH := {
 	"YOUR BEST (THIS SETUP)  %s": "此組合最快圈  %s",
 	"TRACK RECORD  %s  (%s)": "賽道紀錄  %s（%s）",
 	"SECTOR %d": "第 %d 區段",
+	"START / FINISH": "起點 / 終點",
 	"T%d  TURN %d": "T%d  第 %d 彎",
 	"STRAIGHT": "直線",
 	"OFF": "關",

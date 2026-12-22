@@ -17,7 +17,7 @@ var bar: Control
 var dots: Control
 var enter_box: Control
 var footer: Label
-var map: TrackMap
+var map: TrackModelView
 var def: TrackDefinition
 var _scene: Node
 
@@ -55,6 +55,7 @@ func _set_progress(value: float, text: String) -> void:
 	pct_label.text = "%d%%" % int(_shown)
 	pct_right.text = "%d%%" % int(_shown)
 	status.text = text
+	map.progress = _shown / 100.0
 	bar.queue_redraw()
 	dots.queue_redraw()
 
@@ -149,18 +150,29 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	map = TrackMap.new()
-	map.glow = true
-	map.line_width = 9.0
-	map.padding = 40.0
+	# 3D 賽道鋪滿背景，賽道本體取景在右半邊；填色跟著載入百分比走
+	map = TrackModelView.new()
+	map.interactive = false
+	map.reveal = false
+	map.progress = 0.0
+	map.focus = Rect2(0.44, 0.1, 0.52, 0.74)
 	map.set_anchors_preset(Control.PRESET_FULL_RECT)
-	map.anchor_left = 0.5
-	map.offset_top = 120
-	map.offset_bottom = -170
-	map.offset_right = -100
 	bg.add_child(map)
 	if def:
-		map.set_points(def.points)
+		map.set_track(def)
+	# 左側壓暗，讓文字清楚
+	var grad := Gradient.new()
+	grad.set_color(0, Color(UiStyle.BG, 0.92))
+	grad.set_color(1, Color(UiStyle.BG, 0.0))
+	var shade_tex := GradientTexture2D.new()
+	shade_tex.gradient = grad
+	var shade := TextureRect.new()
+	shade.texture = shade_tex
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.anchor_right = 0.55
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(shade)
 
 	var col := VBoxContainer.new()
 	col.position = Vector2(144, 150)

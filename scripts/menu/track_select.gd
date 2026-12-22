@@ -1,12 +1,12 @@
 extends Control
-## 賽道選擇選單：清單 + 俯視預覽 + 賽道資訊。
+## 賽道選擇選單：清單 + 3D 賽道沙盤 + 賽道資訊。
 ## 鍵盤 / 手把：上下選擇，Enter / A 進入賽前設定（選車、輪胎、驅動方式），Esc / B 回首頁。
 
 const HOME_SCENE := "res://scenes/menu/main_menu.tscn"
 const CAR_SELECT_SCENE := "res://scenes/menu/car_select.tscn"
 
 @onready var list: ItemList = %TrackList
-@onready var preview: TrackMap = %Preview
+@onready var preview: TrackModelView = %Preview
 @onready var name_label: Label = %NameLabel
 @onready var info_label: Label = %InfoLabel
 @onready var start_button: Button = %StartButton
@@ -108,23 +108,18 @@ func _style_static() -> void:
 	back_button.pressed.connect(_back)
 	start_button.add_sibling(back_button)
 	start_button.get_parent().move_child(back_button, start_button.get_index())
-	preview.glow = true
-	preview.line_width = 7.0
 	_build_language_button()
 
 
 func _card_style() -> StyleBoxFlat:
 	var sb := UiStyle.panel(22, UiStyle.PANEL_SOLID)
-	sb.content_margin_left = 32
-	sb.content_margin_right = 32
-	sb.content_margin_top = 28
-	sb.content_margin_bottom = 28
+	sb.set_content_margin_all(1)  # 3D 預覽鋪滿整張卡，只留邊框
 	return sb
 
 
 func _show(i: int) -> void:
 	var t := _tracks[i]
-	preview.set_points(t.points)
+	preview.set_track(t)
 	name_label.text = t.display_name
 	var lines := PackedStringArray()
 	lines.append("%s · %s" % [t.location.to_upper(), t.country_code])
