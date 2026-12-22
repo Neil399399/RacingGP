@@ -6,4 +6,4 @@
 script = ExtResource("1")
 drivetrain = 0
 downforce_coef = 2.5
-drag_coef = 0.68
+drag_coef = 0.72

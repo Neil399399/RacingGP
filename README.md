@@ -51,12 +51,12 @@ The game is available in **English** and **Traditional Chinese (繁體中文)**.
 
 Before every race the pre-race setup screen lets you pick a car and a tyre compound (↑↓ car, ←→ tyres, X drivetrain, Esc / B back).
 
-| Car | Character |
-| --- | --- |
-| APEX GP-1 | Balanced reference car (the original setup) |
-| VORTEX DF-2 | High downforce: quicker in corners, slower on straights |
-| ARROW LD-3 | Low drag: highest top speed, less grip in fast corners |
-| TITAN PU-4 | Most power: strongest exits, easiest to spin |
+| Car | Top speed RWD / AWD | Character |
+| --- | --- | --- |
+| APEX GP-1 | 325 / 310 km/h | Balanced reference car (the original setup) |
+| VORTEX DF-2 | 306 / 291 km/h | High downforce: quicker in corners, slower on straights |
+| ARROW LD-3 | 343 / 327 km/h | Low drag: highest top speed, less grip in fast corners |
+| TITAN PU-4 | 339 / 324 km/h | Most power: strongest exits, easiest to spin |
 
 | Tyre | Grip coefficient | Working range | Wear | Character |
 | --- | --- | --- | --- | --- |
@@ -234,6 +234,7 @@ tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn 
 - Keyboard throttle is digital, so it ramps to full over ~0.3 s (`keyboard_throttle_ramp_time` in `resources/input/input_settings.tres`) and releases in ~0.1 s; triggers and pedals stay linear.
 - Surface detection: the collider's `surface` metadata (asphalt / kerb / runoff / grass) sets grip, rolling resistance and a speed cap (about 140 km/h on grass).
 - Downforce and drag scale with v²; front / rear downforce split is adjustable.
+- `drag_coef` and rolling resistance are the only things that limit top speed: the car body replaces Godot's default linear damping (0.1) with 0, otherwise it acts as hidden extra drag and costs about 80 km/h.
 - All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` (APEX GP-1) and one setup per car.
 
 **Track**: `track.gd` is a `@tool` script, so the track is visible in the editor. The Path3D curve is built from `control_points` with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left), and you can drag the curve points in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. At runtime the CSG is baked into a static mesh plus collision.
@@ -252,6 +253,7 @@ godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922 
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
 godot --headless -s res://tests/tyre_skin_check.gd   # every car wears the chosen compound's sidewall texture
+godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out: top speed, 0-200, braking distance
 godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
 godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
