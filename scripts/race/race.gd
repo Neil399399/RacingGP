@@ -17,6 +17,11 @@ const MAIN_MENU_SCENE := "res://scenes/menu/main_menu.tscn"
 const SETUP_SCENE := "res://scenes/menu/car_select.tscn"
 
 var started := false
+var _motion_blur: MotionBlur
+var _slow_time := 0.0
+var _slow_frames := 0
+## 視窗在背景時系統會限制幀率，不列入計算
+var _window_focused := true
 
 
 func _ready() -> void:
@@ -28,6 +33,8 @@ func _ready() -> void:
 	car.controls_enabled = false
 	_apply_garage_choice()
 	_apply_lighting(track.def)
+	_apply_graphics()
+	Graphics.changed.connect(_apply_graphics.unbind(1))
 	_place_on_grid()
 	timer.setup(track, car)
 	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo())
@@ -61,9 +68,64 @@ func _apply_garage_choice() -> void:
 
 
 ## 煞車參考線依目前車速與輪胎狀態變色。
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if track.speed_line:
 		track.speed_line.update_car(car.forward_speed, car.tyre_condition())
+	if _motion_blur:
+		_motion_blur.car_transform = car.get_global_transform_interpolated()
+		_motion_blur.frame_delta = delta
+	_watch_frame_rate(delta)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_window_focused = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_window_focused = false
+
+
+## 自動降級的門檻：連續 SLOW_WINDOW 秒平均低於 SLOW_FPS
+const SLOW_FPS := 45.0
+const SLOW_WINDOW := 4.0
+
+
+## 玩家沒自己選過畫質、而電腦跑不動時，自動降一級並提示。
+func _watch_frame_rate(delta: float) -> void:
+	if not started or get_tree().paused or Graphics.user_chosen or Graphics.quality == Graphics.Quality.LOW or not _window_focused:
+		_slow_time = 0.0
+		_slow_frames = 0
+		return
+	_slow_time += delta
+	_slow_frames += 1
+	if _slow_time < SLOW_WINDOW:
+		return
+	var fps := _slow_frames / _slow_time
+	_slow_time = 0.0
+	_slow_frames = 0
+	if fps < SLOW_FPS:
+		Graphics.quality -= 1
+		hud.toast(I18n.f("Graphics lowered to %s for a smoother frame rate", I18n.t(Graphics.quality_name())))
+
+
+## 依畫質設定開關陰影、SSAO、逐盞照明與動態模糊。
+func _apply_graphics() -> void:
+	var env := ($WorldEnvironment as WorldEnvironment).environment
+	var sun := $Sun as DirectionalLight3D
+	Graphics.apply(get_viewport(), env, sun)
+	var effects := Graphics.quality > Graphics.Quality.LOW
+	if track.def.night:
+		for l: Node3D in get_tree().get_nodes_in_group(TrackEnvironment.FLOODLIGHT_GROUP):
+			l.visible = effects
+		# 有逐盞照明時，整片的補光只留一點
+		sun.light_energy = 0.22 if effects else 0.9
+		env.ambient_light_energy = 0.4 if effects else 0.8
+	if effects and _motion_blur == null:
+		_motion_blur = MotionBlur.new()
+		camera.compositor = Compositor.new()
+		camera.compositor.compositor_effects = [_motion_blur]
+	if _motion_blur:
+		_motion_blur.enabled = effects
+		_motion_blur.samples = 14 if Graphics.quality == Graphics.Quality.HIGH else 8
 
 
 ## 賽道路面溫度（°C）：夜賽較涼、沙漠較熱。
@@ -109,8 +171,8 @@ func begin() -> void:
 ## 用 tools 量出來；執行時把天空轉到場景太陽的方位，並把 Sun 的仰角改成和 HDRI 一致，
 ## 讓陰影方向 / 長度和天空裡看到的太陽吻合。
 const SKIES := {
-	"day": {"path": "res://assets/sky/kloofendal_48d_partly_cloudy_puresky_4k.hdr", "sun_uv": Vector2(0.5952, 0.2340), "exposure": 0.9},
-	"night": {"path": "res://assets/sky/qwantani_night_puresky_2k.hdr", "sun_uv": Vector2(0.7207, 0.0845), "exposure": 0.04},
+	"day": {"path": "res://assets/sky/kloofendal_48d_partly_cloudy_puresky_4k.hdr", "sun_uv": Vector2(0.5952, 0.2340), "exposure": 1.05},
+	"night": {"path": "res://assets/sky/qwantani_night_puresky_2k.hdr", "sun_uv": Vector2(0.7207, 0.0845), "exposure": 0.02},
 }
 
 
@@ -128,13 +190,11 @@ func _apply_lighting(def: TrackDefinition) -> void:
 		_align_sun(sun, sky_mat, cfg.sun_uv)
 	if def.night:
 		sky_mat.set_shader_parameter(&"ground_color", Color(0.02, 0.02, 0.03))
-		# 夜賽都是有大型照明的賽道：用從月亮方向（接近正上方）照下的偏暖白光
-		# 近似整片照明燈的效果，路面才不會一片漆黑
-		sun.light_energy = 0.7
+		# 夜賽都是有大型照明的賽道：從月亮方向（接近正上方）照下的偏暖白光當補光，
+		# 亮度依畫質在 _apply_graphics() 決定（低畫質沒有逐盞照明，全靠它）
 		sun.light_color = Color(1.0, 0.94, 0.86)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.55, 0.55, 0.62)
-		env.ambient_light_energy = 0.9
 		env.fog_light_color = Color(0.08, 0.08, 0.12)
 		env.fog_aerial_perspective = 0.0
 		env.glow_intensity = 0.9
@@ -142,7 +202,7 @@ func _apply_lighting(def: TrackDefinition) -> void:
 	elif def.style == TrackDefinition.Style.DESERT:
 		sky_mat.set_shader_parameter(&"ground_color", Color(0.55, 0.45, 0.32))
 		env.fog_light_color = Color(0.9, 0.82, 0.7)
-		sun.light_energy = 1.4
+		sun.light_energy = 2.9
 
 
 ## 太陽方位沿用場景中 Sun 的方位（調好的陰影角度），仰角改用 HDRI 中的太陽仰角，

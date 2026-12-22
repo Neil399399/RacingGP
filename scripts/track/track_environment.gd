@@ -22,6 +22,8 @@ const TERRAIN_UNDER_ROAD := 0.3
 ## 主直道（起終點前後這麼多公尺內）用混凝土牆 + 廣告牌 + 防護網
 const MAIN_STRAIGHT := 300.0
 const AD_PITCH := 8.0        ## 牆上一塊廣告牌的長度（護牆每段 2 m 的整數倍）
+## 夜賽照明燈的群組，Race 依畫質開關
+const FLOODLIGHT_GROUP := &"floodlights"
 const TREE_CHUNK := 200.0
 const TREE_LOD := 230.0      ## 超過這個距離的樹換成低面數團塊
 const PAINTED_MAT_PATH := "res://resources/materials/vertex_color.tres"
@@ -1219,10 +1221,31 @@ func _build_lights() -> void:
 			var p3 := Vector3(pos.x, ground_height(pos) - 0.2, pos.y)
 			poles.append(Transform3D(b, p3))
 			heads.append(Transform3D(b, p3 + b * Vector3(0, 9.85, 2.4)))
+			_add_floodlight(p3 + b * Vector3(0, 9.6, 2.5), Vector3(f[0].x, f[3], f[0].y))
 		o += 30.0
 		side = -side
 	_multimesh_chunks("LightPoles", pole, poles, [], false)
 	_multimesh_chunks("LightHeads", head, heads, [], false)
+
+
+## 照向路面中央的聚光燈（不投影）；燈桿離路面越遠就越亮、照得越遠，常設賽道才不會比街道賽暗。
+## 遠處淡出，畫面上同時只有附近十幾盞在算。
+func _add_floodlight(from: Vector3, target: Vector3) -> void:
+	var l := SpotLight3D.new()
+	l.light_color = Color(0.96, 0.97, 1.0)
+	var reach := from.distance_to(target)
+	l.light_energy = 22.0 * pow(maxf(reach / 11.0, 1.0), 1.2)
+	l.light_specular = 0.45
+	l.spot_range = maxf(34.0, reach * 2.6)
+	l.spot_angle = 68.0
+	l.spot_angle_attenuation = 0.7
+	l.spot_attenuation = 1.1
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 220.0
+	l.distance_fade_length = 60.0
+	l.add_to_group(FLOODLIGHT_GROUP)
+	add_child(l)
+	l.look_at_from_position(from, target, Vector3.UP)
 
 
 # ---------------------------------------------------------------- 網格工具

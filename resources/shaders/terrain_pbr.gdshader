@@ -6,6 +6,8 @@ shader_type spatial;
 // - 法線貼圖用 OpenGL 慣例（Poly Haven nor_gl / ambientCG NormalGL）。
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://resources/shaders/surface_common.gdshaderinc"
+
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D roughness_tex : hint_roughness_gray, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -36,53 +38,11 @@ void vertex() {
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
-vec2 rot(vec2 v, float a) {
-	float c = cos(a);
-	float s = sin(a);
-	return vec2(c * v.x - s * v.y, s * v.x + c * v.y);
-}
-
-// 取樣一層：回傳 albedo、粗糙度，並把法線（世界 XZ 平面上的 x/z 傾斜 + y）寫到 n
-vec3 layer(vec2 uv, float angle, out float rough, out vec3 n) {
-	vec2 ruv = rot(uv, angle);
-	vec3 a = texture(albedo_tex, ruv).rgb;
-	rough = texture(roughness_tex, ruv).r;
-	vec2 t = texture(normal_tex, ruv).rg * 2.0 - 1.0;
-	// 圖片的「上」（綠色 +）= uv 的 -v 方向；再把貼圖空間轉回世界（反向旋轉）
-	vec2 w = rot(vec2(t.x, -t.y), -angle) * normal_strength;
-	n = vec3(w.x, sqrt(max(1.0 - dot(t, t), 0.0)), w.y);
-	return a;
-}
-
 void fragment() {
-	vec2 uv = world_pos.xz / tile_size;
-	float r1;
-	float r2;
-	vec3 n1;
-	vec3 n2;
-	vec3 a1 = layer(uv, 0.0, r1, n1);
-	vec3 a2 = layer(uv * detail_scale + vec2(0.31, 0.57), detail_angle, r2, n2);
-
-	vec2 vuv = world_pos.xz / variation_size;
-	float m = texture(variation_tex, vuv).r;
-	float m2 = texture(variation_tex, vuv * 0.23 + vec2(0.4, 0.1)).r;
-	// 兩層的混合比例（平滑過渡，不會看到接縫）
-	float k = smoothstep(0.3, 0.7, m);
-	vec3 alb = mix(a1, a2, k);
-	float rough = mix(r1, r2, k);
-	vec3 nt = normalize(mix(n1, n2, k));
-
-	// 大尺度明暗與色偏
-	alb *= 1.0 + (m2 - 0.5) * 2.0 * macro_strength;
-	alb = mix(alb, alb * macro_tint.rgb, smoothstep(0.45, 0.75, m2));
-	ALBEDO = alb * tint.rgb;
-	ROUGHNESS = clamp(rough * roughness_scale + roughness_offset, 0.04, 1.0);
+	Surf s = surf_sample(albedo_tex, normal_tex, roughness_tex, variation_tex, world_pos.xz,
+			tile_size, detail_scale, detail_angle, variation_size, macro_strength, macro_tint.rgb, normal_strength);
+	ALBEDO = s.albedo * tint.rgb;
+	ROUGHNESS = clamp(s.rough * roughness_scale + roughness_offset, 0.04, 1.0);
 	SPECULAR = specular_amount;
-
-	// 以幾何法線為基準建切線空間（坡道時也正確）
-	vec3 N = normalize(world_nrm);
-	vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x);
-	vec3 B = normalize(vec3(0.0, 0.0, 1.0) - N * N.z);
-	vec3 nw = normalize(T * nt.x + N * nt.y + B * nt.z);
-	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(surf_normal(s.n, world_nrm), 0.0)).xyz);
 }
