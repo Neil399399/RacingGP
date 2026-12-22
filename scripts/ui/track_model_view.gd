@@ -32,7 +32,7 @@ const GLOW_HALF := 0.34
 const ROAD_Y := 0.05
 ## 高低差放大倍率與上限（單位）：照實際比例幾乎看不出起伏
 const HEIGHT_SCALE := 2.5
-const HEIGHT_MAX := 1.3
+const HEIGHT_MAX := 0.95
 const FOV := 30.0
 const PITCH := deg_to_rad(47.0)
 const SWAY := deg_to_rad(14.0)
@@ -453,11 +453,19 @@ func _build_start() -> void:
 	line.transform = Transform3D(Basis(_rights[0], Vector3.UP, -dir), p + Vector3.UP * 0.02)
 	_model.add_child(line)
 
-	# 文字放在比較空的那一側（看台後面）
-	var side := 1.0
-	if _clearance(p - _rights[0] * 0.95) > _clearance(p + _rights[0] * 0.95):
-		side = -1.0
-	var at := p + _rights[0] * side * 0.86
+	# 文字放在看台後面比較空的那一側；兩側都放不下就只留白線
+	var at := Vector3.ZERO
+	var room := 0.0
+	for lateral: float in [0.86, -0.86, 1.2, -1.2]:
+		var q := p + _rights[0] * lateral
+		var clear := INF
+		for e: float in [-1.0, -0.5, 0.0, 0.5, 1.0, 1.5]:
+			clear = minf(clear, _clearance(q + dir * e))
+		if clear > room + 0.1:
+			room = clear
+			at = q
+	if room < 0.35:
+		return
 	at.y = 0.03
 	_start_label = Label3D.new()
 	_start_label.font = UiStyle.mono()
@@ -476,7 +484,7 @@ func _build_start() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var w := 0.1
 	for k in 3:
-		var tip := at + dir * (1.0 + k * 0.11)
+		var tip := at + dir * (1.4 + k * 0.11)
 		for s: float in [-1.0, 1.0]:
 			var back := tip - dir * w + _rights[0] * s * w
 			var thick := -dir * 0.055

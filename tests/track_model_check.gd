@@ -39,9 +39,9 @@ func _ready() -> void:
 	add_child(loading)
 	loading.set_process(false)
 	_check(loading.map.progress == 0.0, "loading starts with an empty circuit")
-	loading._set_progress(37.0, "")
+	loading._show_progress(37.0)
 	_check(is_equal_approx(loading.map.progress, 0.37), "37% loaded = 37% of the lap filled")
-	loading._set_progress(100.0, "")
+	loading._show_progress(100.0)
 	_check(loading.map.progress == 1.0, "100% loaded = whole lap filled")
 	while ResourceLoader.load_threaded_get_status(loading.target_scene) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await get_tree().process_frame
@@ -55,7 +55,6 @@ func _framed(view: TrackModelView) -> bool:
 	var area := Rect2(view.focus.position * view.size, view.focus.size * view.size).grow(12.0)
 	for p in view._pts:
 		if not area.has_point(view.camera.unproject_position(p) * view.size / Vector2(view.viewport.size)):
-			print(p, view.camera.unproject_position(p), view.viewport.size, area)
 			return false
 	return true
 

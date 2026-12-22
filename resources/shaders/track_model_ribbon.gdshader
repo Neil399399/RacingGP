@@ -24,7 +24,7 @@ void fragment() {
 	float on = progress >= 1.0 ? 1.0 : step(UV.x, progress);
 	vec3 c = mix(dark, lit, on);
 	// 填色前緣的亮點（只在填到一半時出現）
-	float head = (progress > 0.0 && progress < 1.0) ? smoothstep(0.012, 0.0, abs(UV.x - progress)) : 0.0;
+	float head = (progress > 0.0 && progress < 1.0) ? smoothstep(0.012, 0.0, progress - UV.x) * on : 0.0;
 	if (pulse >= 0.0) {
 		float behind = fract(pulse - UV.x);
 		head = max(head, smoothstep(0.025, 0.0, behind) * 0.7);

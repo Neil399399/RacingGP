@@ -59,8 +59,8 @@ void fragment() {
 	vec3 c = mix(near_color.rgb, far_color.rgb, smoothstep(2.0, 15.0, r));
 	vec2 bend = 0.35 * vec2(sin(pos.y * 0.7), sin(pos.x * 0.6));  // 讓街道有點彎
 	// 大路 + 較淡的小路；小路只出現在部分區域，看起來才像地圖而不是磁磚
-	float major = street_line((pos + bend) * street_scale * 0.6 + seed, 0.010);
-	float minor = street_line((pos + bend) * street_scale * 1.9 + seed.yx, 0.012);
+	float major = street_line((pos + bend) * street_scale * 0.6 + seed, 0.004);
+	float minor = street_line((pos + bend) * street_scale * 1.9 + seed.yx, 0.007);
 	float area = smoothstep(-0.2, 0.7, sin(pos.x * 0.8 + seed.x) * sin(pos.y * 0.7 + seed.y));
 	float line = max(major * 0.26, minor * 0.13 * area);
 	c = mix(c, road_color.rgb, line * (1.0 - smoothstep(6.0, 15.0, r)));
