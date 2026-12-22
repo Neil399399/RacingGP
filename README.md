@@ -30,9 +30,11 @@ ffmpeg -i input.mp4 -vf "scale=1920:1080:force_original_aspect_ratio=increase,cr
 
 ## Menu music
 
-Bring your own track: save it as `menu_music.mp3` (or `menu_music.ogg`) in the game's user data folder. It loops
-from the home menu through track select, car select and the loading screen, and fades out when the start
-lights sequence begins. Without the file the menus are silent.
+An original theme loops from the home menu through track select, car select and the loading screen, and fades
+out when the start lights sequence begins. It is composed and synthesised by `python3 tools/make_menu_music.py`
+(needs numpy and ffmpeg), with no recordings or third-party samples.
+
+To play your own track instead, save it as `menu_music.mp3` (or `menu_music.ogg`) in the game's user data folder:
 
 - Windows: `%APPDATA%\Godot\app_userdata\RacingGP\`
 - macOS: `~/Library/Application Support/Godot/app_userdata/RacingGP/`
@@ -212,7 +214,7 @@ scripts/
              game_state.gd    selected circuit and drivetrain across scenes
              i18n.gd          English / Traditional Chinese strings and language switching
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
-             menu_music.gd    player-supplied music from the home menu until the race starts
+             menu_music.gd    music from the home menu until the race starts (built-in or player-supplied)
   core/      loading.gd       threaded loading + material / particle warmup
   vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
              engine_audio.gd   engine, turbo and gearshift sounds
@@ -225,8 +227,8 @@ scripts/
   menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd
   resources/ car_setup.gd, input_settings.gd (custom Resource classes)
 resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/, shaders/
-assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds)
-tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py
+assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds), audio/music/ (synthesised menu theme)
+tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py, make_menu_music.py
 ui/          hud.tscn, fonts/
 tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn (on/off keyboard-style driver), lap_records_check.gd, trackside_check.tscn (nothing placed on the road; needs a renderer, not --headless)
 ```

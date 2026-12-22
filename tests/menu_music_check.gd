@@ -41,13 +41,16 @@ func _open(path: String) -> void:
 func _run() -> void:
 	MenuMusic.paths = ["user://no_such_music.mp3"] as Array[String]
 	await _open(HOME)
-	_check(not MenuMusic.player.playing, "no file: silent, no error")
+	_check(MenuMusic.player.playing and MenuMusic.player.stream.resource_path == MenuMusic.BUILT_IN
+		and MenuMusic.player.stream.get(&"loop"), "no player file: loops the built-in theme")
+	MenuMusic.stop()
+	await _wait(MenuMusic.FADE_OUT + 0.3)
 
 	var args := OS.get_cmdline_user_args()
 	var file := args[0] if args.size() > 0 else ProjectSettings.globalize_path("res://tests/data/menu_music.ogg")
 	MenuMusic.paths = [file] as Array[String]
 	await _open(HOME)
-	_check(MenuMusic.player.playing, "plays on the home menu")
+	_check(MenuMusic.player.playing and MenuMusic.player.stream.resource_path != MenuMusic.BUILT_IN, "player file replaces the built-in theme")
 	print("      length %.1f s" % MenuMusic.player.stream.get_length())
 	var playback := MenuMusic.player.get_stream_playback()
 	for path in [TRACK, CAR, LOADING]:

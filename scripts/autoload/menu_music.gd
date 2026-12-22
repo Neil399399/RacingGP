@@ -1,10 +1,11 @@
 extends Node
 ## 賽前背景音樂：首頁 → 選賽道 → 選車 → 載入畫面連續播放（換場景不中斷），起跑燈程序開始時淡出。
 ##
-## 音樂由玩家自己提供：把檔案放在 user://menu_music.mp3（或 .ogg）就會循環播放，沒有檔案就安靜。
-## 檔案放在使用者資料夾而不是專案裡，有版權的曲子才不會跟著公開的 repo 或 Release 散布出去。
+## 內建曲是原創的，由 tools/make_menu_music.py 合成。玩家把檔案放在 user://menu_music.mp3（或 .ogg）
+## 就會改播自己的曲子；放在使用者資料夾而不是專案裡，有版權的曲子才不會跟著公開的 repo 或 Release 散布出去。
 
 const BUS := &"Music"
+const BUILT_IN := "res://assets/audio/music/menu_theme.ogg"  # 匯入設定已開啟循環
 const PATHS: Array[String] = ["user://menu_music.mp3", "user://menu_music.ogg"]
 const VOLUME_DB := -8.0
 const SILENT_DB := -60.0
@@ -65,4 +66,4 @@ func _load_stream() -> AudioStream:
 			stream.set(&"loop", true)
 			return stream
 		push_warning("Cannot play menu music: %s" % path)
-	return null
+	return load(BUILT_IN)

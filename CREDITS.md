@@ -15,3 +15,4 @@
 
 - 賽道資料：bacinger/f1-circuits — MIT
 - 引擎與換檔音效（assets/audio/engine）：本專案以 tools/make_engine_sounds.py 合成，沒有使用錄音或第三方素材
+- 賽前背景音樂（assets/audio/music）：本專案的原創曲，以 tools/make_menu_music.py 合成，沒有使用錄音或第三方素材
