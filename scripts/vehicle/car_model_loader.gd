@@ -36,7 +36,7 @@ const STEERED_SLOTS := ["WheelFL", "WheelFR"]
 
 var model: Node3D
 var _car: Node3D
-var _wheels: Array[Dictionary] = []   ## {pivot, roll, node, spin, rest_center}
+var _wheels: Array[Dictionary] = []   ## {pivot, roll, node, spin, rest_center, axle}
 var _requested := false
 var _tyre: TyreCompound
 var _tyre_materials: Array[ShaderMaterial] = []
@@ -232,7 +232,8 @@ func _split_wheels() -> void:
 		if not boxes.has(slot):
 			continue
 		var center: Vector3 = (boxes[slot] as AABB).get_center()
-		_skin_tyres(parts[slot], center)
+		var axle := _axle_of_parts(parts[slot])
+		_skin_tyres(parts[slot], center, axle)
 		var pivot := Node3D.new()
 		pivot.name = "ModelWheel_%s" % slot
 		add_child(pivot)
@@ -252,21 +253,31 @@ func _split_wheels() -> void:
 			pivot.add_child(carrier)
 		var wheel_node := _car.get_node_or_null(slot) as Node3D if _car else null
 		var spin := wheel_node.get_node_or_null("Spin") as Node3D if wheel_node else null
-		_wheels.append({"pivot": pivot, "roll": roll, "node": wheel_node, "spin": spin, "rest_center": center})
+		_wheels.append({"pivot": pivot, "roll": roll, "node": wheel_node, "spin": spin, "rest_center": center, "axle": axle})
 
 
 ## 把一顆輪子裡的輪胎材質換成 TyreSkin 的材質（_mesh_from_parts 會把頂點移到以 center 為原點）。
-func _skin_tyres(list: Array, center: Vector3) -> void:
+func _skin_tyres(list: Array, center: Vector3, axle: Vector3) -> void:
 	var tyres := list.filter(func(p): return TyreSkin.is_tyre_material(p.material))
 	if tyres.is_empty():
 		return
 	var box := _box_of_parts(tyres)
 	box.position -= center
 	var wheel: Array[Vector4] = [TyreSkin.wheel_from_box(box)]
+	var axles: Array[Vector3] = [axle]
 	for p in tyres:
-		p.material = TyreSkin.make_material(p.material, Transform3D.IDENTITY, wheel)
+		p.material = TyreSkin.make_material(p.material, Transform3D.IDENTITY, wheel, axles)
 		_tyre_materials.append(p.material)
 	TyreSkin.set_compound(_tyre_materials, _tyre)
+
+
+## 這顆輪子的輪軸方向（含車模的外傾角）。沒有輪胎材質時當成水平。
+func _axle_of_parts(list: Array) -> Vector3:
+	var tris := PackedVector3Array()
+	for p in list:
+		if TyreSkin.is_tyre_material(p.material):
+			tris.append_array(TyreSkin.triangle_vertices(p.arrays))
+	return TyreSkin.fit_axle(tris)
 
 
 func _box_of_parts(list: Array) -> AABB:
@@ -480,4 +491,5 @@ func _process(_delta: float) -> void:
 		var pivot := w.pivot as Node3D
 		pivot.position = (w.rest_center as Vector3) + Vector3(0.0, travel, 0.0)
 		pivot.basis = Basis(Vector3.UP, node.rotation.y)
-		(w.roll as Node3D).basis = Basis(Vector3.RIGHT, spin.rotation.x)
+		# 繞輪子自己的輪軸滾動：前輪有外傾角，繞車身 X 軸轉會左右擺、偏離輪轂
+		(w.roll as Node3D).basis = Basis(w.axle as Vector3, spin.rotation.x)
