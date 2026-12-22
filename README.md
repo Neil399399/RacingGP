@@ -87,12 +87,14 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 | Sand (desert) | Aerial Sand | Poly Haven |
 | Ground (street circuits) | Concrete Floor 02 | Poly Haven |
 | Kerbs, barriers, grandstands, pits (surface detail) | Concrete Floor 02 | Poly Haven |
+| Tree leaves / bark | Leaf Set 009, Bark 012 | ambientCG |
 | Day sky | Kloofendal 48d Partly Cloudy (Pure Sky), 4K HDRI | Poly Haven |
 | Night sky | Qwantani Night (Pure Sky), 2K HDRI | Poly Haven |
 
 - `resources/shaders/terrain_pbr.gdshader` maps textures in world XZ (no mesh UVs needed) and breaks up tiling by blending a second rotated, rescaled sample with a low-frequency noise mask, plus large-scale brightness and colour variation.
 - `resources/shaders/painted_detail.gdshader` keeps the vertex colours of procedural meshes (red/white kerbs, barrier colours) and adds concrete grain, normals and roughness with a triplanar projection.
 - `resources/shaders/hdri_sky.gdshader` draws the equirectangular HDRI. `race.gd` rotates it so the sun in the sky lines up with the `Sun` light and sets the light's elevation to match the HDRI, so shadows agree with the sky. The sun disc is clamped in the sky so ambient light does not count the sun twice.
+- Trackside scenery (grandstands with spectators, barriers, debris fences, ad boards, trees, pit building, city blocks) is generated in code: `trackside_kit.gd` builds the meshes, `track_environment.gd` places them. Ad boards use fictional brands plus the circuit's place name; after editing `AD_TEXTS`, rerun `tools/make_trackside_textures.py`.
 - To swap a texture, replace the three JPGs in `assets/textures/<name>/` (OpenGL-style normal maps) and adjust `tile_size` (metres per tile) in the matching `resources/materials/*.tres`.
 
 ## Controls
@@ -168,16 +170,17 @@ scripts/
   core/      loading.gd       threaded loading + material / particle warmup
   vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
   track/     track.gd         Path3D + CSGPolygon3D track, kerbs, start line, progress queries, corner detection
-             track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style
+             track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
+             trackside_kit.gd  meshes and materials for the trackside objects
   race/      race.gd, lap_timer.gd (lap / best / S1-S3 / delta)
   camera/    race_camera.gd   chase cam (speed-based FOV) / T-cam
   ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, hud/ (timing card, delta, map, dash, electronics, start lights)
   resources/ car_setup.gd, input_settings.gd (custom Resource classes)
 resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/, shaders/
 assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies)
-tools/       convert_f1_circuits.py (GeoJSON → track resources)
+tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py
 ui/          hud.tscn, fonts/
-tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn (on/off keyboard-style driver), lap_records_check.gd
+tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn (on/off keyboard-style driver), lap_records_check.gd, trackside_check.tscn (nothing placed on the road; needs a renderer, not --headless)
 ```
 
 ## Design notes
