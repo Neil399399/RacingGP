@@ -12,6 +12,11 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres, controllers, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
 4. You can also open `scenes/race.tscn` and press F6 (uses the test circuit).
 
+## Windows
+
+GitHub Actions builds a single, self-contained Windows `.exe` on every push to `master` and attaches it
+to the release when a `v*` tag is pushed. No installation needed; see [docs/WINDOWS.md](docs/WINDOWS.md).
+
 ## macOS and iPad
 
 GitHub Actions builds a macOS installer (`.dmg`) and an iPad app (`.ipa`) on every push to `master` and
