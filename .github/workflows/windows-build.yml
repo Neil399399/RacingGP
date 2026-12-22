@@ -68,13 +68,15 @@ jobs:
         run: |
           set -euo pipefail
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE}"
+          # The runner's Git Bash has no unzip; 7-Zip is preinstalled.
           mkdir -p ~/godot && cd ~/godot
           curl -fsSL -o godot.zip "$base/Godot_v${GODOT_RELEASE}_win64.exe.zip"
-          unzip -q godot.zip && rm godot.zip
+          7z x -y godot.zip && rm godot.zip
           curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz"
           tdir="$HOME/AppData/Roaming/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tdir"
-          unzip -q -j templates.tpz templates/windows_release_x86_64.exe templates/version.txt -d "$tdir"
+          7z e -y "-o$(cygpath -w "$tdir")" templates.tpz templates/windows_release_x86_64.exe templates/version.txt
+          test -f "$tdir/windows_release_x86_64.exe"
           rm templates.tpz
 
       - name: Version
