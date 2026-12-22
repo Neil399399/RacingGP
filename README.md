@@ -242,7 +242,7 @@ tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn 
 **Performance / latency**
 - 120 Hz physics with physics interpolation. The camera reads the interpolated transform in `_process`, so it stays smooth on high refresh rate displays.
 - The chase cam smooths only its direction, with no positional lag, for immediate feedback.
-- The cockpit view sits at the driver's eye point. `cockpit_rig.gd` splits the steering wheel out of each car model, turns it with the front wheels and derives the eye point from its position.
+- The cockpit view sits at the driver's eye point. `cockpit_rig.gd` splits the steering wheel out of each car model, turns it with the front wheels and derives the eye point from its position. Gear, speed and rev lights are drawn on the wheel's own screen (`hud/wheel_screen.gd`), and the bottom dash is hidden in this view.
 - V-Sync uses Mailbox (falls back to regular V-Sync when unsupported).
 - During loading every material in the scene is drawn on a small quad in front of the camera and every particle system is duplicated and emitted, rendering several frames so shaders finish compiling before the race.
 

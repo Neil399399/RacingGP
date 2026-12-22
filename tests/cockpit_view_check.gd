@@ -25,13 +25,15 @@ func _ready() -> void:
 	for path in MODELS:
 		var id: String = path.get_base_dir().get_file()
 		loader.load_model(path, 180.0)
-		var rig := loader._cockpit
+		var rig := loader.cockpit
 		ok = _check(ok, rig != null and rig.get_child_count() >= 5, "%s: steering wheel split out" % id)
 		if rig == null:
 			continue
 		var eye := mount.position - rig.position
 		ok = _check(ok, eye.y > 0.1 and eye.z > 0.3 and absf(mount.position.x) < 0.01, "%s: eye above and behind the wheel, centred" % id)
 		ok = _check(ok, rig.column_axis.z > 0.9, "%s: column points at the driver" % id)
+		var w := rig.screen_box.size
+		ok = _check(ok, rig.has_screen() and absf(w.x / w.y - float(HudWheelScreen.SIZE.x) / HudWheelScreen.SIZE.y) < 0.1, "%s: wheel screen found (%.0f x %.0f mm)" % [id, w.x * 1000.0, w.y * 1000.0])
 		car.steer_angle = STEER
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -39,7 +41,7 @@ func _ready() -> void:
 		ok = _check(ok, rig.basis.y.x > 0.5, "%s: turns right with the front wheels" % id)
 		car.steer_angle = 0.0
 	loader.load_model("")
-	ok = _check(ok, loader._cockpit == null and mount.position.is_equal_approx(box_eye), "box body: default eye point restored")
+	ok = _check(ok, loader.cockpit == null and mount.position.is_equal_approx(box_eye), "box body: default eye point restored")
 
 	var camera := RaceCamera.new()
 	camera.target = car
@@ -51,6 +53,20 @@ func _ready() -> void:
 		if camera.mode == RaceCamera.Mode.COCKPIT:
 			ok = _check(ok, camera.global_position.is_equal_approx(mount.global_position), "cockpit camera sits at the eye point")
 	ok = _check(ok, seen == ["CHASE", "COCKPIT", "T-CAM", "CHASE"], "camera cycles %s" % [seen])
+	camera.free()
+	car.free()
+
+	var race := (load("res://scenes/race.tscn") as PackedScene).instantiate() as Race
+	add_child(race)
+	await get_tree().process_frame
+	var dash_shown: Array[bool] = []
+	for i in 3:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		dash_shown.append(race.hud.dash.visible)
+		race.camera.toggle_mode()
+	ok = _check(ok, race.hud.wheel_screen != null, "race: gear and speed drawn on the wheel screen")
+	ok = _check(ok, dash_shown == [true, false, true], "race: bottom dash hidden only in the cockpit view")
 	print("COCKPIT VIEW CHECK: ", "PASS" if ok else "FAIL")
 	get_tree().quit(0 if ok else 1)
 

@@ -16,6 +16,30 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
+## 轉速燈條亮幾格。
+static func rev_lit(p_car: CarController, segments: int) -> int:
+	var s := p_car.setup
+	return int(round(clampf(inverse_lerp(s.idle_rpm, s.redline_rpm, p_car.rpm), 0.0, 1.0) * segments))
+
+
+## 該升檔時整條閃爍；回傳目前是否為閃亮的那一刻。
+static func shift_flash(p_car: CarController) -> bool:
+	return p_car.rpm > p_car.setup.upshift_rpm and int(Time.get_ticks_msec() / 70) % 2 == 0
+
+
+static func rev_color(i: int, lit: int, segments: int, flash: bool) -> Color:
+	if flash:
+		return UiStyle.INFO
+	if i >= lit:
+		return Color(1, 1, 1, 0.08)
+	var f := float(i) / segments
+	return UiStyle.NORMAL if f < 0.55 else (UiStyle.YELLOW if f < 0.8 else UiStyle.RED)
+
+
+static func gear_text(gear: int) -> String:
+	return "R" if gear < 0 else ("N" if gear == 0 else str(gear))
+
+
 func _process(_d: float) -> void:
 	queue_redraw()
 
@@ -29,19 +53,12 @@ func _draw() -> void:
 	UiStyle.draw_round_rect(self, Rect2(0, 0, W, H), UiStyle.PANEL, 24, UiStyle.LINE)
 
 	# 轉速燈條
-	var s := car.setup
-	var t := clampf(inverse_lerp(s.idle_rpm, s.redline_rpm, car.rpm), 0.0, 1.0)
-	var lit := int(round(t * SEGMENTS))
-	var limiter := car.rpm > s.upshift_rpm and int(Time.get_ticks_msec() / 70) % 2 == 0
+	var lit := rev_lit(car, SEGMENTS)
+	var limiter := shift_flash(car)
 	var sx := 26.0
 	var sw := (W - 52.0 - (SEGMENTS - 1) * 4.0) / SEGMENTS
 	for i in SEGMENTS:
-		var c := Color(1, 1, 1, 0.08)
-		if limiter:
-			c = UiStyle.INFO
-		elif i < lit:
-			var f := float(i) / SEGMENTS
-			c = UiStyle.NORMAL if f < 0.55 else (UiStyle.YELLOW if f < 0.8 else UiStyle.RED)
+		var c := rev_color(i, lit, SEGMENTS, limiter)
 		UiStyle.draw_round_rect(self, Rect2(sx + i * (sw + 4.0), 14, sw, 6), c, 3)
 
 	# TC 圖示
@@ -79,8 +96,7 @@ func _draw() -> void:
 	# 檔位
 	var g := Rect2(476, 34, 112, 108)
 	UiStyle.draw_round_rect(self, g, UiStyle.ACCENT, 20)
-	var gear_txt := "R" if car.gear < 0 else ("N" if car.gear == 0 else str(car.gear))
-	draw_string(disp, Vector2(g.position.x, g.position.y + 86), gear_txt, HORIZONTAL_ALIGNMENT_CENTER, g.size.x, 82, UiStyle.ON_ACCENT)
+	draw_string(disp, Vector2(g.position.x, g.position.y + 86), gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, g.size.x, 82, UiStyle.ON_ACCENT)
 
 	# 煞車平衡 + 變速箱
 	var bias := car.setup.brake_bias_front

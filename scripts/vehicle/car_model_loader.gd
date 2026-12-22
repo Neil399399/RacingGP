@@ -37,7 +37,7 @@ const STEERED_SLOTS := ["WheelFL", "WheelFR"]
 
 var model: Node3D
 var _car: Node3D
-var _cockpit: CockpitRig
+var cockpit: CockpitRig
 var _default_eye := Vector3.ZERO   ## 方塊車身的眼睛位置
 var _wheels: Array[Dictionary] = []   ## {pivot, roll, node, spin, rest_center, axle}
 var _requested := false
@@ -79,9 +79,9 @@ func load_model(path: String, yaw_degrees := 0.0) -> bool:
 	_fit_model(yaw_degrees)
 	if animate_wheels:
 		_split_wheels()
-	_cockpit = CockpitRig.build(model, self)
-	if _cockpit:
-		_set_eye(transform * _cockpit.eye_position())
+	cockpit = CockpitRig.build(model, self)
+	if cockpit:
+		_set_eye(transform * cockpit.eye_position())
 	_set_proxy_visible(false)
 	return true
 
@@ -97,9 +97,9 @@ func _clear() -> void:
 	for w in _wheels:
 		(w.pivot as Node).queue_free()
 	_wheels.clear()
-	if _cockpit:
-		_cockpit.queue_free()
-		_cockpit = null
+	if cockpit:
+		cockpit.queue_free()
+		cockpit = null
 	_set_eye(_default_eye)
 	if model:
 		remove_child(model)
@@ -397,9 +397,9 @@ func _carve_carriers(src: Array, xf: Transform3D, zones: Dictionary) -> Dictiona
 		if tris.is_empty():
 			continue
 		if key == "":
-			result[key] = _subset_arrays(src, verts, Basis.IDENTITY, tris)
+			result[key] = subset_arrays(src, verts, Basis.IDENTITY, tris)
 		else:
-			result[key] = _subset_arrays(src, pos, nbasis, tris)
+			result[key] = subset_arrays(src, pos, nbasis, tris)
 	return result
 
 
@@ -434,12 +434,12 @@ func _split_surface(src: Array, xf: Transform3D) -> Dictionary:
 	for slot in WHEEL_SLOTS:
 		var tris: PackedInt32Array = tri_lists[slot]
 		if not tris.is_empty():
-			result[slot] = _subset_arrays(src, pos, nbasis, tris)
+			result[slot] = subset_arrays(src, pos, nbasis, tris)
 	return result
 
 
 ## 只保留 tris 用到的頂點，重新編索引。
-func _subset_arrays(src: Array, pos: PackedVector3Array, nbasis: Basis, tris: PackedInt32Array) -> Array:
+static func subset_arrays(src: Array, pos: PackedVector3Array, nbasis: Basis, tris: PackedInt32Array) -> Array:
 	var remap := PackedInt32Array()
 	remap.resize(pos.size())
 	remap.fill(-1)
@@ -498,8 +498,8 @@ func _subset_arrays(src: Array, pos: PackedVector3Array, nbasis: Basis, tris: Pa
 
 
 func _process(_delta: float) -> void:
-	if _cockpit and _car and "steer_angle" in _car:
-		_cockpit.set_steer(_car.get("steer_angle"))
+	if cockpit and _car and "steer_angle" in _car:
+		cockpit.set_steer(_car.get("steer_angle"))
 	if _wheels.is_empty():
 		return
 	var rest := 0.3
