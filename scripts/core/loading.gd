@@ -171,11 +171,11 @@ func _build_ui() -> void:
 	var brand := HBoxContainer.new()
 	brand.add_theme_constant_override(&"separation", 0)
 	brand.add_child(UiStyle.label("RACING", UiStyle.display(), 64, UiStyle.TEXT))
-	brand.add_child(UiStyle.label("GP", UiStyle.display(), 64, UiStyle.LIME))
+	brand.add_child(UiStyle.label("GP", UiStyle.display(), 64, UiStyle.ACCENT))
 	col.add_child(brand)
 	var sub := HBoxContainer.new()
 	sub.add_theme_constant_override(&"separation", 6)
-	for c in [UiStyle.LIME, UiStyle.CYAN, UiStyle.RED]:
+	for c in [UiStyle.ACCENT, UiStyle.INFO, UiStyle.RED]:
 		var dash := ColorRect.new()
 		dash.color = c
 		dash.custom_minimum_size = Vector2(16, 4)
@@ -206,12 +206,12 @@ func _build_ui() -> void:
 	bar.custom_minimum_size = Vector2(620, 8)
 	bar.draw.connect(func():
 		UiStyle.draw_round_rect(bar, Rect2(Vector2.ZERO, bar.size), Color(1, 1, 1, 0.08), 4)
-		UiStyle.draw_round_rect(bar, Rect2(Vector2.ZERO, Vector2(bar.size.x * _shown / 100.0, bar.size.y)), UiStyle.GREEN, 4))
+		UiStyle.draw_round_rect(bar, Rect2(Vector2.ZERO, Vector2(bar.size.x * _shown / 100.0, bar.size.y)), UiStyle.ACCENT, 4))
 	col.add_child(bar)
 
 	enter_box = VBoxContainer.new()
 	enter_box.visible = false
-	enter_box.add_child(UiStyle.label(I18n.t("PRESS ANY KEY TO ENTER THE TRACK"), UiStyle.display(), 40, UiStyle.LIME))
+	enter_box.add_child(UiStyle.label(I18n.t("PRESS ANY KEY TO ENTER THE TRACK"), UiStyle.display(), 40, UiStyle.ACCENT))
 	enter_box.add_child(UiStyle.label(I18n.t("Any key, mouse click or gamepad button"), UiStyle.body(), 16, UiStyle.TEXT_DIM))
 	col.add_child(enter_box)
 
@@ -244,8 +244,8 @@ func _draw_dots() -> void:
 		var on := col * 2 + row < lit
 		var c := Vector2(32 + col * 42, 28 + row * 28)
 		if on:
-			dots.draw_circle(c, 13, Color(UiStyle.GREEN, 0.18))
-		dots.draw_circle(c, 10, UiStyle.GREEN if on else Color(1, 1, 1, 0.08))
+			dots.draw_circle(c, 13, Color(UiStyle.ACCENT, 0.18))
+		dots.draw_circle(c, 10, UiStyle.ACCENT if on else Color(1, 1, 1, 0.08))
 
 
 func _collect(node: Node, materials: Dictionary, particles: Array[GPUParticles3D]) -> void:

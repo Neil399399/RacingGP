@@ -83,7 +83,7 @@ func _build_stage() -> void:
 	rim.light_energy = 0.7
 	viewport.add_child(rim)
 
-	# 展示台：深色圓盤 + 螢光綠外圈
+	# 展示台：深色圓盤 + 主色外圈
 	var disc := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 3.3
@@ -104,7 +104,7 @@ func _build_stage() -> void:
 	torus.rings = 96
 	var ring_mat := StandardMaterial3D.new()
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_mat.albedo_color = UiStyle.LIME
+	ring_mat.albedo_color = UiStyle.ACCENT
 	torus.material = ring_mat
 	ring.mesh = torus
 	ring.scale = Vector3(1, 0.3, 1)

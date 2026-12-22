@@ -1,23 +1,25 @@
 class_name UiStyle
-## 共用的介面風格：深色圓角面板、萊姆綠主色、等寬數字。
+## 共用的介面風格：深色圓角面板、單一主色、等寬數字。
 ## 字型：Saira ExtraBold Italic（標題 / 大數字）與 JetBrains Mono Bold（標籤 / 計時），皆為 OFL 授權。
 ## 中文字會自動退回系統字型。
 
-const BG := Color("08090d")
-const PANEL := Color(0.075, 0.08, 0.1, 0.9)
-const PANEL_SOLID := Color("12141a")
+const BG := Color("0c0b0a")
+const PANEL := Color(0.1, 0.09, 0.08, 0.9)
+const PANEL_SOLID := Color("1b1815")
 const PANEL_INNER := Color(1, 1, 1, 0.06)
 const LINE := Color(1, 1, 1, 0.1)
 const TEXT := Color("f5f7fa")
 const TEXT_DIM := Color(0.96, 0.97, 0.98, 0.5)
 const TEXT_FAINT := Color(0.96, 0.97, 0.98, 0.28)
-const LIME := Color("ccff00")
-const CYAN := Color("00e5ff")
+const ACCENT := Color("ff7a1a")            ## 主色：選取、主按鈕、檔位方塊、標誌
+const ON_ACCENT := Color("140a02")         ## 主色上的文字
+const INFO := Color("4db5ff")              ## 次要強調：轉向、煞車平衡、換檔提示
 const RED := Color("ff2a3c")
-const GREEN := Color("1fe07a")
+const GOOD := Color("4db5ff")              ## 較快 / 油門
+const NORMAL := Color("e8ecf2")            ## 正常範圍：低轉速、工作胎溫
 const PURPLE := Color("b45cff")
 const YELLOW := Color("ffd400")
-const SECTOR_COLORS := [Color("ccff00"), Color("00e5ff"), Color("ff4f7b")]
+const SECTOR_COLORS := [Color("ff2a3c"), Color("2f80ff"), Color("ffd92e")]
 
 const DISPLAY_FONT_PATH := "res://ui/fonts/Saira-ExtraBoldItalic.ttf"
 const MONO_FONT_PATH := "res://ui/fonts/JetBrainsMono-Bold.ttf"
@@ -131,7 +133,7 @@ static func draw_round_rect(ci: CanvasItem, rect: Rect2, color: Color, radius :=
 	ci.draw_style_box(sb, rect)
 
 
-## 次要按鈕（例如「返回」）：深色底、白字，跟萊姆綠主按鈕區分。
+## 次要按鈕（例如「返回」）：深色底、白字，跟主色按鈕區分。
 static func make_secondary(b: Button) -> void:
 	var sb := panel(14, Color(1, 1, 1, 0.06))
 	sb.content_margin_left = 20
@@ -142,7 +144,7 @@ static func make_secondary(b: Button) -> void:
 		b.add_theme_color_override(c, TEXT)
 
 
-## 選單用的 Theme（深色卡片、萊姆綠選取、萊姆綠主按鈕）。
+## 選單用的 Theme（深色卡片、主色選取、主色主按鈕）。
 static func menu_theme() -> Theme:
 	var th := Theme.new()
 	th.default_font = body()
@@ -155,7 +157,7 @@ static func menu_theme() -> Theme:
 	th.set_stylebox(&"panel", &"ItemList", list_bg)
 	th.set_stylebox(&"focus", &"ItemList", StyleBoxEmpty.new())
 	var sel := StyleBoxFlat.new()
-	sel.bg_color = LIME
+	sel.bg_color = ACCENT
 	sel.set_corner_radius_all(10)
 	th.set_stylebox(&"selected", &"ItemList", sel)
 	th.set_stylebox(&"selected_focus", &"ItemList", sel)
@@ -169,28 +171,28 @@ static func menu_theme() -> Theme:
 	th.set_stylebox(&"cursor_unfocused", &"ItemList", StyleBoxEmpty.new())
 	th.set_color(&"font_color", &"ItemList", TEXT_DIM)
 	th.set_color(&"font_hovered_color", &"ItemList", TEXT)
-	th.set_color(&"font_selected_color", &"ItemList", BG)
-	th.set_color(&"font_hovered_selected_color", &"ItemList", BG)
+	th.set_color(&"font_selected_color", &"ItemList", ON_ACCENT)
+	th.set_color(&"font_hovered_selected_color", &"ItemList", ON_ACCENT)
 	th.set_constant(&"v_separation", &"ItemList", 12)
 	th.set_constant(&"h_separation", &"ItemList", 12)
 	th.set_font_size(&"font_size", &"ItemList", 20)
 	th.set_color(&"guide_color", &"ItemList", Color(0, 0, 0, 0))
 
 	var btn := StyleBoxFlat.new()
-	btn.bg_color = LIME
+	btn.bg_color = ACCENT
 	btn.set_corner_radius_all(14)
 	btn.content_margin_left = 24
 	btn.content_margin_right = 24
 	var btn_hover := btn.duplicate() as StyleBoxFlat
-	btn_hover.bg_color = LIME.lightened(0.25)
+	btn_hover.bg_color = ACCENT.lightened(0.25)
 	th.set_stylebox(&"normal", &"Button", btn)
 	th.set_stylebox(&"hover", &"Button", btn_hover)
 	th.set_stylebox(&"pressed", &"Button", btn_hover)
 	th.set_stylebox(&"focus", &"Button", StyleBoxEmpty.new())
-	th.set_color(&"font_color", &"Button", BG)
-	th.set_color(&"font_hover_color", &"Button", BG)
-	th.set_color(&"font_pressed_color", &"Button", BG)
-	th.set_color(&"font_focus_color", &"Button", BG)
+	th.set_color(&"font_color", &"Button", ON_ACCENT)
+	th.set_color(&"font_hover_color", &"Button", ON_ACCENT)
+	th.set_color(&"font_pressed_color", &"Button", ON_ACCENT)
+	th.set_color(&"font_focus_color", &"Button", ON_ACCENT)
 	th.set_font(&"font", &"Button", display())
 
 	var opt := panel(14, Color(1, 1, 1, 0.06))

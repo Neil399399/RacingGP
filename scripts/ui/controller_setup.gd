@@ -119,7 +119,7 @@ func _build() -> void:
 	var sep := HSeparator.new()
 	sep.add_theme_stylebox_override(&"separator", UiStyle.panel(0, UiStyle.LINE, false))
 	box.add_child(sep)
-	_wizard_title = UiStyle.label("", UiStyle.display(), 30, UiStyle.LIME)
+	_wizard_title = UiStyle.label("", UiStyle.display(), 30, UiStyle.ACCENT)
 	box.add_child(_wizard_title)
 	_wizard_sub = UiStyle.label("", UiStyle.body(), 18, UiStyle.TEXT_DIM)
 	_wizard_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -161,7 +161,7 @@ func _button(parent: Node, font_size: int, secondary := false) -> Button:
 	var focus := StyleBoxFlat.new()
 	focus.draw_center = false
 	focus.set_border_width_all(3)
-	focus.border_color = UiStyle.CYAN
+	focus.border_color = UiStyle.INFO
 	focus.set_corner_radius_all(14)
 	b.add_theme_stylebox_override(&"focus", focus)
 	parent.add_child(b)
@@ -540,10 +540,10 @@ class Meters extends Control:
 		UiStyle.draw_round_rect(self, bar, Color(1, 1, 1, 0.08), 7)
 		var cx := w * 0.5
 		var x2 := cx + steer * w * 0.5
-		UiStyle.draw_round_rect(self, Rect2(minf(cx, x2), 26, absf(x2 - cx), 14), UiStyle.CYAN, 7)
+		UiStyle.draw_round_rect(self, Rect2(minf(cx, x2), 26, absf(x2 - cx), 14), UiStyle.INFO, 7)
 		draw_line(Vector2(cx, 22), Vector2(cx, 44), UiStyle.TEXT_FAINT, 2.0)
 		# 踏板
-		var pedals := [["THROTTLE", throttle, UiStyle.GREEN], ["BRAKE", brake, UiStyle.RED]]
+		var pedals := [["THROTTLE", throttle, UiStyle.GOOD], ["BRAKE", brake, UiStyle.RED]]
 		if show_clutch:
 			pedals.append(["CLUTCH", clutch, UiStyle.YELLOW])
 		var gap := 24.0

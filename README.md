@@ -70,7 +70,7 @@ The tyre model follows the behaviour Pirelli describes for its F1 slicks:
 - **Temperature:** one tread temperature per wheel. Sliding (force × slip speed) and carcass flex heat it, airflow cools it (more at speed). Tyres start at 70 °C (blanket temperature). Inside the ~30 °C working range grip is within 3% of peak; cold tyres lose about 7% per 15 °C below it and overheated tyres about 8% per 15 °C above it. Rear tyres are wider, so they heat and cool more slowly. Night races run cooler, desert tracks hotter.
 - **Wear:** proportional to sliding energy, faster when overheated or cold. Grip falls about 4% up to 70% wear, then drops off a cliff (−20% when fully worn). Calibrated so a medium lasts roughly 115 km before the cliff with normal driving; wheelspin and slides wear tyres much faster.
 - **Look:** the car wears the chosen compound's sidewall (red soft, yellow medium, white hard), both on the setup screen turntable and in the race. Textures are in `assets/tyres`, set per compound with `TyreCompound.sidewall_texture`.
-- The HUD's tyre card (bottom left) shows each tyre's temperature (blue cold, green in range, red overheated) and remaining tread.
+- The HUD's tyre card (bottom left) shows each tyre's temperature (blue cold, white in range, red overheated) and remaining tread.
 
 Cars are `CarDefinition` resources (`resources/cars/*.tres`, each pointing at a `CarSetup`), tyres are `TyreCompound` resources (`resources/tyres/`), and both are listed in `resources/cars/garage_catalog.tres`. The livery colour only tints the built-in box car, not an external 3D model.
 
@@ -182,7 +182,7 @@ fastest of those is the circuit's track record.
 
 ## Driving HUD
 
-- Timing card (top left): current lap time, S1/S2/S3 (purple = personal best, green = faster than the previous lap), best and last lap, saved PB for this setup and the track record.
+- Timing card (top left): current lap time, S1/S2/S3 (purple = personal best, blue = faster than the previous lap), best and last lap, saved PB for this setup and the track record.
 - Delta bar (top): time gained or lost against your best lap at the same point on track (±1 s scale).
 - Map (top right): coloured by sector, with the car position, current sector and the next corner number (T1, T2…, detected automatically from curvature).
 - Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.

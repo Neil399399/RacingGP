@@ -3,7 +3,7 @@ extends Control
 ## 賽道俯視地圖（選單、Loading、HUD 共用）。
 ## 可選：依 S1/S2/S3 分段上色、外發光、起終點標記、車輛位置。
 
-@export var line_color := UiStyle.LIME
+@export var line_color := UiStyle.ACCENT
 @export var line_width := 5.0
 @export var background := Color(0, 0, 0, 0)
 @export var padding := 14.0
@@ -87,5 +87,5 @@ func _draw() -> void:
 	if _car_pos != Vector2.INF:
 		var c := _to_map(_car_pos)
 		draw_circle(c, line_width + 5.0, UiStyle.BG)
-		draw_circle(c, line_width + 3.0, UiStyle.LIME)
+		draw_circle(c, line_width + 3.0, UiStyle.ACCENT)
 		draw_arc(c, line_width + 5.0, 0, TAU, 20, UiStyle.TEXT, 1.5, true)
