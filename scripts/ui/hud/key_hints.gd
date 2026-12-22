@@ -3,7 +3,8 @@ extends Control
 ## 左下按鍵提示列（依目前輸入裝置切換）。
 
 const KEYBOARD := [["ESC", "Pause"], ["C", "Camera"], ["L", "Line"], ["R", "Reset"]]
-const JOYPAD := [["START", "Pause"], ["Y", "Camera"], ["BACK", "Reset"]]
+## 手把：[動作, 說明]，按鍵名稱依玩家的按鍵對應。
+const JOYPAD := [[&"pause", "Pause"], [&"toggle_camera", "Camera"], [&"reset_car", "Reset"]]
 const WHEEL := [["PADDLES", "Shift"], ["F3", "Controllers"], ["ESC", "Pause"], ["R", "Reset"]]
 
 
@@ -16,6 +17,7 @@ func _init() -> void:
 func _ready() -> void:
 	InputSetup.device_changed.connect(func(_k): queue_redraw())
 	I18n.changed.connect(func(_l): queue_redraw())
+	InputSetup.settings_changed.connect(queue_redraw)
 
 
 func _draw() -> void:
@@ -23,7 +25,7 @@ func _draw() -> void:
 	var body := UiStyle.body()
 	var items: Array = KEYBOARD
 	if InputSetup.is_using_joypad():
-		items = JOYPAD
+		items = JOYPAD.map(func(it): return [InputSetup.gamepad_label(it[0]), it[1]])
 	elif InputSetup.is_using_wheel():
 		items = WHEEL
 	# 先量寬度
