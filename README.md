@@ -3,13 +3,40 @@
 A 3D Formula 1-style racing prototype for Windows, macOS and iPad (Godot 4 · GDScript · Forward+ / Mobile).
 Goals: high frame rate, low input latency, and no stutter when entering the track.
 
-> Requires **Godot 4.8** (developed and tested on 4.8-stable). Uses Jolt physics, 3D physics interpolation and `CSGShape3D.bake_static_mesh()`.
+![Racing at Monza](docs/images/race-monza.jpg)
 
-## Running
+| | |
+| --- | --- |
+| ![Track select with the 3D circuit model](docs/images/track-select.jpg) | ![Pre-race setup](docs/images/car-setup.jpg) |
+| ![Cockpit view](docs/images/cockpit.jpg) | ![Night race in Singapore](docs/images/race-singapore-night.jpg) |
 
-1. Open `project.godot` in Godot.
+- **24 real circuits** of the 2026 calendar at real scale, with elevation and banking, plus a test circuit
+- **Four 2026 cars** and three tyre compounds with temperature and wear, in RWD or AWD
+- **Keyboard, gamepad, steering wheel and iPad touch** controls, with remappable gamepad buttons
+- **Chase, cockpit and T-cam** views, a live braking line, sector times and saved lap records
+- **English and Traditional Chinese**
+
+It is a solo time-trial prototype: there are no AI opponents or multiplayer yet.
+
+## Download
+
+Ready-to-play builds are on the [latest release](https://github.com/Neil399399/RacingGP/releases/latest). Godot is not needed.
+
+| Platform | File | Install notes |
+| --- | --- | --- |
+| Windows 10 / 11 (64-bit) | `RacingGP-<version>-Windows.exe` | [docs/WINDOWS.md](docs/WINDOWS.md) |
+| macOS 11+ (Apple Silicon and Intel) | `RacingGP-<version>-macOS.dmg` | [docs/APPLE.md](docs/APPLE.md) |
+| iPad (iPadOS 16+) | `RacingGP-<version>-iPad-unsigned.ipa` | [docs/APPLE.md](docs/APPLE.md#installing-on-an-ipad) (needs sideloading) |
+
+The builds are not signed by a paid developer account, so Windows and macOS show a warning on first launch; the notes explain how to get past it.
+
+## Running from source
+
+> Requires **Godot 4.8** (developed and tested on 4.8-stable). Uses Jolt physics and 3D physics interpolation.
+
+1. Open `project.godot` in Godot. The first import takes a few minutes (car models and textures).
 2. Press F5: home menu → Start race → track select → pick a circuit → pre-race setup (car, tyre compound, RWD/AWD) → loading screen (background load, environment generation, shader warmup) → press any key to enter the track → five-light start (the lights go out after a random delay; the brakes release when they do).
-3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres, controllers, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
+3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres, controllers, graphics quality, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
 4. You can also open `scenes/race.tscn` and press F6 (uses the test circuit).
 
 ## Home menu and background video
@@ -55,10 +82,12 @@ Before every race the pre-race setup screen lets you pick a car and a tyre compo
 
 | Car | Top speed RWD / AWD | Character |
 | --- | --- | --- |
-| APEX GP-1 | 325 / 310 km/h | Balanced reference car (the original setup) |
-| VORTEX DF-2 | 306 / 291 km/h | High downforce: quicker in corners, slower on straights |
-| ARROW LD-3 | 343 / 327 km/h | Low drag: highest top speed, less grip in fast corners |
-| TITAN PU-4 | 339 / 324 km/h | Most power: strongest exits, easiest to spin |
+| Red Bull RB22 (default) | 325 / 310 km/h | Balanced reference car |
+| Ferrari SF-26 | 306 / 291 km/h | High downforce: quicker in corners, slower on straights |
+| Mercedes W17 | 343 / 327 km/h | Low drag: highest top speed, less grip in fast corners |
+| Audi R26 | 339 / 324 km/h | Most power: strongest exits, easiest to spin |
+
+The performance differences are game balance, not data from the real teams. Top speeds are measured in game on medium tyres. The 3D models are by Dave Love (CC BY 4.0, see [Credits](#credits)); [assets/cars/README.md](assets/cars/README.md) explains how to add another car.
 
 | Tyre | Grip coefficient | Working range | Wear | Character |
 | --- | --- | --- | --- | --- |
@@ -74,11 +103,12 @@ The tyre model follows the behaviour Pirelli describes for its F1 slicks:
 - **Look:** the car wears the chosen compound's sidewall (red soft, yellow medium, white hard), both on the setup screen turntable and in the race. Textures are in `assets/tyres`, set per compound with `TyreCompound.sidewall_texture`.
 - The HUD's tyre card (bottom left) shows each tyre's temperature (blue cold, white in range, red overheated) and remaining tread.
 
-Cars are `CarDefinition` resources (`resources/cars/*.tres`, each pointing at a `CarSetup`), tyres are `TyreCompound` resources (`resources/tyres/`), and both are listed in `resources/cars/garage_catalog.tres`. The livery colour only tints the built-in box car, not an external 3D model.
+Cars are `CarDefinition` resources (`resources/cars/*.tres`, each pointing at a `CarSetup`), tyres are `TyreCompound` resources (`resources/tyres/`), and both are listed in `resources/cars/garage_catalog.tres`. The livery colour only tints the built-in box car, which is used when a car has no 3D model.
 
 ## Circuits
 
-The menu has the 24 real circuits of the 2026 calendar plus one test circuit.
+The menu has the 24 real circuits of the 2026 calendar plus one test circuit. Track select shows each one as a
+rotating 3D model with its sectors and height differences, and the loading screen fills the same model as it loads.
 
 - Centrelines come from [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, see `resources/tracks/LICENSE-f1-circuits.md`), converted to metres at real scale. Lengths are within 1% of the official figures.
 - To regenerate: `python3 tools/convert_f1_circuits.py f1-circuits.geojson` (style, night race and road width are set at the top of the script).
@@ -138,13 +168,14 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 
 | | Low | Balanced | High |
 |---|---|---|---|
+| Anti-aliasing (MSAA) | 2× | 4× | 4× |
 | Shadows | 2048, 2 splits | 4096, 4 splits | 8192, 4 splits |
 | Contact shadows (SSAO) | – | ✓ | ✓ |
 | Indirect light (SSIL) | – | – | ✓ |
 | Motion blur | – | 8 samples | 14 samples |
 | Night races | flat fill light | one light per lamp post | one light per lamp post |
 
-- iPad uses the Mobile renderer, which always runs at Low and hides the menu item.
+- iPad uses the Mobile renderer, which always runs at Low (with 4× MSAA) and hides the menu item.
 - `scripts/race/motion_blur.gd` + `resources/shaders/motion_blur.glsl` rebuild each pixel's movement from depth. Pixels inside the car's bounding box use the car's own movement, so the car stays sharp while the track streaks past.
 - `resources/shaders/road_surface.gdshader` paints the edge lines, and rubber along a racing line that `track.gd` estimates from the track shape (darker in braking zones and corners).
 - `tests/visual_shots.tscn` takes comparison screenshots; usage is at the top of the script.
@@ -155,25 +186,25 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | --- | --- | --- | --- |
 | Throttle (analog) | W / ↑ | RT | Throttle pedal |
 | Brake (analog) / reverse when stopped | S / ↓ | LT | Brake pedal |
-| Steer | A D / ← → | Left stick X | Wheel |
+| Steer | A D / ← → | Left stick / D-pad ← → | Wheel |
 | Shift up / down (switches to manual) | E / Q | RB / LB | Right / left paddle |
-| Controller setup (gamepad buttons, calibrate wheel, steering lock, rumble) | F3 | | |
-| Automatic / manual gearbox | M | Left stick press |
-| RWD / AWD | X | X |
-| Chase / cockpit / T-cam | C | Y |
-| Reset onto the track (lap invalidated) | R | Back |
-| Electronics tab (TC / BIAS / DZ) | Tab | Right stick press |
-| Current tab value −/+ | [ / ] (or - / =) | D-pad ↓ / ↑ |
-| Braking line on / off | L | |
-| Show / hide HUD | H | |
-| Language (English / 中文) | F2 | |
-| Pause | Esc / P | Start |
-| Pause menu: navigate / confirm | ↑↓ / Enter, mouse, touch | D-pad / A |
-| Close pause menu | Esc | B / Start |
-| Back to main menu (while paused) | Backspace | – |
-| Restart race | F5 | pause menu |
+| Automatic / manual gearbox | M | Left stick press | – |
+| RWD / AWD | X | X | – |
+| Chase / cockpit / T-cam | C | Y | Assignable |
+| Reset onto the track (lap invalidated) | R | Back | Assignable |
+| Electronics tab (TC / BIAS / DZ) | Tab | Right stick press | – |
+| Current tab value −/+ | [ / ] (or - / =) | D-pad ↓ / ↑ | – |
+| Braking line on / off | L | Assignable | – |
+| Show / hide HUD | H | Assignable | – |
+| Controller setup (gamepad buttons, wheel calibration, steering lock, rumble) | F3 | Pause menu | Pause menu |
+| Language (English / 中文) | F2 | Pause menu | Pause menu |
+| Pause | Esc / P | Start | Assignable |
+| Pause menu: navigate / confirm | ↑↓ / Enter, mouse, touch | D-pad / A | – |
+| Close pause menu | Esc | B / Start | – |
+| Back to main menu (while paused) | Backspace | Pause menu | Pause menu |
+| Restart race | F5 | Pause menu | Pause menu |
 
-The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**. All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Camera, reset and pause can also be put on wheel buttons during calibration.
+The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**. All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Camera, reset and pause can be put on wheel buttons during calibration. The iPad touch layout is described in [docs/APPLE.md](docs/APPLE.md#ipad-controls).
 
 ### Gamepads and wheels
 
@@ -206,7 +237,9 @@ fastest of those is the circuit's track record.
 - Delta bar (top): time gained or lost against your best lap at the same point on track (±1 s scale).
 - Map (top right): coloured by sector, with the car position, current sector and the next corner number (T1, T2…, detected automatically from curvature).
 - Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.
-- Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone.
+- Tyre card (bottom left): compound, temperature and remaining tread of each tyre.
+- Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts.
+- Cockpit view: gear, speed and rev lights move to the steering wheel's own screen and the bottom dash is hidden.
 - Braking line on the track, coloured live from your current speed: green = you can take that stretch at this speed, yellow = close to the limit, red = too fast, brake before you get there (toggle with L). The limits come from the corner radius, the car's grip / downforce / brakes, the tyre compound and its temperature and wear.
 - The visual style is inspired by [LibreCorsa](https://github.com/librecorsa/librecorsa). All code and assets were written from scratch; none of its AGPL code or assets are used.
 - Fonts: Saira and JetBrains Mono (SIL OFL, licences in `ui/fonts/`). Chinese text falls back to a system font.
@@ -216,26 +249,31 @@ fastest of those is the circuit's track record.
 ```
 scenes/      menu/main_menu.tscn (entry), menu/track_select.tscn, menu/car_select.tscn, loading.tscn, race.tscn, car/f1_car.tscn, track/track.tscn
 scripts/
-  autoload/  input_setup.gd   InputMap registration, deadzones, active device detection
+  autoload/  graphics.gd      graphics quality levels
+             input_setup.gd   InputMap registration, deadzones, active device detection
              game_state.gd    selected circuit and drivetrain across scenes
              i18n.gd          English / Traditional Chinese strings and language switching
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
   core/      loading.gd       threaded loading + material / particle warmup
   vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
+             car_model_loader.gd (splits the wheels out of a 3D model), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
              engine_audio.gd   engine, turbo and gearshift sounds
-  track/     track.gd         Path3D + CSGPolygon3D track, kerbs, start line, progress queries, corner detection
+  track/     track.gd         Path3D centreline, generated road / run-off meshes, kerbs, start line, grid, progress queries, corner detection
+             speed_line.gd     braking line coloured by current speed
              track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
              trackside_kit.gd  meshes and materials for the trackside objects
-  race/      race.gd, lap_timer.gd (lap / best / S1-S3 / delta)
+  race/      race.gd, lap_timer.gd (lap / best / S1-S3 / delta), motion_blur.gd
   camera/    race_camera.gd   chase cam (speed-based FOV) / cockpit / T-cam
-  ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, track_model_view.gd (3D circuit model for track select and loading), hud/ (timing card, delta, map, dash, electronics, start lights)
+  ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, track_model_view.gd (3D circuit model for track select and loading), hud/ (timing card, delta, map, dash, tyres, electronics, wheel screen, start lights)
+             pause_menu.gd, controller_setup.gd (F3), gamepad_bindings_panel.gd, touch_controls.gd (iPad)
   menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd
-  resources/ car_setup.gd, input_settings.gd (custom Resource classes)
+  resources/ custom Resource classes: car_definition.gd, car_setup.gd, tyre_compound.gd, track_definition.gd, input_settings.gd, gamepad_bindings.gd, wheel_profile.gd …
 resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/, shaders/
 assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds)
 tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py
 ui/          hud.tscn, fonts/
-tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn (on/off keyboard-style driver), lap_records_check.gd, trackside_check.tscn (nothing placed on the road; needs a renderer, not --headless)
+tests/       headless autopilot laps and checks, see Headless tests
+docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README screenshots)
 ```
 
 ## Design notes
@@ -255,9 +293,9 @@ tests/       smoke_test.tscn (headless autopilot lap), keyboard_drive_test.tscn 
 - Surface detection: the collider's `surface` metadata (asphalt / kerb / runoff / grass) sets grip, rolling resistance and a speed cap (about 140 km/h on grass).
 - Downforce and drag scale with v²; front / rear downforce split is adjustable.
 - `drag_coef` and rolling resistance are the only things that limit top speed: the car body replaces Godot's default linear damping (0.1) with 0, otherwise it acts as hidden extra drag and costs about 80 km/h.
-- All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` (APEX GP-1) and one setup per car.
+- All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` (Red Bull RB22) and one setup per car.
 
-**Track**: `track.gd` is a `@tool` script, so the track is visible in the editor. The Path3D curve is built from `control_points` with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left), and you can drag the curve points in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. At runtime the CSG is baked into a static mesh plus collision.
+**Track**: `track.gd` is a `@tool` script, so the track is visible in the editor. The Path3D curve is built from `control_points` with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left), and you can drag the curve points in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. The road and run-off are generated meshes with matching collision that follow the elevation and banking.
 
 **Performance / latency**
 - 120 Hz physics with physics interpolation. The camera reads the interpolated transform in `_process`, so it stays smooth on high refresh rate displays.
@@ -284,6 +322,32 @@ godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine 
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
 godot --headless res://tests/track_model_check.tscn   # 3D circuit model: every track builds, signs not hiding the road, framing, loading fill
 godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
+godot --headless res://tests/pause_menu_check.tscn   # pause menu: keyboard, gamepad, clicks, restart, back to menu
+godot --headless res://tests/gamepad_bindings_check.tscn   # remapping: assign, swap, save, triggers as buttons
+godot --headless res://tests/cockpit_view_check.tscn   # steering wheel split out and turning the right way, eye point, camera cycle
+godot --headless res://tests/graphics_check.tscn   # quality levels: switch, save, automatic step-down
+godot --headless -s res://tests/steer_assembly_check.gd   # front wheel assemblies steer, wheels roll without wobble
+```
+
+This one needs a real renderer, because the headless one does not keep object positions:
+
+```bash
+xvfb-run godot --rendering-driver opengl3 --rendering-method gl_compatibility res://tests/trackside_check.tscn   # nothing placed on the road
 ```
 
 On 4.8 the autopilot completes a valid timed lap on all 25 circuits.
+
+## Credits
+
+Full list with links: [CREDITS.md](CREDITS.md) and [assets/CREDITS-environment.md](assets/CREDITS-environment.md).
+
+| What | Source | Licence |
+| --- | --- | --- |
+| Car models (RB22, SF-26, W17, R26) | Dave Love, Sketchfab | CC BY 4.0 |
+| Tyre sidewall textures | zordew, Sketchfab | CC BY 4.0 |
+| Circuit centrelines | bacinger/f1-circuits | MIT |
+| Elevation data | AWS Terrain Tiles | Public DEM data |
+| Surface textures and skies | Poly Haven, ambientCG | CC0 |
+| Fonts | Saira, JetBrains Mono | SIL OFL |
+
+This is an unofficial personal prototype, not affiliated with Formula 1 or any team. Team, car and sponsor names and liveries belong to their owners and are not covered by the licences above.
