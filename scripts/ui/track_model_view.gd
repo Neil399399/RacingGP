@@ -1,7 +1,8 @@
 class_name TrackModelView
 extends SubViewportContainer
-## 3D 賽道沙盤（選擇賽道、Loading 共用）：斜俯視的立體賽道，依 S1 / S2 / S3 上色，
-## 周圍有看台、緩衝區、分段立牌與街道底圖。
+## 3D 賽道沙盤（選擇賽道、Loading 共用）：低角度的立體賽道，依 S1 / S2 / S3 上色。
+## 路面往下垂出發光光牆，牆越高代表路面越高，並標出最高 / 最低點；
+## 周圍有看台、分段立牌與街道底圖。
 ##
 ## - 只用 TrackDefinition 的中心線 / 高度資料即時產生，25 條賽道都不需要另外做模型。
 ## - 自己的 SubViewport + World3D，不會跟比賽場景共用燈光 / 攝影機。
@@ -23,29 +24,29 @@ var progress := 1.0:
 		progress = clampf(v, 0.0, 1.0)
 		_ribbon_mat.set_shader_parameter(&"progress", progress)
 		_glow_mat.set_shader_parameter(&"progress", progress)
+		_curtain_mat.set_shader_parameter(&"progress", progress)
 
 ## 模型大小：賽道最長邊縮放成這麼多單位
 const MODEL_SIZE := 10.0
 const SAMPLES := 480
 const ROAD_HALF := 0.085
 const GLOW_HALF := 0.34
-const ROAD_Y := 0.05
+## 最低點的光牆高度
+const BASE_Y := 0.22
 ## 高低差放大倍率與上限（單位）：照實際比例幾乎看不出起伏
-const HEIGHT_SCALE := 2.5
-const HEIGHT_MAX := 0.95
+const HEIGHT_SCALE := 5.0
+const HEIGHT_MAX := 1.7
 const FOV := 30.0
-const PITCH := deg_to_rad(47.0)
+const PITCH := deg_to_rad(25.0)
 const SWAY := deg_to_rad(14.0)
 const SWAY_PERIOD := 26.0
 const REVEAL_TIME := 1.3
 const RESUME_DELAY := 2.5
 const SIGN_SIZE := Vector3(2.1, 0.1, 0.52)
 
-const STAND_COLOR := Color("4a2a4d")
-const STAND_BASE_COLOR := Color("241a35")
+const STAND_COLOR := Color("633a66")
 const SIGN_COLOR := Color("1a1c3d")
-const RUNOFF_COLOR := Color("4d7f96")
-const SKIRT_COLOR := Color("1c3557")
+const POLE_COLOR := Color("4a5680")
 const SCENERY_COLOR := Color("1b3150")
 
 var viewport: SubViewport
@@ -54,16 +55,23 @@ var _def: TrackDefinition
 var _model: Node3D
 var _ribbon_mat := ShaderMaterial.new()
 var _glow_mat := ShaderMaterial.new()
+var _curtain_mat := ShaderMaterial.new()
 var _floor_mat := ShaderMaterial.new()
 var _signs: Array[Node3D] = []
 var _sign_labels: Array[Label3D] = []
 var _start_label: Label3D
+## 行駛方向是否與文字方向相同（決定箭頭朝哪邊）
+var _start_forward := true
 
 # 模型座標的中心線取樣（等距、閉合）
 var _pts := PackedVector3Array()
 var _rights := PackedVector3Array()
 var _fit_points := PackedVector3Array()
 var _stand_points := PackedVector3Array()
+## 立牌要避開的畫面範圍（鏡頭座標：x 向右、y 向上）
+var _taken: Array[Rect2] = []
+## 實際高低差（公尺）
+var _relief_m := 0.0
 
 var _yaw := 0.0
 var _sway_t := 0.0
@@ -79,8 +87,9 @@ func _init() -> void:
 	stretch = true
 	_ribbon_mat.shader = load("res://resources/shaders/track_model_ribbon.gdshader")
 	_glow_mat.shader = load("res://resources/shaders/track_model_glow.gdshader")
+	_curtain_mat.shader = load("res://resources/shaders/track_model_curtain.gdshader")
 	_floor_mat.shader = load("res://resources/shaders/track_model_floor.gdshader")
-	for m: ShaderMaterial in [_ribbon_mat, _glow_mat]:
+	for m: ShaderMaterial in [_ribbon_mat, _glow_mat, _curtain_mat]:
 		for s in 3:
 			m.set_shader_parameter("sector_%d" % (s + 1), UiStyle.SECTOR_COLORS[s])
 
@@ -166,26 +175,28 @@ func _rebuild() -> void:
 	_pts.clear()
 	_fit_points.clear()
 	_stand_points.clear()
+	_taken.clear()
 	if _def == null or _def.points.size() < 3:
 		return
 	_sample_centerline()
 	for i in range(0, SAMPLES, 6):
 		_fit_points.append(_pts[i])
+		_fit_points.append(Vector3(_pts[i].x, 0.0, _pts[i].z))
 	_yaw = _best_yaw()
 	_sway_t = 0.0
 	_idle = RESUME_DELAY
 	_build_road()
-	_build_runoff()
 	_build_stands()
 	_build_start()
 	_build_scenery()
+	_build_height_marks()
 	_build_signs()
 	_apply_language()
 	_floor_mat.set_shader_parameter(&"street_scale", 0.75 if _def.style == TrackDefinition.Style.CITY else 0.42)
 	_floor_mat.set_shader_parameter(&"seed", Vector2(_def.env_seed % 97, _def.env_seed % 89))
 	_dist = 20.0
 	_shift = Vector2.ZERO
-	_update_camera(12)
+	_update_camera(24)
 	if reveal:
 		_reveal_t = 0.0
 		_pulse = 0.0
@@ -221,20 +232,22 @@ func _sample_centerline() -> void:
 		mx = mx.max(p)
 		h_min = minf(h_min, h)
 		h_max = maxf(h_max, h)
+	_relief_m = h_max - h_min
 	var ext := mx - mn
 	var s := MODEL_SIZE / maxf(ext.x, ext.y)
 	var hs := minf(s * HEIGHT_SCALE, HEIGHT_MAX / maxf(h_max - h_min, 0.01))
 	var mid := (mn + mx) * 0.5
 	for i in SAMPLES:
 		var q := (flat[i] - mid) * s
-		_pts.append(Vector3(q.x, ROAD_Y + (heights[i] - h_min) * hs, q.y))
+		_pts.append(Vector3(q.x, BASE_Y + (heights[i] - h_min) * hs, q.y))
 	_rights.resize(SAMPLES)
 	for i in SAMPLES:
 		var d := _pts[(i + 1) % SAMPLES] - _pts[(i - 1 + SAMPLES) % SAMPLES]
 		_rights[i] = Vector3(-d.z, 0.0, d.x).normalized()
 
 
-## 選一個讓賽道在 focus 內看起來最大的方位；差不多大時，起終點線朝向鏡頭的優先。
+## 選一個讓賽道在 focus 內看起來最大的方位；避免從賽道長軸的一端看過去（遠的那頭會擠成一團），
+## 差不多時，起終點線朝向鏡頭的優先。
 func _best_yaw() -> float:
 	var best := 0.0
 	var best_score := INF
@@ -243,7 +256,14 @@ func _best_yaw() -> float:
 		_dist = 20.0
 		_shift = Vector2.ZERO
 		_fit(yaw, 5)
-		var score := _dist * (1.0 - 0.05 * signf(_pts[0].x * sin(yaw) + _pts[0].z * cos(yaw)))
+		var toward := Vector3(sin(yaw), 0, cos(yaw))
+		var near := -INF
+		var far := INF
+		for i in range(0, SAMPLES, 6):
+			var d := _pts[i].dot(toward)
+			near = maxf(near, d)
+			far = minf(far, d)
+		var score := _dist * (1.0 + 0.06 * (near - far)) * (1.0 - 0.1 * _pts[0].dot(toward) / maxf(near, 0.1))
 		if score < best_score:
 			best_score = score
 			best = yaw
@@ -268,9 +288,9 @@ func _build_road() -> void:
 	road.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var glow := SurfaceTool.new()
 	glow.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var skirt := SurfaceTool.new()
-	skirt.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# 從別段賽道上方跨過的地方（例如鈴鹿的 8 字交叉）不做側牆，留出橋洞
+	var curtain := SurfaceTool.new()
+	curtain.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# 從別段賽道上方跨過的地方（例如鈴鹿的 8 字交叉）不做光牆，留出橋洞
 	var bridge := PackedByteArray()
 	bridge.resize(SAMPLES)
 	for i in SAMPLES:
@@ -289,13 +309,17 @@ func _build_road() -> void:
 		_strip(glow, i, j, u0, u1, GLOW_HALF, 0.012)
 		if bridge[i] or bridge[j]:
 			continue
-		for side: float in [-1.0, 1.0]:
-			var a := _pts[i] + _rights[i] * side * ROAD_HALF
-			var b := _pts[j] + _rights[j] * side * ROAD_HALF
-			var out := _rights[i] * side
-			_tri(skirt, a, b, Vector3(b.x, 0, b.z), out)
-			_tri(skirt, a, Vector3(b.x, 0, b.z), Vector3(a.x, 0, a.z), out)
-	_add_mesh("Skirt", skirt.commit(), _flat_material(SKIRT_COLOR))
+		var a := _pts[i]
+		var b := _pts[j]
+		var a0 := Vector3(a.x, 0, a.z)
+		var b0 := Vector3(b.x, 0, b.z)
+		# UV = (一圈比例, 離地高度)，UV2.x = 該處路面高度
+		for v: Array in [[a, u0, a.y], [b, u1, b.y], [b0, u1, b.y], [a, u0, a.y], [b0, u1, b.y], [a0, u0, a.y]]:
+			var pos: Vector3 = v[0]
+			curtain.set_uv(Vector2(v[1], pos.y))
+			curtain.set_uv2(Vector2(v[2], 0))
+			curtain.add_vertex(pos)
+	_add_mesh("Curtain", curtain.commit(), _curtain_mat)
 	_add_mesh("Road", road.commit(), _ribbon_mat)
 	_add_mesh("Glow", glow.commit(), _glow_mat)
 
@@ -341,48 +365,14 @@ func _turn(i: int, half := 5) -> float:
 	return Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))
 
 
-## 彎道外側的淺色緩衝區：從路邊往外斜降到地面。
-func _build_runoff() -> void:
-	var width := PackedFloat32Array()
-	for i in SAMPLES:
-		width.append(clampf(_turn(i) * 0.55, -0.55, 0.55))
-	width = Track._smooth_loop(width, 5.0)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var outer := PackedVector3Array()
-	for i in SAMPLES:
-		var w := width[i]
-		var p := _pts[i]
-		if absf(w) > 0.06:
-			p = _pts[i] - _rights[i] * (signf(w) * ROAD_HALF + w)
-			# 旁邊就是另一段賽道時不要蓋過去
-			if _clearance(p, i, 24) < ROAD_HALF * 1.6 + absf(w) * 0.5:
-				p = _pts[i]
-		p.y = 0.012 if p != _pts[i] else _pts[i].y - 0.01
-		outer.append(p)
-	for i in SAMPLES:
-		var j := (i + 1) % SAMPLES
-		if signf(width[i]) != signf(width[j]):
-			continue
-		var low := Vector3.DOWN * 0.01
-		var a := _pts[i] + low
-		var b := _pts[j] + low
-		_tri(st, a, b, outer[j], Vector3.UP)
-		_tri(st, a, outer[j], outer[i], Vector3.UP)
-	for i in range(0, SAMPLES, 4):
-		if outer[i].distance_to(_pts[i]) > 0.2:
-			_fit_points.append(outer[i])
-	_add_mesh("Runoff", st.commit(), _flat_material(RUNOFF_COLOR))
-
-
-## 看台：起終點直線兩側 + 幾個大彎外側，一格一格的斜頂小屋沿賽道排列。
+## 看台：起終點直線旁 + 幾個大彎前，與路面同高、用細柱撐到地面。
+## 鏡頭低，放在靠鏡頭那一側會擋住路面，所以一律放在賽道後方。
 func _build_stands() -> void:
 	var xforms: Array[Transform3D] = []
-	var bases: Array[Transform3D] = []
-	for side: float in [-1.0, 1.0]:
-		_stand_row(-20, 14, side, xforms, bases)
+	var legs: Array[Transform3D] = []
+	_stand_row(-20, 14, xforms, legs)
 	var used: Array[int] = [0]
-	for k in 5:
+	for k in 6:
 		var best := -1
 		var best_turn := 0.12
 		for i in range(0, SAMPLES, 4):
@@ -394,29 +384,30 @@ func _build_stands() -> void:
 		if best < 0:
 			break
 		used.append(best)
-		# 放在彎前的外側，不擋住彎道本身
-		_stand_row(best - 26, best - 8, -signf(_turn(best, 8)), xforms, bases)
+		_stand_row(best - 28, best - 8, xforms, legs)
 	_add_multimesh("Stands", _stand_mesh(), xforms, STAND_COLOR)
-	var box := BoxMesh.new()
-	_add_multimesh("StandBases", box, bases, STAND_BASE_COLOR)
+	_add_multimesh("StandLegs", BoxMesh.new(), legs, POLE_COLOR)
 
 
-func _stand_row(from: int, to: int, side: float, xforms: Array[Transform3D], bases: Array[Transform3D]) -> void:
+func _stand_row(from: int, to: int, xforms: Array[Transform3D], legs: Array[Transform3D]) -> void:
+	var mid := posmod((from + to) / 2, SAMPLES)
+	var side := -1.0 if _rights[mid].dot(Vector3(sin(_yaw), 0, cos(_yaw))) > 0.0 else 1.0
 	# 沿賽道每 0.17 單位一格
 	var last := Vector3(INF, 0, 0)
 	for i in range(from, to):
 		var k := posmod(i, SAMPLES)
 		var out := _rights[k] * side
-		var p := _pts[k] + out * 0.42
-		if p.distance_to(last) < 0.17:
-			continue
-		if _clearance(p) < 0.33:
+		var p := _pts[k] + out * 0.36
+		if p.distance_to(last) < 0.17 or _clearance(p) < 0.28:
 			continue
 		last = p
 		_stand_points.append(p)
 		var b := Basis(out.cross(Vector3.UP), Vector3.UP, -out)
 		xforms.append(Transform3D(b, p))
-		bases.append(Transform3D(b.scaled_local(Vector3(0.16, p.y, 0.3)), Vector3(p.x, p.y * 0.5, p.z)))
+		if xforms.size() % 2 == 0:
+			for z: float in [-0.12, 0.12]:
+				var at := p - out * z
+				legs.append(Transform3D(Basis.from_scale(Vector3(0.014, p.y, 0.014)), Vector3(at.x, p.y * 0.5, at.z)))
 
 
 ## 一格看台：前低後高、屋頂前緣翹起。+Z 朝賽道。
@@ -441,7 +432,7 @@ func _stand_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-## 起終點：橫跨路面的白線、行駛方向箭頭與地面文字。
+## 起終點：橫跨路面的白線，以及標示行駛方向的文字。
 func _build_start() -> void:
 	var dir := Vector3.UP.cross(_rights[0])
 	var p := _pts[0]
@@ -453,11 +444,12 @@ func _build_start() -> void:
 	line.transform = Transform3D(Basis(_rights[0], Vector3.UP, -dir), p + Vector3.UP * 0.02)
 	_model.add_child(line)
 
-	# 文字放在看台後面比較空的那一側；兩側都放不下就只留白線
+	# 文字放在靠鏡頭那一側的地面（另一側會被光牆擋住）；放不下就只留白線
+	var front := 1.0 if _rights[0].dot(Vector3(sin(_yaw), 0, cos(_yaw))) > 0.0 else -1.0
 	var at := Vector3.ZERO
 	var room := 0.0
-	for lateral: float in [0.86, -0.86, 1.2, -1.2]:
-		var q := p + _rights[0] * lateral
+	for lateral: float in [0.86, 1.2]:
+		var q := p + _rights[0] * lateral * front
 		var clear := INF
 		for e: float in [-1.0, -0.5, 0.0, 0.5, 1.0, 1.5]:
 			clear = minf(clear, _clearance(q + dir * e))
@@ -467,6 +459,8 @@ func _build_start() -> void:
 	if room < 0.35:
 		return
 	at.y = 0.03
+	_take(at, Vector2(1.5, 0.3))
+	_fit_points.append(at)
 	_start_label = Label3D.new()
 	_start_label.font = UiStyle.mono()
 	_start_label.font_size = 40
@@ -477,20 +471,11 @@ func _build_start() -> void:
 	# 文字沿直線方向，但要讓鏡頭看起來是正的
 	var cam_right := Vector3(cos(_yaw), 0, -sin(_yaw))
 	var text_right := dir if dir.dot(cam_right) >= 0.0 else -dir
-	_start_label.transform = Transform3D(Basis(text_right, Vector3.UP.cross(text_right), Vector3.UP), at)
+	_start_forward = text_right == dir
+	# 往鏡頭方向立起一些，低角度才看得清楚
+	var flat := Basis(text_right, Vector3.UP.cross(text_right), Vector3.UP)
+	_start_label.transform = Transform3D(Basis(text_right, deg_to_rad(40.0)) * flat, at + Vector3.UP * 0.15)
 	_model.add_child(_start_label)
-
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var w := 0.1
-	for k in 3:
-		var tip := at + dir * (1.4 + k * 0.11)
-		for s: float in [-1.0, 1.0]:
-			var back := tip - dir * w + _rights[0] * s * w
-			var thick := -dir * 0.055
-			for v: Vector3 in [tip, back, back + thick, tip, back + thick, tip + thick]:
-				st.add_vertex(v)
-	_add_mesh("Chevrons", st.commit(), _unshaded(UiStyle.TEXT))
 
 
 ## 遠離賽道的小樹 / 樓房，讓底座不會太空。
@@ -503,7 +488,7 @@ func _build_scenery() -> void:
 	var xforms: Array[Transform3D] = []
 	for k in 90:
 		var p := Vector3(rng.randf_range(-6.5, 6.5), 0, rng.randf_range(-6.5, 6.5))
-		if _clearance(p) < 0.85:
+		if _clearance(p) < 0.85 or (_start_label and _start_label.position.distance_to(p) < 1.8):
 			continue
 		var h := rng.randf_range(0.1, 0.42) if city else rng.randf_range(0.14, 0.24)
 		var w := rng.randf_range(0.14, 0.26) if city else h * 0.5
@@ -523,34 +508,97 @@ func _build_scenery() -> void:
 	_add_multimesh("Scenery", mesh, xforms, SCENERY_COLOR)
 
 
-## 三塊分段立牌：各自放在該分段旁邊、離賽道與其他立牌都夠遠的位置。
+## 最高 / 最低點的標示：與最低點的實際高度差（公尺）。平坦賽道不標。
+func _build_height_marks() -> void:
+	if _relief_m < 1.0:
+		return
+	var hi := 0
+	var lo := 0
+	for i in SAMPLES:
+		if _pts[i].y > _pts[hi].y:
+			hi = i
+		if _pts[i].y < _pts[lo].y:
+			lo = i
+	for k: Array in [[hi, "▲ +%d m" % roundi(_relief_m)], [lo, "▼ 0 m"]]:
+		var p := _pts[k[0]]
+		_pole(p, 0.62, UiStyle.TEXT)
+		var top := p + Vector3.UP * 0.76
+		var l := Label3D.new()
+		l.text = k[1]
+		l.font = UiStyle.mono()
+		l.font_size = 48
+		l.outline_size = 12
+		l.outline_modulate = Color(UiStyle.BG, 0.8)
+		l.pixel_size = 0.0052
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.position = top
+		_model.add_child(l)
+		_take(top, Vector2(0.65, 0.16))
+		_fit_points.append(top + Vector3.UP * 0.15)
+
+
+## 從 from 往上 height 的細柱。
+func _pole(from: Vector3, height: float, color: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.018, height, 0.018)
+	mi.mesh = box
+	mi.material_override = _unshaded(color)
+	mi.position = from + Vector3.UP * height * 0.5
+	_model.add_child(mi)
+
+
+## 世界座標 → 初始方位的鏡頭座標（忽略透視，只用來估計誰擋住誰）。
+func _to_view(p: Vector3) -> Vector2:
+	var v := (Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -PITCH)).transposed() * p
+	return Vector2(v.x, v.y)
+
+
+func _take(at: Vector3, half: Vector2) -> void:
+	_taken.append(Rect2(_to_view(at) - half, half * 2.0))
+
+
+## 三塊分段立牌：放在該分段旁邊，選畫面上最不會擋到賽道、看台和其他文字的位置。
 func _build_signs() -> void:
-	var cam_right := Vector3(cos(_yaw), 0, -sin(_yaw))
-	var placed: Array[Vector3] = []
-	if _start_label:
-		placed.append(_start_label.position)
+	var solid := PackedVector2Array()
+	for i in range(0, SAMPLES, 3):
+		solid.append(_to_view(_pts[i]))
+	for p in _stand_points:
+		solid.append(_to_view(p + Vector3.UP * 0.15))
+	# 光牆也盡量不要擋到，但比路面不重要
+	var walls := PackedVector2Array()
+	for i in range(0, SAMPLES, 3):
+		walls.append(_to_view(_pts[i] * Vector3(1.0, 0.45, 1.0)))
+	var half := Vector2(SIGN_SIZE.x * 0.5 + 0.1, 0.36)
 	for s in 3:
 		var best := Vector3.ZERO
-		var best_score := -INF
+		var best_cost := INF
 		for f in range(1, 12):
 			var i := int(SAMPLES * (s + f / 12.0) / 3.0)
-			for lateral: float in [-1.5, -1.0, 1.0, 1.5]:
-				var p := _pts[i] + _rights[i] * lateral
-				p.y = 0.0
-				var clear := INF
-				for e: float in [-0.9, -0.3, 0.3, 0.9]:
-					var q := p + cam_right * e
-					clear = minf(clear, _clearance(q))
-					for sp in _stand_points:
-						clear = minf(clear, Vector2(q.x - sp.x, q.z - sp.z).length() - 0.1)
-				# 空間夠就好；其次靠近分段中間、不要離模型中心太遠
-				var score := minf(clear, 0.7) * 10.0 - absf(f - 6) * 0.12 - p.length() * 0.15
-				for o in placed:
-					score -= maxf(0.0, 2.3 - o.distance_to(p)) * 4.0
-				if score > best_score:
-					best_score = score
-					best = p
-		placed.append(best)
+			for lateral: float in [-2.2, -1.6, -1.0, -0.5, 0.5, 1.0, 1.6, 2.2]:
+				for lift: float in [0.1, 0.7]:
+					var p := _pts[i] + _rights[i] * lateral + Vector3.UP * lift
+					var area := Rect2(_to_view(p) - half, half * 2.0)
+					var cost := absf(f - 6) * 0.1 + absf(lateral) * 0.5 + lift * 0.5
+					for q in solid:
+						if area.has_point(q):
+							cost += 1.0
+					for q in walls:
+						if area.has_point(q):
+							cost += 0.4
+					for t in _taken:
+						if area.intersects(t):
+							cost += 8.0
+					if cost < best_cost:
+						best_cost = cost
+						best = p
+		_take(best, half)
+		var right := Vector3(cos(_yaw), 0, -sin(_yaw))
+		for e: float in [-0.8, 0.8]:
+			var foot := best + right * e
+			foot.y = 0.0
+			_pole(foot, best.y, POLE_COLOR)
 		_add_sign(s, best)
 
 
@@ -560,8 +608,7 @@ func _add_sign(s: int, at: Vector3) -> void:
 	pivot.rotation.y = _yaw
 	_model.add_child(pivot)
 	var tilt := Node3D.new()
-	tilt.position.y = 0.24
-	tilt.rotation.x = deg_to_rad(32.0)
+	tilt.rotation.x = deg_to_rad(48.0)
 	pivot.add_child(tilt)
 	var slab := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -597,7 +644,8 @@ func _apply_language() -> void:
 	for s in _sign_labels.size():
 		_sign_labels[s].text = I18n.f("SECTOR %d", s + 1)
 	if _start_label:
-		_start_label.text = I18n.t("START / FINISH")
+		var words := I18n.t("START / FINISH")
+		_start_label.text = words + "  >>>" if _start_forward else "<<<  " + words
 
 
 func _add_mesh(node_name: String, mesh: Mesh, mat: Material) -> void:

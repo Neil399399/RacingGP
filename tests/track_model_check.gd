@@ -1,7 +1,7 @@
 extends Node
 ## 3D 賽道沙盤檢查：
 ##   godot --headless res://tests/track_model_check.tscn
-## 每條賽道都能產生模型、三塊分段立牌不壓到賽道、整條賽道取景在 focus 內，
+## 每條賽道都能產生模型、分段立牌不擋住賽道與其他文字、整條賽道取景在 focus 內，
 ## 並檢查選單與 Loading 畫面有接上（Loading 的填色比例 = 載入百分比）。
 
 var _failed := 0
@@ -18,12 +18,16 @@ func _ready() -> void:
 		view.set_track(def)
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0
 		_check(view._signs.size() == 3, "%s: three sector signs" % def.id)
-		var worst := INF
-		for s in view._signs:
-			var r := s.basis.x * TrackModelView.SIGN_SIZE.x * 0.5
-			for f: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
-				worst = minf(worst, view._clearance(s.position + r * f))
-		_check(worst > TrackModelView.ROAD_HALF, "%s: signs clear of the road (%.2f), built in %.0f ms" % [def.id, worst, ms])
+		var overlaps := 0
+		for a in view._taken.size():
+			for b in a:
+				overlaps += int(view._taken[a].intersects(view._taken[b]) and a >= view._taken.size() - 3)
+		var hidden := 0
+		for r in view._taken.slice(-3):
+			for p in view._pts:
+				hidden += int(r.has_point(view._to_view(p)))
+		_check(overlaps == 0, "%s: signs do not overlap other text (%d), built in %.0f ms" % [def.id, overlaps, ms])
+		_check(hidden < 24, "%s: signs hide under 5%% of the lap (%d of 480)" % [def.id, hidden])
 		_check(_framed(view), "%s: whole circuit in frame" % def.id)
 	view.queue_free()
 
