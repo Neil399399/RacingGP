@@ -8,6 +8,8 @@ do not need a Mac to produce them.
 
 - **Any push to `master`, or a manual run** (Actions → *Apple builds (macOS + iPad)* → *Run workflow*):
   open the finished run and download the `RacingGP-<version>-apple` artifact (a zip containing both files).
+  Imported textures are cached between runs, so only the first run and runs with changed assets spend
+  minutes importing. A newer push to the same branch cancels the older unfinished run.
 - **A release**: push a tag such as `v0.2.0`. The same files are attached to the GitHub Release of that tag.
 
 | File | For |

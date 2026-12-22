@@ -19,6 +19,12 @@ on:
 permissions:
   contents: write
 
+# macOS runners are scarce: a newer commit on the same branch or pull request replaces the older run
+# instead of queueing behind it. Release tags are never cancelled.
+concurrency:
+  group: apple-builds-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 env:
   GODOT_VERSION: "4.8"
   GODOT_RELEASE: "4.8-stable"
@@ -71,10 +77,31 @@ jobs:
           sed -i '' -e "s/^application\/short_version=.*/application\/short_version=\"$v\"/" \
                     -e "s/^application\/version=.*/application\/version=\"${GITHUB_RUN_NUMBER}\"/" export_presets.cfg
 
+      # Compressing every texture takes 8 to 11 minutes on this runner. Godot compares checksums, so with
+      # the previous results in place it only reimports assets that changed.
+      - name: Restore imported assets
+        id: import-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot/imported
+          key: imported-${{ env.GODOT_RELEASE }}-macos-${{ hashFiles('assets/**', 'icon.svg', '**/*.import', 'project.godot') }}
+          restore-keys: imported-${{ env.GODOT_RELEASE }}-macos-
+
       - name: Import project
+        id: import
         run: |
           echo "GODOT=$HOME/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
-          "$HOME/godot/Godot.app/Contents/MacOS/Godot" --headless --import || true
+          if "$HOME/godot/Godot.app/Contents/MacOS/Godot" --headless --import; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Saved right away, so a later failure or a cancelled run does not lose the work.
+      - name: Save imported assets
+        if: steps.import.outputs.complete == 'true' && steps.import-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .godot/imported
+          key: ${{ steps.import-cache.outputs.cache-primary-key }}
 
       - name: Export macOS app
         run: |
@@ -127,6 +154,7 @@ jobs:
           name: RacingGP-${{ steps.ver.outputs.version }}-apple
           path: dist/*
           if-no-files-found: error
+          compression-level: 0 # .dmg and .ipa are already compressed
 
       - name: Attach to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
