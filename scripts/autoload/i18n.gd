@@ -82,6 +82,7 @@ const ZH := {
 	"AUTO": "自排",
 	"MANUAL": "手排",
 	"CHASE": "追尾",
+	"COCKPIT": "駕駛艙",
 	"T-CAM": "T-CAM",
 	"GRASS · LOW GRIP": "草地 · 抓地力低",
 	"SAND · LOW GRIP": "沙地 · 抓地力低",

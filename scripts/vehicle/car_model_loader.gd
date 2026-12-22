@@ -11,6 +11,7 @@ extends Node3D
 ##   依前後左右切成四份，各自跟著懸吊上下、轉向、滾動。
 ## - 前輪的立柱、煞車導風罩、卡鉗等跟車身共用材質，所以改用位置判斷：整個
 ##   三角形落在輪子圓柱（含往內一點）裡的就切出來，跟輪子一起轉向，但不滾動。
+## - 方向盤：交給 CockpitRig 跟著轉向旋轉，並把 CockpitMount 移到車手眼睛的位置。
 
 ## 預設模型（race 沒指定車款時使用）
 @export_file("*.glb", "*.gltf", "*.tscn", "*.scn") var model_path := "res://assets/cars/2026_redbull_rb22/scene.gltf"
@@ -36,6 +37,8 @@ const STEERED_SLOTS := ["WheelFL", "WheelFR"]
 
 var model: Node3D
 var _car: Node3D
+var cockpit: CockpitRig
+var _default_eye := Vector3.ZERO   ## 方塊車身的眼睛位置
 var _wheels: Array[Dictionary] = []   ## {pivot, roll, node, spin, rest_center, axle}
 var _requested := false
 var _tyre: TyreCompound
@@ -44,6 +47,9 @@ var _tyre_materials: Array[ShaderMaterial] = []
 
 func _ready() -> void:
 	_car = get_parent() as Node3D
+	var mount := _cockpit_mount()
+	if mount:
+		_default_eye = mount.position
 	# 等 race 有機會指定車款；沒人指定就載入預設模型
 	_load_default.call_deferred()
 
@@ -73,6 +79,9 @@ func load_model(path: String, yaw_degrees := 0.0) -> bool:
 	_fit_model(yaw_degrees)
 	if animate_wheels:
 		_split_wheels()
+	cockpit = CockpitRig.build(model, self)
+	if cockpit:
+		_set_eye(transform * cockpit.eye_position())
 	_set_proxy_visible(false)
 	return true
 
@@ -88,10 +97,24 @@ func _clear() -> void:
 	for w in _wheels:
 		(w.pivot as Node).queue_free()
 	_wheels.clear()
+	if cockpit:
+		cockpit.queue_free()
+		cockpit = null
+	_set_eye(_default_eye)
 	if model:
 		remove_child(model)
 		model.queue_free()
 		model = null
+
+
+func _cockpit_mount() -> Node3D:
+	return _car.get_node_or_null(^"CockpitMount") as Node3D if _car else null
+
+
+func _set_eye(p: Vector3) -> void:
+	var mount := _cockpit_mount()
+	if mount:
+		mount.position = p
 
 
 func _set_proxy_visible(v: bool) -> void:
@@ -374,9 +397,9 @@ func _carve_carriers(src: Array, xf: Transform3D, zones: Dictionary) -> Dictiona
 		if tris.is_empty():
 			continue
 		if key == "":
-			result[key] = _subset_arrays(src, verts, Basis.IDENTITY, tris)
+			result[key] = subset_arrays(src, verts, Basis.IDENTITY, tris)
 		else:
-			result[key] = _subset_arrays(src, pos, nbasis, tris)
+			result[key] = subset_arrays(src, pos, nbasis, tris)
 	return result
 
 
@@ -411,12 +434,12 @@ func _split_surface(src: Array, xf: Transform3D) -> Dictionary:
 	for slot in WHEEL_SLOTS:
 		var tris: PackedInt32Array = tri_lists[slot]
 		if not tris.is_empty():
-			result[slot] = _subset_arrays(src, pos, nbasis, tris)
+			result[slot] = subset_arrays(src, pos, nbasis, tris)
 	return result
 
 
 ## 只保留 tris 用到的頂點，重新編索引。
-func _subset_arrays(src: Array, pos: PackedVector3Array, nbasis: Basis, tris: PackedInt32Array) -> Array:
+static func subset_arrays(src: Array, pos: PackedVector3Array, nbasis: Basis, tris: PackedInt32Array) -> Array:
 	var remap := PackedInt32Array()
 	remap.resize(pos.size())
 	remap.fill(-1)
@@ -475,6 +498,8 @@ func _subset_arrays(src: Array, pos: PackedVector3Array, nbasis: Basis, tris: Pa
 
 
 func _process(_delta: float) -> void:
+	if cockpit and _car and "steer_angle" in _car:
+		cockpit.set_steer(_car.get("steer_angle"))
 	if _wheels.is_empty():
 		return
 	var rest := 0.3
