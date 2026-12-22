@@ -3,18 +3,20 @@
 
 Everything is generated from scratch: no recordings or third-party samples.
 
-    python3 tools/make_engine_sounds.py
+    python3 tools/make_engine_sounds.py [v6_deep|v6|v8|v10|v12]
 
 Engine loops (engine_on_<rpm>.wav / engine_off_<rpm>.wav)
-  A 90-degree V6 fires six times per cycle (two crank revolutions). Each loop is that pulse
-  train, filtered by the exhaust and bodywork as they would sound at <rpm>, on / off throttle.
+  Every cylinder fires once per cycle (two crank revolutions). Each loop is that pulse train,
+  filtered by the exhaust and bodywork as they would sound at <rpm>, on / off throttle.
   All loops hold the same number of engine cycles in the same number of samples and share one set
-  of phases, so the game can run them in lockstep at a single pitch (rpm / NOMINAL_RPM) and
-  crossfade between them without beating or cancellation.
-  NOMINAL_RPM, ANCHORS and the file names must match scripts/vehicle/engine_audio.gd.
+  of phases, so the game can run them in lockstep at a single pitch (rpm * PITCH / NOMINAL_RPM)
+  and crossfade between them without beating or cancellation.
+  NOMINAL_RPM, ANCHORS, the file names and the profile's "revs" (PITCH there) must match
+  scripts/vehicle/engine_audio.gd. The game uses DEFAULT_PROFILE.
 """
 import os
 import struct
+import sys
 
 import numpy as np
 
@@ -30,6 +32,7 @@ OVERSAMPLE = 4
 # revs: engine rpm heard at 1 rpm in the game (a V10 screams to ~18000 while the car's gearing
 #       keeps the 15000 rpm redline)
 # eq_on / eq_off: (centre Hz, width in octaves, gain dB); cutoff: high-frequency roll-off on / off
+DEFAULT_PROFILE = "v6_deep"
 PROFILES = {
     "v6": dict(
         revs=1.0, decay=0.00030, drive=1.5, noise=0.42,
@@ -164,7 +167,7 @@ def engine_loops(profile):
     return {k: x / peak * 0.95 for k, x in out.items()}
 
 
-def make_engine(profile="v6"):
+def make_engine(profile):
     for (rpm, on), x in engine_loops(profile).items():
         write_wav("engine_%s_%d" % ("on" if on else "off", rpm), x, loop=True)
 
@@ -237,8 +240,10 @@ def make_shots():
 
 
 if __name__ == "__main__":
+    chosen = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_PROFILE
     os.makedirs(OUT, exist_ok=True)
-    make_engine()
+    make_engine(chosen)
+    print("%s: PITCH in engine_audio.gd must be %.2f" % (chosen, PROFILES[chosen]["revs"]))
     make_whines()
     make_shots()
     print("wrote", len([f for f in os.listdir(OUT) if f.endswith(".wav")]), "files to", os.path.normpath(OUT))
