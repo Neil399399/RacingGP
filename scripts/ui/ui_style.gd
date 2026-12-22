@@ -19,7 +19,7 @@ const GOOD := Color("4db5ff")              ## 較快 / 油門
 const NORMAL := Color("e8ecf2")            ## 正常範圍：低轉速、工作胎溫
 const PURPLE := Color("b45cff")
 const YELLOW := Color("ffd400")
-const SECTOR_COLORS := [Color("ff7a1a"), Color("4db5ff"), Color("f5f7fa")]
+const SECTOR_COLORS := [Color("ff2a3c"), Color("2f80ff"), Color("ffd92e")]
 
 const DISPLAY_FONT_PATH := "res://ui/fonts/Saira-ExtraBoldItalic.ttf"
 const MONO_FONT_PATH := "res://ui/fonts/JetBrainsMono-Bold.ttf"
