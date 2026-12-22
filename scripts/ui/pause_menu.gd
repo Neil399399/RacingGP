@@ -23,6 +23,9 @@ const ITEMS := [
 	[&"main_menu_requested", "MAIN MENU", "BACKSPACE"],
 ]
 
+## 手把上也有快捷鍵的項目 -> 動作。
+const PAD_ACTIONS := {&"resume_requested": &"pause", &"reset_car_requested": &"reset_car"}
+
 var title: Label
 var info: Label
 var hint: Label
@@ -77,6 +80,7 @@ func _ready() -> void:
 	I18n.changed.connect(func(_l): _update_text())
 	Graphics.changed.connect(func(_q): _update_text())
 	InputSetup.device_changed.connect(func(_k): _update_text())
+	InputSetup.settings_changed.connect(_update_text)
 
 
 func _update_text() -> void:
@@ -88,11 +92,11 @@ func _update_text() -> void:
 		var it: Array = ITEMS[i]
 		var key: String = it[2]
 		if joy:
-			key = {&"resume_requested": "START"}.get(it[0], "")
+			key = InputSetup.gamepad_label(PAD_ACTIONS[it[0]]) if PAD_ACTIONS.has(it[0]) else ""
 		buttons[i].text = I18n.f(it[1], I18n.t(Graphics.quality_name())) if it[0] == &"graphics" else I18n.t(it[1])
 		(buttons[i] as MenuItemButton).key_label.text = key
 	if joy:
-		hint.text = I18n.t("D-PAD SELECT · A CONFIRM · B / START RESUME")
+		hint.text = I18n.f("D-PAD SELECT · A CONFIRM · B / %s RESUME", InputSetup.gamepad_label(&"pause"))
 	else:
 		hint.text = I18n.t("↑↓ SELECT · ENTER CONFIRM · ESC RESUME · CLICK OR TAP")
 

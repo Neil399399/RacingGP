@@ -7,7 +7,8 @@ extends Node
 ## - 方向盤（Logitech G923 / G29 / G920、Thrustmaster、Fanatec…）：沒有標準對應，
 ##   軸與按鍵編號依驅動而定，所以轉向 / 踏板直接讀原始軸值，再用 WheelProfile（校正結果）換算。
 ## 手把的按鍵綁定「只綁到手把裝置」，避免方向盤的踏板軸（放開時常是 ±1）被誤認成扳機或搖桿。
-## F3 在任何畫面都能開啟控制器設定（校正方向盤、轉向角度、震動）。
+## 手把按鍵可在 F3 → 手把按鍵 重新指定（GamepadBindings）；ACTIONS 裡的是預設值。
+## F3 在任何畫面都能開啟控制器設定（校正方向盤、轉向角度、震動、手把按鍵）。
 
 signal device_changed(kind: StringName)
 signal settings_changed
@@ -31,6 +32,10 @@ const WHEEL_NAME_HINTS := [
 ]
 
 const MAX_AXES := 10  # JOY_AXIS_MAX
+
+## 扳機 / 搖桿當按鈕用時的按下 / 放開門檻（有落差，停在中間不會抖動連按）。
+const AXIS_BUTTON_PRESS := 0.5
+const AXIS_BUTTON_RELEASE := 0.35
 
 ## 動作表：[動作, 死區種類(steer/pedal/button), 鍵盤, 手把按鍵, 手把軸 [[axis, 方向]]]
 const ACTIONS := [
@@ -65,6 +70,7 @@ const WHEEL_BUTTON_ACTIONS := [&"gear_up", &"gear_down", &"toggle_camera", &"res
 
 var settings: InputSettings
 var wheel_profile: WheelProfile
+var gamepad_bindings: GamepadBindings
 var last_device: StringName = KEYBOARD
 var last_joy_device := -1
 ## 目前使用的方向盤裝置編號，-1 = 沒有。
@@ -74,6 +80,8 @@ var _kinds := {}            ## device id -> JOYPAD / WHEEL
 var _axis_cache := {}       ## Vector2i(device, axis) -> float
 var _ui_joy_templates := {} ## ui_* 動作原本綁在「所有裝置」的手把事件
 var _overlay: Node
+var _axis_buttons := []      ## [動作, 裝置, 輸入]：綁在扳機 / 搖桿上的開關類動作
+var _axis_down := {}         ## [動作, 裝置] -> true，目前按著的
 
 
 func _enter_tree() -> void:
@@ -82,6 +90,7 @@ func _enter_tree() -> void:
 	if settings == null:
 		settings = InputSettings.new()
 	wheel_profile = WheelProfile.load_saved()
+	gamepad_bindings = GamepadBindings.new(_default_gamepad_bindings())
 	_capture_ui_templates()
 	_scan_joypads()
 	register_actions()
@@ -89,6 +98,8 @@ func _enter_tree() -> void:
 
 
 func register_actions() -> void:
+	_axis_buttons.clear()
+	_axis_down.clear()
 	for a in ACTIONS:
 		var action: StringName = a[0]
 		var dz := 0.5
@@ -97,7 +108,8 @@ func register_actions() -> void:
 				dz = settings.steer_deadzone
 			&"pedal":
 				dz = settings.pedal_deadzone
-		_define(action, dz, a[2], a[3], a[4])
+		var codes := gamepad_bindings.codes(action) if gamepad_bindings.has(action) else _codes_from_def(a)
+		_define(action, dz, a[2], codes, a[1] == &"button")
 	_rebind_ui_actions()
 
 
@@ -257,6 +269,66 @@ func stop_rumble() -> void:
 		Input.stop_joy_vibration(d)
 
 
+# --- 手把按鍵對應 -------------------------------------------------------------
+
+func _codes_from_def(a: Array) -> Array:
+	var codes := []
+	for axis_def in a[4]:
+		codes.append(GamepadBindings.axis_code(axis_def[0], axis_def[1]))
+	for button in a[3]:
+		codes.append(GamepadBindings.button_code(button))
+	return codes
+
+
+func _default_gamepad_bindings() -> Dictionary:
+	var remappable := GamepadBindings.ACTIONS.map(func(it): return it[0])
+	var out := {}
+	for a in ACTIONS:
+		if a[0] in remappable:
+			out[a[0]] = _codes_from_def(a)
+	return out
+
+
+## 改過 gamepad_bindings 後呼叫：存檔並更新 InputMap。
+func apply_gamepad_bindings() -> void:
+	gamepad_bindings.save()
+	register_actions()
+	settings_changed.emit()
+
+
+## 手把上某個動作的按鍵名稱（提示文字用），依最近使用的手把顯示 Xbox / PlayStation 名稱。
+func gamepad_label(action: StringName) -> String:
+	return gamepad_bindings.label(action, last_joy_device)
+
+
+## 油門綁在按鍵上（只有 0 / 1），要像鍵盤一樣漸進踩下。
+func is_gamepad_throttle_digital() -> bool:
+	return not gamepad_bindings.codes(&"accelerate").any(GamepadBindings.is_axis)
+
+
+## 類比軸每次數值變動都會送出事件，直接綁在開關類動作上會連續觸發（扣一次扳機升好幾檔），
+## 所以這些動作不進 InputMap，改在這裡偵測「扣下的瞬間」再送出一次動作事件。
+func _process(_delta: float) -> void:
+	for it in _axis_buttons:
+		var key := [it[0], it[1]]
+		var v := GamepadBindings.strength(it[1], it[2])
+		if _axis_down.has(key):
+			if v < AXIS_BUTTON_RELEASE:
+				_axis_down.erase(key)
+				_send_action(it[0], false)
+		elif v > AXIS_BUTTON_PRESS:
+			_axis_down[key] = true
+			if not is_controller_setup_open():
+				_send_action(it[0], true)
+
+
+func _send_action(action: StringName, pressed: bool) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = pressed
+	Input.parse_input_event(ev)
+
+
 # --- 死區 -------------------------------------------------------------------
 
 ## 執行期調整轉向死區（會同步更新 InputMap）。
@@ -336,7 +408,8 @@ func _is_wheel_activity(m: InputEventJoypadMotion, prev: float) -> bool:
 
 # --- InputMap ---------------------------------------------------------------
 
-func _gamepads() -> Array:
+## 目前連接的手把（不含方向盤）裝置編號。
+func gamepads() -> Array:
 	var out := []
 	for d in _kinds:
 		if _kinds[d] == JOYPAD:
@@ -344,7 +417,7 @@ func _gamepads() -> Array:
 	return out
 
 
-func _define(action: StringName, deadzone: float, keys: Array, buttons: Array, axes: Array) -> void:
+func _define(action: StringName, deadzone: float, keys: Array, joy_codes: Array, is_button: bool) -> void:
 	if InputMap.has_action(action):
 		InputMap.erase_action(action)
 	InputMap.add_action(action, deadzone)
@@ -353,18 +426,21 @@ func _define(action: StringName, deadzone: float, keys: Array, buttons: Array, a
 		ev.physical_keycode = key  # 用實體按鍵位置，非 QWERTY 鍵盤也能用 WASD
 		InputMap.action_add_event(action, ev)
 	# 手把：每支手把各綁一份（不綁 -1 = 所有裝置，避免方向盤誤觸）
-	for device in _gamepads():
-		for button in buttons:
-			var jb := InputEventJoypadButton.new()
-			jb.button_index = button
-			jb.device = device
-			InputMap.action_add_event(action, jb)
-		for axis_def in axes:
-			var jm := InputEventJoypadMotion.new()
-			jm.axis = axis_def[0]
-			jm.axis_value = axis_def[1]
-			jm.device = device
-			InputMap.action_add_event(action, jm)
+	for device in gamepads():
+		for code: String in joy_codes:
+			if not GamepadBindings.is_axis(code):
+				var jb := InputEventJoypadButton.new()
+				jb.button_index = GamepadBindings.index_of(code) as JoyButton
+				jb.device = device
+				InputMap.action_add_event(action, jb)
+			elif is_button:
+				_axis_buttons.append([action, device, code])  # 見 _process
+			else:
+				var jm := InputEventJoypadMotion.new()
+				jm.axis = GamepadBindings.index_of(code) as JoyAxis
+				jm.axis_value = GamepadBindings.direction_of(code)
+				jm.device = device
+				InputMap.action_add_event(action, jm)
 	# 方向盤：校正時綁的按鍵
 	if wheel_device >= 0 and wheel_profile.buttons.has(action):
 		var wb := InputEventJoypadButton.new()
@@ -383,6 +459,12 @@ func _capture_ui_templates() -> void:
 				joy.append(ev)
 		if not joy.is_empty():
 			_ui_joy_templates[action] = joy
+	# Godot 預設沒有把手把按鍵綁到確定 / 取消，補上 A / B，選單才能只用手把操作
+	for pair in [[&"ui_accept", JOY_BUTTON_A], [&"ui_cancel", JOY_BUTTON_B]]:
+		if not _ui_joy_templates.has(pair[0]):
+			var jb := InputEventJoypadButton.new()
+			jb.button_index = pair[1]
+			_ui_joy_templates[pair[0]] = [jb]
 
 
 ## 內建 ui_* 動作（選單導覽）預設綁在所有裝置；改成只綁手把，
@@ -392,7 +474,7 @@ func _rebind_ui_actions() -> void:
 		for ev in InputMap.action_get_events(action):
 			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
 				InputMap.action_erase_event(action, ev)
-		for device in _gamepads():
+		for device in gamepads():
 			for tmpl in _ui_joy_templates[action]:
 				var copy: InputEvent = tmpl.duplicate()
 				copy.device = device

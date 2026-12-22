@@ -155,7 +155,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | Brake (analog) / reverse when stopped | S / ↓ | LT | Brake pedal |
 | Steer | A D / ← → | Left stick X | Wheel |
 | Shift up / down (switches to manual) | E / Q | RB / LB | Right / left paddle |
-| Controller setup (calibrate wheel, steering lock, rumble) | F3 | | |
+| Controller setup (gamepad buttons, calibrate wheel, steering lock, rumble) | F3 | | |
 | Automatic / manual gearbox | M | Left stick press |
 | RWD / AWD | X | X |
 | Chase / cockpit / T-cam | C | Y |
@@ -171,11 +171,12 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | Back to main menu (while paused) | Backspace | – |
 | Restart race | F5 | pause menu |
 
-All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Camera, reset and pause can also be put on wheel buttons during calibration.
+The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**. All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Camera, reset and pause can also be put on wheel buttons during calibration.
 
 ### Gamepads and wheels
 
 - **Gamepads** (Xbox, PlayStation, Switch Pro…) work with no setup. They rumble on kerbs, grass / gravel and when the tyres slide or lock (strength in F3, 0 = off).
+- **Gamepad buttons**: F3 → *Gamepad buttons* lists what every button does. Choose an action, then press the new button, trigger or stick direction. If another action already used it, the two swap. Holding a button lights up its action. *Restore defaults* undoes everything. Menus always use the D-pad / stick, A and B. The same mapping applies to every gamepad and is saved to `user://gamepad_bindings.cfg`. PlayStation pads show their own button names; other pads show Xbox names.
 - **Wheels** are detected by name (Logitech G923 / G29 / G920, Thrustmaster, Fanatec, Moza…). If yours is not, open F3 and press *Set as wheel*. Steering works straight away; open **F3 → Calibrate wheel** once so the game learns the pedals and paddles:
   1. turn the wheel about 90° right and hold, then back to centre;
   2. press each pedal (throttle, brake, optional clutch) all the way and hold, then release;

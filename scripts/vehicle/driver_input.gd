@@ -2,7 +2,7 @@ class_name DriverInput
 extends RefCounted
 ## 把原始輸入轉成駕駛指令：
 ## - 類比扳機 = 線性油門 / 煞車
-## - 鍵盤油門只有 0 / 1：改成約 0.3 秒漸進踩到底（像真人踩踏板），放開時很快收油，
+## - 鍵盤（或綁在手把按鍵上的）油門只有 0 / 1：改成約 0.3 秒漸進踩到底（像真人踩踏板），放開時很快收油，
 ##   避免低檔一按就全扭力把後輪踩到打滑
 ## - 轉向輸入經過反應曲線與「隨車速變化的轉向速率」處理
 ## - 最大轉角隨車速遞減（低速靈活、高速沉穩）
@@ -26,7 +26,7 @@ func update(delta: float, speed_kmh: float, setup: CarSetup, settings: InputSett
 	# 死區已由 InputMap 套用並重新縮放（0 從死區邊緣開始）
 	var analog := InputSetup.is_using_joypad()
 	var raw_throttle := Input.get_action_strength(&"accelerate")
-	if analog:
+	if analog and not InputSetup.is_gamepad_throttle_digital():
 		_kb_throttle = raw_throttle
 	else:
 		var t_rate := settings.keyboard_throttle_release_rate
