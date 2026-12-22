@@ -7,6 +7,10 @@
 - "2026 Mercedes W17" (https://sketchfab.com/3d-models/2026-mercedes-w17-b806f1e70aa343219e7158169549b97b) by Dave Love SketchFab (https://sketchfab.com/Tyler_Dave)
 - "2026 Audi R26" (https://sketchfab.com/3d-models/2026-audi-r26-32bf228264b047669b100b0f1b8769ac) by Dave Love SketchFab (https://sketchfab.com/Tyler_Dave)
 
+## 輪胎材質（CC BY 4.0, http://creativecommons.org/licenses/by/4.0/）
+
+- "F1 TYRES PACK 2022 - HARD - MEDIUM - SOFT" (https://sketchfab.com/3d-models/f1-tyres-pack-2022-hard-medium-soft-307a0557dde44cf1a7f6f2d1958c383d) by zordew (https://sketchfab.com/zordewgfx) — 胎壁貼圖，已裁切並依配方重新命名
+
 ## 其他
 
 - 賽道資料：bacinger/f1-circuits — MIT
