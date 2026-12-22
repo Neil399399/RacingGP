@@ -24,8 +24,9 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if car == null or not car.controls_enabled:
 		return
-	var shown: float = track.speed_line.mesh.surface_get_material(0).get_shader_parameter(&"car_speed")
-	_max_lag = maxf(_max_lag, absf(shown - maxf(car.forward_speed, 0.0)) * 3.6)
+	var shown: Variant = track.speed_line.mesh.surface_get_material(0).get_shader_parameter(&"car_speed")
+	if shown != null:  # 第一幀 Race 還沒更新過
+		_max_lag = maxf(_max_lag, absf(shown - maxf(car.forward_speed, 0.0)) * 3.6)
 	var off := car.wheels_off_track >= 4
 	if off and not _was_off:
 		_off_events += 1
