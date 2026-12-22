@@ -321,10 +321,11 @@ func _build_decorations() -> void:
 	add_child(_decor)
 	length = path.curve.get_baked_length()
 	_build_bank()
+	_detect_corners()
+	_build_racing_line()
 	_build_surfaces()
 	_build_kerbs()
 	_build_start_line()
-	_detect_corners()
 	_build_grid()
 	_build_speed_line()
 	_build_sector_marker(length / 3.0, "S1", Color(0.95, 0.8, 0.1))
@@ -437,45 +438,139 @@ func _build_surfaces() -> void:
 	for i in n:
 		var a: Array = frames[i]
 		var b: Array = frames[i + 1]
+		var oa := length * i / n
+		var ob := length * (i + 1) / n
 		# 路面頂與兩側
-		_strip(road, a, b, -w, ROAD_TOP, w, ROAD_TOP, a[3])
+		var la := _racing_line_at(oa)
+		var lb := _racing_line_at(ob)
+		_strip(road, a, b, -w, ROAD_TOP, w, ROAD_TOP, a[3], [Vector2(-w, oa), Vector2(w, oa), Vector2(-w, ob), Vector2(w, ob)], [la, lb])
 		for side in [-1.0, 1.0]:
 			_strip(road, a, b, side * w, ROAD_TOP, side * w, -0.4, a[2] * side)
 			# 緩衝區：平面段 + 斜坡（或平鋪到牆）
-			_strip(runoff, a, b, side * w, RUNOFF_TOP, side * r, RUNOFF_TOP, a[3])
+			_strip(runoff, a, b, side * w, RUNOFF_TOP, side * r, RUNOFF_TOP, a[3], [Vector2(0, oa), Vector2(r - w, oa), Vector2(0, ob), Vector2(r - w, ob)])
 			if ramp:
-				_strip(runoff, a, b, side * r, RUNOFF_TOP, side * e, -0.5, a[3])
+				_strip(runoff, a, b, side * r, RUNOFF_TOP, side * e, -0.5, a[3], [Vector2(r - w, oa), Vector2(e - w, oa), Vector2(r - w, ob), Vector2(e - w, ob)])
 			else:
 				_strip(runoff, a, b, side * r, RUNOFF_TOP, side * e, RUNOFF_TOP, a[3])
 				_strip(runoff, a, b, side * e, RUNOFF_TOP, side * e, -0.5, a[2] * side)
-	for pair in [[road, ASPHALT_MAT_PATH, "Road", Surfaces.ASPHALT], [runoff, RUNOFF_MAT_PATH, "Runoff", Surfaces.RUNOFF]]:
+	for pair in [[road, _road_material(), "Road", Surfaces.ASPHALT], [runoff, _runoff_material(ramp), "Runoff", Surfaces.RUNOFF]]:
 		var st: SurfaceTool = pair[0]
 		st.generate_normals()
 		var mesh := st.commit()
-		mesh.surface_set_material(0, load(pair[1]))
+		mesh.surface_set_material(0, pair[1])
 		var body := _add_static_mesh(pair[2], mesh, pair[3])
 		(body.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _road_material() -> ShaderMaterial:
+	var m := (load(ASPHALT_MAT_PATH) as ShaderMaterial).duplicate() as ShaderMaterial
+	m.set_shader_parameter(&"half_width", road_half_width)
+	return m
+
+
+## 緩衝區材質：有斜坡接地形時，外緣逐漸混入該賽道的草地 / 沙地。
+func _runoff_material(blend: bool) -> ShaderMaterial:
+	var m := (load(RUNOFF_MAT_PATH) as ShaderMaterial).duplicate() as ShaderMaterial
+	if not blend:
+		return m
+	var ground := load(TrackEnvironment.GROUND_MATS[def.style]) as ShaderMaterial
+	for param: String in ["albedo_tex", "normal_tex", "roughness_tex", "tint", "macro_tint", "tile_size", "detail_scale", "variation_size", "macro_strength", "normal_strength"]:
+		var v: Variant = ground.get_shader_parameter(param)
+		if v != null:
+			m.set_shader_parameter("ground_" + param, v)
+	var spec: Variant = ground.get_shader_parameter(&"specular_amount")
+	if spec != null:
+		m.set_shader_parameter(&"ground_specular", spec)
+	m.set_shader_parameter(&"blend_start", runoff_width * 0.75)
+	return m
+
+
 ## 沿線一段的四邊形：兩端 frame 上，從 (l0, h0) 到 (l1, h1) 的橫斷面線段掃過去，正面朝 out。
-func _strip(st: SurfaceTool, a: Array, b: Array, l0: float, h0: float, l1: float, h1: float, out: Vector3) -> void:
-	var p0 := _on_surface(a, l0, h0)
-	var p1 := _on_surface(a, l1, h1)
-	var q0 := _on_surface(b, l0, h0)
-	var q1 := _on_surface(b, l1, h1)
+## uv = [a 端起點, a 端終點, b 端起點, b 端終點]；uv2 = [a 端, b 端]。
+func _strip(st: SurfaceTool, a: Array, b: Array, l0: float, h0: float, l1: float, h1: float, out: Vector3, uv := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], uv2 := [Vector2.ZERO, Vector2.ZERO]) -> void:
+	var p0 := [_on_surface(a, l0, h0), uv[0], uv2[0]]
+	var p1 := [_on_surface(a, l1, h1), uv[1], uv2[0]]
+	var q0 := [_on_surface(b, l0, h0), uv[2], uv2[1]]
+	var q1 := [_on_surface(b, l1, h1), uv[3], uv2[1]]
 	_tri_out(st, p0, q0, q1, out)
 	_tri_out(st, p0, q1, p1, out)
 
 
-## 加一個三角形，並讓正面朝向 out（Godot 以順時針為正面）。
-func _tri_out(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, out: Vector3) -> void:
-	if (b - a).cross(c - a).dot(out) > 0.0:
+## 加一個三角形（頂點 = [位置, UV, UV2]），並讓正面朝向 out（Godot 以順時針為正面）。
+func _tri_out(st: SurfaceTool, a: Array, b: Array, c: Array, out: Vector3) -> void:
+	if (b[0] - a[0]).cross(c[0] - a[0]).dot(out) > 0.0:
 		var t := b
 		b = c
 		c = t
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
+	for v: Array in [a, b, c]:
+		st.set_uv(v[1])
+		st.set_uv2(v[2])
+		st.add_vertex(v[0])
+
+
+# ---------------------------------------------------------------- 賽車線（只用來畫胎痕）
+
+## 每 RACING_LINE_STEP 公尺一個：Vector2(橫向位置, 胎膠濃度 0~1)
+const RACING_LINE_STEP := 8.0
+## 賽車線離路邊至少多遠
+const RACING_LINE_MARGIN := 1.5
+var _racing_line := PackedVector2Array()
+
+
+## 在路寬內找彎曲最少的線（外側入彎、切彎心、外側出彎）：由粗到細鬆弛，讓每點靠近前後四點的平滑內插。
+## 胎膠濃度：直線上淡，煞車區與彎中濃。
+func _build_racing_line() -> void:
+	var limit := maxf(road_half_width - RACING_LINE_MARGIN, 0.0)
+	var lat := PackedFloat32Array()
+	for level: float in [4.0, 2.0, 1.0]:
+		var n := maxi(12, int(length / (RACING_LINE_STEP * level)))
+		var center := PackedVector2Array()
+		var right := PackedVector2Array()
+		var x := PackedFloat32Array()
+		var pts := PackedVector2Array()
+		for i in n:
+			var f := _frame(length * i / n)
+			var r := Vector2(f[2].x, f[2].z).normalized()
+			center.append(Vector2(f[0].x, f[0].z))
+			right.append(r)
+			var v := 0.0
+			if not lat.is_empty():
+				var t := float(i) * lat.size() / n
+				v = lerpf(lat[int(t) % lat.size()], lat[(int(t) + 1) % lat.size()], t - int(t))
+			x.append(v)
+			pts.append(center[i] + r * v)
+		for _iter in 160:
+			for i in n:
+				var q := ((pts[i - 1] + pts[(i + 1) % n]) * 4.0 - pts[i - 2] - pts[(i + 2) % n]) / 6.0
+				x[i] = clampf(x[i] + (q - pts[i]).dot(right[i]), -limit, limit)
+				pts[i] = center[i] + right[i] * x[i]
+		lat = x
+	var count := lat.size()
+	var rubber := PackedFloat32Array()
+	rubber.resize(count)
+	rubber.fill(0.45)
+	for c in corners:
+		var o := c.x - 90.0
+		while o < c.y + 40.0:
+			var k := 1.0 if o < c.y else 1.0 - (o - c.y) / 40.0
+			k *= clampf((o - c.x + 90.0) / 40.0, 0.0, 1.0)
+			var i := posmod(int((o + start_offset) / length * count), count)
+			rubber[i] = maxf(rubber[i], lerpf(0.45, 1.0, k))
+			o += RACING_LINE_STEP * 0.5
+	rubber = _smooth_loop(rubber, 1.5)
+	_racing_line = PackedVector2Array()
+	for i in count:
+		_racing_line.append(Vector2(lat[i], rubber[i]))
+
+
+## 曲線 offset 處的賽車線：Vector2(橫向位置, 胎膠濃度)。
+func _racing_line_at(off: float) -> Vector2:
+	var n := _racing_line.size()
+	if n == 0:
+		return Vector2.ZERO
+	var x := fposmod(off / length, 1.0) * n
+	var i := int(x)
+	return _racing_line[i % n].lerp(_racing_line[(i + 1) % n], x - i)
 
 
 func _curvature(off: float) -> float:

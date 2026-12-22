@@ -71,6 +71,11 @@ const ZH := {
 	"Loading failed: %s": "載入失敗：%s",
 	# HUD
 	"PAUSED": "暫停",
+	"GRAPHICS: %s": "畫質：%s",
+	"LOW": "低",
+	"BALANCED": "中",
+	"HIGH": "高",
+	"Graphics lowered to %s for a smoother frame rate": "為了讓畫面順暢，畫質已降為「%s」",
 	# Pause menu (ESC)
 	"RESUME": "繼續比賽",
 	"RESTART RACE": "重新開始",

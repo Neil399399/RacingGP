@@ -130,6 +130,23 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 
 The sounds are synthesised by `python3 tools/make_engine_sounds.py` (needs numpy). The game uses its `v6_deep` profile; `v6`, `v8`, `v10` and `v12` are also there (pass the name, then set `PITCH` in `engine_audio.gd` to the value it prints). There are no recordings or third-party samples.
 
+## Graphics quality
+
+Pause menu → **GRAPHICS** switches between three levels (saved in `user://settings.cfg`). The default is High on a dedicated graphics card and Balanced otherwise. Until you pick a level yourself, the game steps down one level when it averages under 45 fps for 4 seconds.
+
+| | Low | Balanced | High |
+|---|---|---|---|
+| Shadows | 2048, 2 splits | 4096, 4 splits | 8192, 4 splits |
+| Contact shadows (SSAO) | – | ✓ | ✓ |
+| Indirect light (SSIL) | – | – | ✓ |
+| Motion blur | – | 8 samples | 14 samples |
+| Night races | flat fill light | one light per lamp post | one light per lamp post |
+
+- iPad uses the Mobile renderer, which always runs at Low and hides the menu item.
+- `scripts/race/motion_blur.gd` + `resources/shaders/motion_blur.glsl` rebuild each pixel's movement from depth. Pixels inside the car's bounding box use the car's own movement, so the car stays sharp while the track streaks past.
+- `resources/shaders/road_surface.gdshader` paints the edge lines, and rubber along a racing line that `track.gd` estimates from the track shape (darker in braking zones and corners).
+- `tests/visual_shots.tscn` takes comparison screenshots; usage is at the top of the script.
+
 ## Controls
 
 | Action | Keyboard | Gamepad | Wheel (e.g. Logitech G923) |

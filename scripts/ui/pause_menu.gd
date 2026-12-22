@@ -18,6 +18,7 @@ const ITEMS := [
 	[&"reset_car_requested", "RESET CAR", "R"],
 	[&"setup_requested", "CHANGE CAR / TYRES", ""],
 	[&"controllers", "CONTROLLERS", "F3"],
+	[&"graphics", "GRAPHICS: %s", ""],
 	[&"language", "中文 / EN", "F2"],
 	[&"main_menu_requested", "MAIN MENU", "BACKSPACE"],
 ]
@@ -61,7 +62,9 @@ func _ready() -> void:
 		b.pressed.connect(_on_pressed.bind(it[0]))
 		box.add_child(b)
 		buttons.append(b)
-	MenuItemButton.link_focus(buttons)
+		if it[0] == &"graphics":
+			b.visible = Graphics.supports_effects()  # iPad 只有一種畫質
+	MenuItemButton.link_focus(buttons.filter(func(b: Button): return b.visible))
 
 	var gap2 := Control.new()
 	gap2.custom_minimum_size = Vector2(0, 6)
@@ -72,6 +75,7 @@ func _ready() -> void:
 
 	_update_text()
 	I18n.changed.connect(func(_l): _update_text())
+	Graphics.changed.connect(func(_q): _update_text())
 	InputSetup.device_changed.connect(func(_k): _update_text())
 
 
@@ -85,7 +89,7 @@ func _update_text() -> void:
 		var key: String = it[2]
 		if joy:
 			key = {&"resume_requested": "START"}.get(it[0], "")
-		buttons[i].text = I18n.t(it[1])
+		buttons[i].text = I18n.f(it[1], I18n.t(Graphics.quality_name())) if it[0] == &"graphics" else I18n.t(it[1])
 		(buttons[i] as MenuItemButton).key_label.text = key
 	if joy:
 		hint.text = I18n.t("D-PAD SELECT · A CONFIRM · B / START RESUME")
@@ -130,6 +134,8 @@ func _on_pressed(id: StringName) -> void:
 			InputSetup.open_controller_setup()
 		&"language":
 			I18n.toggle()
+		&"graphics":
+			Graphics.cycle()
 		_:
 			emit_signal(id)
 

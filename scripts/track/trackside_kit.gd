@@ -100,11 +100,11 @@ static func leaf_material() -> StandardMaterial3D:
 	m.alpha_scissor_threshold = 0.35
 	m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(0.86, 0.84, 0.8)
+	m.albedo_color = Color(1.0, 0.98, 0.9)
 	m.roughness = 0.85
 	m.metallic_specular = 0.15
 	m.backlight_enabled = true
-	m.backlight = Color(0.05, 0.065, 0.025)
+	m.backlight = Color(0.26, 0.32, 0.11)
 	return m
 
 
