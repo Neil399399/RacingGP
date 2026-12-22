@@ -2,7 +2,8 @@ name: Windows build
 
 # Builds the Windows game (one self-contained .exe) on a GitHub Windows runner, independent of the
 # Apple workflow so a shortage of macOS runners never blocks it.
-# - Every push to master and every manual run: the file appears under the run's "Artifacts".
+# - Pull requests that touch the packaging, pushes to master that no pull request run has already
+#   built successfully, and every manual run: the file appears under the run's "Artifacts".
 # - Pushing a tag like v0.2.0: the file is also attached to the GitHub Release of that tag.
 # - Manual run with "release_tag": builds that existing tag and attaches the .exe to its release.
 
@@ -24,6 +25,8 @@ on:
 
 permissions:
   contents: write
+  actions: read
+  pull-requests: read
 
 env:
   GODOT_VERSION: "4.8"
@@ -36,7 +39,15 @@ defaults:
     shell: bash
 
 jobs:
+  already-built:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/already-built.yml
+    with:
+      workflow: windows-build.yml
+
   build:
+    needs: already-built
+    if: ${{ !cancelled() && needs.already-built.outputs.built != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -90,10 +101,34 @@ jobs:
           sed -i -e "s/^application\/file_version=.*/application\/file_version=\"$num.0\"/" \
                  -e "s/^application\/product_version=.*/application\/product_version=\"$num.0\"/" export_presets.cfg
 
+      # Compressing every texture takes minutes. Godot compares checksums, so with
+      # the previous results in place it only reimports assets that changed.
+      # The shared copy comes from import-cache.yml on master.
+      - name: Restore imported assets
+        id: import-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot/imported
+          key: imported-${{ env.GODOT_RELEASE }}-${{ hashFiles('assets/**', 'resources/**', 'ui/**', 'icon.svg', '**/*.import', 'project.godot') }}
+          restore-keys: imported-${{ env.GODOT_RELEASE }}-
+          enableCrossOsArchive: true
+
       - name: Import project
+        id: import
         run: |
           echo "GODOT=$HOME/godot/Godot_v${GODOT_RELEASE}_win64_console.exe" >> "$GITHUB_ENV"
-          "$HOME/godot/Godot_v${GODOT_RELEASE}_win64_console.exe" --headless --import || true
+          if "$HOME/godot/Godot_v${GODOT_RELEASE}_win64_console.exe" --headless --import; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Saved right away, so a later failure or a cancelled run does not lose the work.
+      - name: Save imported assets
+        if: steps.import.outputs.complete == 'true' && steps.import-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .godot/imported
+          key: ${{ steps.import-cache.outputs.cache-primary-key }}
+          enableCrossOsArchive: true
 
       - name: Export Windows game
         env:

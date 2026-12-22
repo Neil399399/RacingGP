@@ -7,8 +7,10 @@ nothing to install and Godot is not needed: download it, put it anywhere and dou
 
 - **A release**: the `.exe` is attached to the [GitHub Release](https://github.com/Neil399399/RacingGP/releases)
   next to the macOS and iPad files.
-- **Any push to `master`, or a manual run** (Actions → *Windows build* → *Run workflow*): open the
+- **A merge to `master`, or a manual run** (Actions → *Windows build* → *Run workflow*): open the
   finished run and download the `RacingGP-<version>-windows` artifact (a zip containing the `.exe`).
+  A merged pull request whose last commit already passed this workflow is not built again; its file is
+  under the pull request's own run.
 
 To add the `.exe` to a release that already exists, start a manual run and enter its tag (for example
 `v0.1.0`) as *release_tag*.

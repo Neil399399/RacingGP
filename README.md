@@ -30,12 +30,14 @@ ffmpeg -i input.mp4 -vf "scale=1920:1080:force_original_aspect_ratio=increase,cr
 
 ## Windows
 
-GitHub Actions builds a single, self-contained Windows `.exe` on every push to `master` and attaches it
+GitHub Actions builds a single, self-contained Windows `.exe` once per change (in the pull
+request, or else when it is merged) and attaches it
 to the release when a `v*` tag is pushed. No installation needed; see [docs/WINDOWS.md](docs/WINDOWS.md).
 
 ## macOS and iPad
 
-GitHub Actions builds a macOS installer (`.dmg`) and an iPad app (`.ipa`) on every push to `master` and
+GitHub Actions builds a macOS installer (`.dmg`) and an iPad app (`.ipa`) once per change (in the
+pull request, or else when it is merged) and
 attaches them to the release when a `v*` tag is pushed. Install steps, iPad sideloading and the iPad
 touch controls are in [docs/APPLE.md](docs/APPLE.md).
 
