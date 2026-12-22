@@ -37,6 +37,9 @@ func _ready() -> void:
 	Graphics.changed.connect(_apply_graphics.unbind(1))
 	_place_on_grid()
 	timer.setup(track, car)
+	var guard := car.get_node(^"BoundsGuard") as BoundsGuard
+	guard.setup(track)
+	guard.contained.connect(_on_car_contained)
 	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo())
 	hud.bind(car, timer, camera)
 	_connect_pause_menu()
@@ -322,3 +325,11 @@ func _reset_car() -> void:
 	camera.snap()
 	timer.invalidate_lap()
 	hud.toast(I18n.t("Car reset (lap invalidated)"))
+
+
+## 車子掉出賽道、被 BoundsGuard 放回來（只是被擋在牆邊時不用處理）。
+func _on_car_contained(reset: bool) -> void:
+	if reset:
+		camera.snap()
+		timer.invalidate_lap()
+		hud.toast(I18n.t("Car reset (lap invalidated)"))

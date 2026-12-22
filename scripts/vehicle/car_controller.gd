@@ -11,6 +11,8 @@ signal drivetrain_changed(name: String)
 signal gear_changed(gear: int)
 
 const MS_TO_KMH := 3.6
+## 接觸面法線的垂直分量低於此值（陡於約 70°）就不算地面
+const MIN_GROUND_NORMAL_Y := 0.35
 
 @export var setup: CarSetup
 ## 輪胎配方；null 時抓地力係數視為 1.0
@@ -293,7 +295,8 @@ func _physics_process(delta: float) -> void:
 		_ray.from = mount
 		_ray.to = mount - up * ray_len
 		var hit := space.intersect_ray(_ray)
-		w.grounded = not hit.is_empty()
+		# 牆不是地面：側翻貼在牆上時，輪胎不能抓著牆往上開
+		w.grounded = not hit.is_empty() and hit.normal.y > MIN_GROUND_NORMAL_Y
 		w.slipping = false
 		if not w.grounded:
 			w.compression = 0.0
@@ -510,7 +513,8 @@ func _apply_aero(xf: Transform3D, fwd: Vector3, vel: Vector3) -> void:
 	if v2 < 1.0:
 		return
 	var up := xf.basis.y
-	var down := setup.downforce_coef * forward_speed * forward_speed
+	# 側翻 / 仰起時底板離開地面、下壓力消失，才不會把車吸在牆上（正常行駛與傾斜彎不受影響）
+	var down := setup.downforce_coef * forward_speed * forward_speed * smoothstep(0.3, 0.7, up.y)
 	var front_pt := xf.basis * Vector3(0.0, 0.2, -1.8)
 	var rear_pt := xf.basis * Vector3(0.0, 0.2, 1.8)
 	apply_force(-up * down * setup.aero_balance_front, front_pt)

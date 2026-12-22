@@ -65,6 +65,9 @@ var _baked_off := PackedFloat64Array()
 var _bank := PackedFloat32Array()
 ## 路面 / 緩衝區（含斜坡）最外緣到中心線的距離
 var surface_edge := 10.0
+## 合法範圍（護牆在哪裡、哪裡算出界）
+var bounds: TrackBounds
+var environment: TrackEnvironment
 
 
 func _ready() -> void:
@@ -330,10 +333,11 @@ func _build_decorations() -> void:
 	_build_speed_line()
 	_build_sector_marker(length / 3.0, "S1", Color(0.95, 0.8, 0.1))
 	_build_sector_marker(length * 2.0 / 3.0, "S2", Color(0.95, 0.8, 0.1))
-	var env := TrackEnvironment.new()
-	env.name = "Environment"
-	_decor.add_child(env)
-	env.build(self, def)
+	bounds = TrackBounds.new(self)
+	environment = TrackEnvironment.new()
+	environment.name = "Environment"
+	_decor.add_child(environment)
+	environment.build(self, def)
 
 
 ## 曲線 offset 處的 [位置, 前方, 右方, 上方]；右 / 上方含坡度與側傾。
