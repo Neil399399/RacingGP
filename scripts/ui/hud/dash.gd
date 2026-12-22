@@ -38,10 +38,10 @@ func _draw() -> void:
 	for i in SEGMENTS:
 		var c := Color(1, 1, 1, 0.08)
 		if limiter:
-			c = UiStyle.CYAN
+			c = UiStyle.INFO
 		elif i < lit:
 			var f := float(i) / SEGMENTS
-			c = UiStyle.GREEN if f < 0.55 else (UiStyle.YELLOW if f < 0.8 else UiStyle.RED)
+			c = UiStyle.NORMAL if f < 0.55 else (UiStyle.YELLOW if f < 0.8 else UiStyle.RED)
 		UiStyle.draw_round_rect(self, Rect2(sx + i * (sw + 4.0), 14, sw, 6), c, 3)
 
 	# TC 圖示
@@ -49,8 +49,8 @@ func _draw() -> void:
 	var cutting := car.tc_cut > 0.03
 	var icon_c := Vector2(62, 92)
 	draw_circle(icon_c, 26, Color(0, 0, 0, 0.35))
-	draw_arc(icon_c, 26, 0, TAU, 32, UiStyle.LIME if cutting else (UiStyle.TEXT if tc_on else UiStyle.TEXT_FAINT), 3.0, true)
-	draw_string(wide, icon_c + Vector2(-26, 6), "TC", HORIZONTAL_ALIGNMENT_CENTER, 52, 15, UiStyle.LIME if cutting else (UiStyle.TEXT if tc_on else UiStyle.TEXT_FAINT))
+	draw_arc(icon_c, 26, 0, TAU, 32, UiStyle.ACCENT if cutting else (UiStyle.TEXT if tc_on else UiStyle.TEXT_FAINT), 3.0, true)
+	draw_string(wide, icon_c + Vector2(-26, 6), "TC", HORIZONTAL_ALIGNMENT_CENTER, 52, 15, UiStyle.ACCENT if cutting else (UiStyle.TEXT if tc_on else UiStyle.TEXT_FAINT))
 	draw_string(mono, Vector2(110, 84), str(car.tc_level) if tc_on else I18n.t("OFF"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiStyle.TEXT if tc_on else UiStyle.TEXT_DIM)
 	draw_string(wide, Vector2(110, 110), car.setup.drivetrain_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
 	# 輪胎配方（彩色胎圈 + 字母）
@@ -70,7 +70,7 @@ func _draw() -> void:
 	var by := 50.0
 	for k in 2:
 		var v := car.input.throttle if k == 0 else car.input.brake
-		var c := UiStyle.GREEN if k == 0 else UiStyle.RED
+		var c := UiStyle.GOOD if k == 0 else UiStyle.RED
 		var r := Rect2(426 + k * 18, by, 10, bar_h)
 		UiStyle.draw_round_rect(self, r, Color(1, 1, 1, 0.08), 5)
 		if v > 0.01:
@@ -78,9 +78,9 @@ func _draw() -> void:
 
 	# 檔位
 	var g := Rect2(476, 34, 112, 108)
-	UiStyle.draw_round_rect(self, g, UiStyle.LIME, 20)
+	UiStyle.draw_round_rect(self, g, UiStyle.ACCENT, 20)
 	var gear_txt := "R" if car.gear < 0 else ("N" if car.gear == 0 else str(car.gear))
-	draw_string(disp, Vector2(g.position.x, g.position.y + 86), gear_txt, HORIZONTAL_ALIGNMENT_CENTER, g.size.x, 82, UiStyle.BG)
+	draw_string(disp, Vector2(g.position.x, g.position.y + 86), gear_txt, HORIZONTAL_ALIGNMENT_CENTER, g.size.x, 82, UiStyle.ON_ACCENT)
 
 	# 煞車平衡 + 變速箱
 	var bias := car.setup.brake_bias_front
@@ -88,7 +88,7 @@ func _draw() -> void:
 	draw_string(mono, Vector2(752 - (80), 62), "%d%%" % int(round(bias * 100.0)), HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, UiStyle.TEXT)
 	var br := Rect2(612, 74, 140, 6)
 	UiStyle.draw_round_rect(self, br, Color(1, 1, 1, 0.1), 3)
-	UiStyle.draw_round_rect(self, Rect2(br.position, Vector2(br.size.x * inverse_lerp(0.45, 0.7, bias), br.size.y)), UiStyle.CYAN, 3)
+	UiStyle.draw_round_rect(self, Rect2(br.position, Vector2(br.size.x * inverse_lerp(0.45, 0.7, bias), br.size.y)), UiStyle.INFO, 3)
 	var pill := Rect2(612, 96, 140, 30)
 	UiStyle.draw_round_rect(self, pill, Color(1, 1, 1, 0.06), 15, UiStyle.LINE)
 	draw_string(wide, Vector2(pill.position.x, pill.position.y + 20), I18n.t("AUTO" if car.auto_gearbox else "MANUAL"), HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, 13, UiStyle.TEXT)
@@ -98,5 +98,5 @@ func _draw() -> void:
 	UiStyle.draw_round_rect(self, dr, UiStyle.PANEL_INNER, 16)
 	draw_string(wide, dr.position + Vector2(16, 30), I18n.t("DELTA"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
 	var d := timer.delta_to_best if timer else NAN
-	var dc := UiStyle.TEXT_DIM if is_nan(d) else (UiStyle.GREEN if d < 0.0 else UiStyle.RED)
+	var dc := UiStyle.TEXT_DIM if is_nan(d) else (UiStyle.GOOD if d < 0.0 else UiStyle.RED)
 	draw_string(mono, dr.position + Vector2(0, 78), UiStyle.fmt_delta(d), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x, 26, dc)
