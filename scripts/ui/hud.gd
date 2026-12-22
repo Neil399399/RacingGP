@@ -51,7 +51,7 @@ func _ready() -> void:
 	status_panel.add_theme_stylebox_override(&"panel", _pill_style(16))
 	status_panel.custom_minimum_size = Vector2(HudMapCard.W, 0)
 	_place(status_panel, Vector2(-HudMapCard.W - 28, 28 + HudMapCard.H + 10), Control.PRESET_TOP_RIGHT)
-	status_label = UiStyle.label("", UiStyle.mono_wide(), 13, UiStyle.TEXT_DIM)
+	status_label = UiStyle.label("", UiStyle.mono(), 12, UiStyle.TEXT_DIM)
 	status_panel.add_child(status_label)
 
 	dash = HudDash.new()
