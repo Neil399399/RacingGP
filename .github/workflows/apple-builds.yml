@@ -84,7 +84,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .godot/imported
-          key: imported-${{ env.GODOT_RELEASE }}-macos-${{ hashFiles('assets/**', 'icon.svg', '**/*.import', 'project.godot') }}
+          key: imported-${{ env.GODOT_RELEASE }}-macos-${{ hashFiles('assets/**', 'resources/**', 'ui/**', 'icon.svg', '**/*.import', 'project.godot') }}
           restore-keys: imported-${{ env.GODOT_RELEASE }}-macos-
 
       - name: Import project
