@@ -14,9 +14,14 @@ extends Node
 ## - 超過 time_limit 秒還沒結束
 ##
 ## 執行期間 SaveFolder 指到暫存資料夾，從空的存檔、英文介面開始，結束後刪掉，不會讀寫玩家的檔案。
+##
+## 車聲預設停用，要檢查聲音的在 _init() 裡設 with_sound = true。Godot 4.8 每次改音量都會換掉一份資料，
+## 兩幀後就釋放；檢查的一幀只有幾毫秒，音訊執行緒在忙碌的機器上被晾在一旁時，會讀到已釋放的記憶體而當掉
+## （godotengine/godot#124217）。
 
 ## 最多跑幾秒（實際時間）；要改就在 _init() 裡設定。程式卡死在迴圈裡時由 run_all.py 停掉。
 var time_limit := 300.0
+var with_sound := false
 
 var _passed := 0
 var _failed := 0
@@ -27,6 +32,8 @@ var _errors := ErrorCounter.new()
 
 func _enter_tree() -> void:
 	OS.add_logger(_errors)
+	if not with_sound:
+		get_tree().node_added.connect(_mute)
 	_saves = DirAccess.create_temp("racinggp-check")
 	SaveFolder.path = _saves.get_current_dir()
 	# Autoload 比檢查早載入，已經讀過玩家的檔案，要重讀一次
@@ -88,6 +95,11 @@ func survive_scene_changes() -> void:
 	var placeholder := Node.new()
 	get_tree().root.add_child(placeholder)
 	get_tree().current_scene = placeholder
+
+
+func _mute(node: Node) -> void:
+	if node is EngineAudio or node is RivalAudio:
+		node.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _start() -> void:
