@@ -5,7 +5,7 @@ extends Resource
 ## 網格由所有同款車共用，繪製次數與記憶體都遠低於完整車模。
 
 @export var body: ArrayMesh
-## 以下依 CarModelLoader.WHEEL_SLOTS 的順序（FL, FR, RL, RR）
+## 以下依 CarModel.WHEEL_SLOTS 的順序（FL, FR, RL, RR）
 @export var wheels: Array[ArrayMesh] = []
 ## 跟著轉向、不滾動的零件（立柱、煞車導風罩）；後輪沒有
 @export var uprights: Array[ArrayMesh] = []

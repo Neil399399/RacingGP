@@ -103,7 +103,7 @@ func _draw() -> void:
 ## 已完成分段的顏色：紫 = 最佳，藍 = 比上圈快，黃 = 較慢。
 func _sector_color(i: int) -> Color:
 	var t: float = timer.sector_times[i]
-	if t <= timer.best_sectors[i] + 0.0005:
+	if timer.sector_is_best[i]:
 		return UiStyle.PURPLE
 	if timer.last_sectors[i] > 0.0 and t < timer.last_sectors[i]:
 		return UiStyle.GOOD
