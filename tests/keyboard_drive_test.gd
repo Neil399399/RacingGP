@@ -2,8 +2,8 @@ extends "res://tests/smoke_test.gd"
 ## 模擬「鍵盤玩家」跑一圈：方向 / 油門 / 煞車都只有 0 或 1（像按鍵），
 ## 不會因為打滑自動收油（smoke_test 的自動駕駛會），用來驗證手動駕駛不會一直打轉。
 ## 用法同 smoke_test：godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 150 rwd it-1922 gp1 medium 1
-## 輸出 SPIN 事件（車身側滑角 > 30°）；結束時印出 spins / resets。
-## 結束碼 0 = 通過：時間內跑完，打滑與重置不超過下面的上限。
+## 輸出 SPIN 事件（車身側滑角 > 30°）。
+## 通過條件：時間內跑完，打滑與重置不超過下面的上限。
 
 ## 上限依 2026-12 的 master（25 條賽道、gp1、中性胎、RWD）：打滑最多 2 次，多留 1 次。重置上限同 smoke_test。
 const MAX_SPINS_PER_LAP := 3
@@ -11,11 +11,6 @@ const MAX_SPINS_PER_LAP := 3
 var spins := 0
 var _spinning := false
 var _max_body_slip := 0.0
-
-
-func _ready() -> void:
-	super._ready()
-	timer.lap_completed.connect(func(_t, _b, _v): print("  spins %d  max body slip %.0f°" % [spins, _max_body_slip]))
 
 
 func _process(delta: float) -> void:
@@ -35,15 +30,10 @@ func _process(delta: float) -> void:
 			_spinning = false
 
 
-func _problems() -> PackedStringArray:
-	print("spins %d  max body slip %.0f°" % [spins, _max_body_slip])
-	var out := PackedStringArray()
-	_check_laps_finished(out)
-	if spins > MAX_SPINS_PER_LAP * max_laps:
-		out.append("%d spins, at most %d allowed" % [spins, MAX_SPINS_PER_LAP * max_laps])
-	if resets > MAX_RESETS_PER_LAP * max_laps:
-		out.append("reset %d times, at most %d allowed" % [resets, MAX_RESETS_PER_LAP * max_laps])
-	return out
+func _judge() -> void:
+	_expect_laps_finished()
+	expect(spins <= MAX_SPINS_PER_LAP * max_laps, "%d spin(s), at most %d allowed (max body slip %.0f°)" % [spins, MAX_SPINS_PER_LAP * max_laps, _max_body_slip])
+	_expect_few_resets()
 
 
 func _make_pilot() -> Autopilot:

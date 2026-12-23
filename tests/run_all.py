@@ -12,8 +12,9 @@ Godot is taken from --godot, then $GODOT, then "godot" on the PATH. Import the p
 A run fails when the check exits with something other than 0, takes too long, or prints a script
 error (a script that breaks half way can otherwise still end with 0).
 
-Every run gets its own empty user:// folder, so your own settings, wheel calibration and lap
-records are neither read nor changed.
+Your own settings, wheel calibration and lap records are neither read nor changed: tests/check.gd,
+which every check is built on, keeps saved files in a temporary folder. This script also gives every
+run its own user:// folder, because Godot itself writes logs and caches there.
 
 New files named *_check.gd or *_test.gd are picked up by themselves. Add them to OPTIONS only when
 they need arguments or a fixed frame rate.
@@ -36,7 +37,7 @@ PROJECT = TESTS.parent
 HEADLESS = ["--headless"]
 FIXED = ["--headless", "--fixed-fps", "120"]
 RENDERER = ["--rendering-driver", "opengl3", "--rendering-method", "gl_compatibility"]
-TIMEOUT = 400  # seconds, for one run
+TIMEOUT = 400  # seconds, for one run; only for a check that hangs, the others stop themselves (tests/check.gd)
 SCRIPT_ERROR = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load script")
 
 TRACKS = sorted(p.stem for p in (PROJECT / "resources/tracks").glob("*.tres") if p.stem != "track_catalog")
@@ -74,8 +75,7 @@ def all_runs():
         if not script.stem.endswith(("_check", "_test")):
             continue
         engine, variants = OPTIONS.get(script.stem, (HEADLESS, {"": []}))
-        scene = script.with_suffix(".tscn")
-        target = [f"res://tests/{scene.name}"] if scene.exists() else ["-s", f"res://tests/{script.name}"]
+        target = [f"res://tests/{script.stem}.tscn"]
         for label, args in variants.items():
             name = f"{script.stem}:{label}" if label else script.stem
             runs.append((name, engine, target + (["--", *args] if args else [])))

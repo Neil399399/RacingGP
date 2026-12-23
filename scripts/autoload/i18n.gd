@@ -6,7 +6,7 @@ extends Node
 
 signal changed(lang: String)
 
-const SAVE_PATH := "user://settings.cfg"
+const SAVE_FILE := "settings.cfg"
 const EN := "en"
 const ZH_TW := "zh"
 
@@ -295,7 +295,7 @@ var lang := EN
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
+	if cfg.load(SaveFolder.file(SAVE_FILE)) == OK:
 		lang = str(cfg.get_value("general", "language", EN))
 	else:
 		lang = ZH_TW if OS.get_locale_language() == "zh" else EN
@@ -331,9 +331,9 @@ func set_language(value: String) -> void:
 		return
 	lang = value
 	var cfg := ConfigFile.new()
-	cfg.load(SAVE_PATH)
+	cfg.load(SaveFolder.file(SAVE_FILE))
 	cfg.set_value("general", "language", lang)
-	cfg.save(SAVE_PATH)
+	cfg.save(SaveFolder.file(SAVE_FILE))
 	UiStyle.update_language()
 	changed.emit(lang)
 

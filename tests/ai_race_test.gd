@@ -1,7 +1,9 @@
-extends Node
+extends Check
 ## Headless AI 比賽：所有車（含玩家的車）都由 AI 開，跑完設定的圈數後檢查名次、圈數與穩定度。
 ## 用法：godot --headless --fixed-fps 120 res://tests/ai_race_test.tscn -- [賽道 id] [對手數] [圈數] [難度 0-3] [上限秒數] [seed]
 ## 例：-- it-1922 9 2 1
+
+signal _race_over
 
 var race: Race
 var director: RaceDirector
@@ -18,12 +20,15 @@ var _last_pos := {}
 var _overlap := 0
 
 
-func _ready() -> void:
+func _init() -> void:
+	time_limit = 900.0  # 圈數多時要跑很久；比賽時間的上限是 limit
+
+
+func _run() -> void:
 	var a := OS.get_cmdline_user_args()
 	var track_id := a[0] if a.size() > 0 else "test_circuit"
 	limit = float(a[4]) if a.size() > 4 else 900.0
 	seed(int(a[5]) if a.size() > 5 else 1)
-	get_node(^"/root/LapRecords").save_path = "user://smoke_test_lap_records.cfg"
 	GameState.selected_track = load("res://resources/tracks/%s.tres" % track_id)
 	var s := RaceSettings.new()
 	s.opponents = int(a[1]) if a.size() > 1 else 9
@@ -40,6 +45,9 @@ func _ready() -> void:
 	director.player.ai.power = lv[1]
 	director.player.driver_name = "PLAYER"
 	race.begin()
+	await _race_over
+	set_physics_process(false)
+	_judge()
 
 
 func _physics_process(delta: float) -> void:
@@ -64,11 +72,8 @@ func _physics_process(delta: float) -> void:
 				if not _last_order.is_empty() and _last_order[i] != director.order[i]:
 					overtakes += 1
 		_last_order = director.order.duplicate()
-	if director.entries.all(func(e: RaceEntry) -> bool: return e.finished):
-		_finish()
-	elif elapsed > limit:
-		print("TIMEOUT")
-		_finish()
+	if director.entries.all(func(e: RaceEntry) -> bool: return e.finished) or elapsed > limit:
+		_race_over.emit()
 
 
 ## 兩台車的車身中心疊在一起的次數（每 0.1 秒取樣）。
@@ -82,24 +87,18 @@ func _check_overlap() -> void:
 				_overlap += 1
 
 
-func _finish() -> void:
-	set_physics_process(false)
+func _judge() -> void:
 	var laps := director.settings.laps
-	var ok := true
 	for e in director.order:
 		print("P%-2d %-14s %-16s %s laps %d  time %s  best %s  wear %.1f%%" % [e.position, e.driver_name, e.car_def.display_name, e.tyre.letter, e.laps_done,
 			LapTimer.format_time(e.finish_time), LapTimer.format_time(e.best_lap), e.car.tyre_wears()[2] * 100.0])
-		ok = ok and e.finished
 	var n := director.entries.size()
-	ok = ok and director.order[0].laps_done == laps
 	var km := 0.0
 	for e in director.entries:
 		km += e.laps_done * director.track.geometry.length / 1000.0
 	print("%s  cars %d  rescues %d  off-track %.1f s  position changes %d  body overlaps %d  %.2f ms/step" % [
 		director.track.def.display_name, n, rescues, off_track, overtakes / 2, _overlap, (Time.get_ticks_usec() - _t0) / 1000.0 / maxi(ticks, 1)])
+	expect(director.order.all(func(e: RaceEntry) -> bool: return e.finished), "every car finishes within %.0f s" % limit)
+	expect(director.order[0].laps_done == laps, "the winner drives %d lap(s)" % laps)
 	# 平均每 25 車公里最多被重置一次
-	if rescues > maxf(1.0, km / 25.0):
-		ok = false
-		print("  FAIL: too many rescues")
-	print("AI RACE TEST ", "PASS" if ok else "FAIL")
-	get_tree().quit(0 if ok else 1)
+	expect(rescues <= maxf(1.0, km / 25.0), "at most one rescue per 25 km (%d in %.0f km)" % [rescues, km])

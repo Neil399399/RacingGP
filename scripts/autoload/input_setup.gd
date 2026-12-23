@@ -90,12 +90,17 @@ func _enter_tree() -> void:
 	settings = load(SETTINGS_PATH) as InputSettings
 	if settings == null:
 		settings = InputSettings.new()
+	_capture_ui_templates()
+	load_saved()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+## 讀玩家的方向盤校正與手把按鍵，並套用。
+func load_saved() -> void:
 	wheel_profile = WheelProfile.load_saved()
 	gamepad_bindings = GamepadBindings.new(_default_gamepad_bindings())
-	_capture_ui_templates()
 	_scan_joypads()
 	register_actions()
-	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
 func register_actions() -> void:

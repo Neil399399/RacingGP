@@ -350,7 +350,9 @@ python3 tests/run_all.py --godot path/to/godot              # everything
 python3 tests/run_all.py --godot path/to/godot pause_menu   # only the runs whose name contains this
 ```
 
-Every check exits with a code other than 0 when something is wrong. `run_all.py` gives each run an empty `user://` folder, so your settings, wheel calibration and lap records stay untouched. GitHub runs the same script on every pull request that changes more than documents, on every merge to `master` and on release tags (`.github/workflows/checks.yml`). A new `tests/*_check.gd` or `*_test.gd` is picked up automatically.
+Every check exits with a code other than 0 when something is wrong. Your settings, wheel calibration and lap records stay untouched, also when you run a single check. GitHub runs the same script on every pull request that changes more than documents, on every merge to `master` and on release tags (`.github/workflows/checks.yml`).
+
+To add one, create `tests/<name>_check.gd` that extends `Check` ([tests/check.gd](tests/check.gd)), put the test in `_run()` with one `expect(condition, "what should be true")` per result, and add a scene with the same name. `run_all.py` picks it up by itself. `Check` takes care of the time limit, the exit code, script errors and the saved files.
 
 One at a time:
 
@@ -358,7 +360,7 @@ One at a time:
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922   # circuit id; exits after one lap
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 60 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
-godot --headless -s res://tests/tyre_skin_check.gd   # every car wears the chosen compound's sidewall texture
+godot --headless res://tests/tyre_skin_check.tscn   # every car wears the chosen compound's sidewall texture
 godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out: top speed, 0-200, braking distance
 godot --headless --fixed-fps 120 res://tests/ai_race_test.tscn -- it-1922 9 2 1   # full AI race: circuit, AI drivers, laps, difficulty 0-3 (optional: time limit, seed)
 godot --headless res://tests/race_setup_check.tscn   # race settings: every option, saving, menu flow, grid, finish and results
@@ -368,7 +370,7 @@ godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962  
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
 godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
-godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
+godot --headless res://tests/lap_records_check.tscn   # lap record save / load / compare
 godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination
 godot --headless res://tests/player_driver_check.tscn   # every device: raw input to driving command, same as before the refactor, several devices at once, shifting, rumble
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
@@ -380,7 +382,7 @@ godot --headless res://tests/pause_menu_check.tscn   # pause menu: keyboard, gam
 godot --headless res://tests/gamepad_bindings_check.tscn   # remapping: assign, swap, save, triggers as buttons
 godot --headless res://tests/cockpit_view_check.tscn   # steering wheel split out and turning the right way, eye point, camera cycle
 godot --headless res://tests/graphics_check.tscn   # quality levels: switch, save, automatic step-down
-godot --headless -s res://tests/steer_assembly_check.gd   # front wheel assemblies steer, wheels roll without wobble
+godot --headless res://tests/steer_assembly_check.tscn   # front wheel assemblies steer, wheels roll without wobble
 ```
 
 This one needs a real renderer, because the headless one does not keep object positions:

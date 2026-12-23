@@ -9,7 +9,7 @@ signal changed(quality: int)
 
 enum Quality { LOW, MEDIUM, HIGH }
 
-const SAVE_PATH := "user://settings.cfg"
+const SAVE_FILE := "settings.cfg"
 const NAMES: Array[String] = ["LOW", "BALANCED", "HIGH"]
 
 var quality: int = Quality.LOW:
@@ -25,11 +25,16 @@ var user_chosen := false
 
 
 func _enter_tree() -> void:
+	load_saved()
+
+
+func load_saved() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK and cfg.has_section_key("graphics", "quality"):
+	if cfg.load(SaveFolder.file(SAVE_FILE)) == OK and cfg.has_section_key("graphics", "quality"):
 		user_chosen = true
 		quality = int(cfg.get_value("graphics", "quality"))
 	else:
+		user_chosen = false
 		var discrete := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU
 		quality = Quality.HIGH if discrete else Quality.MEDIUM
 
@@ -48,9 +53,9 @@ func cycle() -> void:
 	quality = (quality + 1) % NAMES.size()
 	user_chosen = true
 	var cfg := ConfigFile.new()
-	cfg.load(SAVE_PATH)
+	cfg.load(SaveFolder.file(SAVE_FILE))
 	cfg.set_value("graphics", "quality", quality)
-	cfg.save(SAVE_PATH)
+	cfg.save(SaveFolder.file(SAVE_FILE))
 
 
 ## 把目前畫質套到比賽場景。

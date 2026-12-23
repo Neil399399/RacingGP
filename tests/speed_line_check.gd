@@ -3,7 +3,7 @@ extends "res://tests/smoke_test.gd"
 ## 倍率 1.0（線剛好不紅）應該能留在賽道上；倍率調高（線一直是紅的）就應該衝出去。
 ## 用法同 smoke_test，最後多一個倍率：
 ## godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0
-## 結束碼 0 = 通過：倍率 ≤ 1.0 要跑完、沒有衝出去也沒有重置，線用的車速也跟得上實際車速；
+## 通過條件：倍率 ≤ 1.0 要跑完、沒有衝出去也沒有重置，線用的車速也跟得上實際車速；
 ## 倍率 ≥ 1.2 一定要衝出去（線才不是太保守）。中間的倍率在界線上，只印數字。
 
 const MUST_RUN_OFF := 1.2
@@ -20,13 +20,13 @@ var _lag_time := 0.0
 var _longest_lag := 0.0
 
 
-func _ready() -> void:
+func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 6:
 		pace = float(args[6])
 	log_every = INF
 	next_log = INF
-	super._ready()
+	await super._run()
 
 
 func _process(delta: float) -> void:
@@ -46,21 +46,17 @@ func _process(delta: float) -> void:
 	_was_off = off
 
 
-func _problems() -> PackedStringArray:
+func _judge() -> void:
 	print("pace x%.2f: off track %d, resets %d, line speed lag %.1f km/h" % [pace, _off_events, resets, _max_lag])
-	var out := PackedStringArray()
 	if pace >= MUST_RUN_OFF:
-		if _off_events == 0:
-			out.append("stayed on the track at x%.2f, the line is too cautious" % pace)
+		expect(_off_events > 0, "runs off at x%.2f, so the line is not too cautious (%d time(s))" % [pace, _off_events])
 	elif pace <= 1.0:
-		out = super._problems()
-		if resets > 0:
-			out.append("got stuck and was reset %d time(s)" % resets)
-		if _off_events > 0:
-			out.append("ran off %d time(s) while driving at the line's speed" % _off_events)
-		if _longest_lag > MAX_LAG_TIME:
-			out.append("line speed was more than %.0f km/h off for %.2f s" % [MAX_LAG_KMH, _longest_lag])
-	return out
+		super._judge()
+		expect(resets == 0, "never gets stuck at the line's speed (%d reset(s))" % resets)
+		expect(_off_events == 0, "stays on the track at the line's speed (%d time(s) off)" % _off_events)
+		expect(_longest_lag <= MAX_LAG_TIME, "the line keeps up with the car's speed (off by more than %.0f km/h for %.2f s)" % [MAX_LAG_KMH, _longest_lag])
+	else:
+		expect(true, "x%.2f is on the edge, only measured" % pace)
 
 
 func _make_pilot() -> Autopilot:
