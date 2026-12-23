@@ -79,7 +79,9 @@ var wheel_device := -1
 
 var _kinds := {}            ## device id -> JOYPAD / WHEEL
 var _axis_cache := {}       ## Vector2i(device, axis) -> float
-var _ui_joy_templates := {} ## ui_* 動作原本綁在「所有裝置」的手把事件
+var _ui_joy_templates := {} ## ui_* 動作原本綁在「所有裝置」的手把按鍵
+var _ui_sticks := []         ## [ui_* 動作, 軸, 方向]：操作選單的搖桿，見 _navigate_with_stick
+var _ui_stick_down := {}     ## [動作, 裝置] -> true，目前推著的
 var _overlay: Node
 var _axis_buttons := []      ## [動作, 裝置, 輸入]：綁在扳機 / 搖桿上的開關類動作
 var _axis_down := {}         ## [動作, 裝置] -> true，目前按著的
@@ -106,6 +108,7 @@ func load_saved() -> void:
 func register_actions() -> void:
 	_axis_buttons.clear()
 	_axis_down.clear()
+	_ui_stick_down.clear()
 	for a in ACTIONS:
 		var action: StringName = a[0]
 		var dz := 0.5
@@ -390,15 +393,34 @@ func _input(event: InputEvent) -> void:
 			if m.device == wheel_device and _is_wheel_activity(m, prev):
 				kind = WHEEL
 				device = m.device
-		elif absf(m.axis_value) > 0.3:
-			kind = JOYPAD
-			device = m.device
+		else:
+			if absf(m.axis_value) > 0.3:
+				kind = JOYPAD
+				device = m.device
+			_navigate_with_stick(m)
 	if kind != last_device or device != last_joy_device:
 		var changed_kind := kind != last_device
 		last_device = kind
 		last_joy_device = device
 		if changed_kind:
 			device_changed.emit(kind)
+
+
+## 選單的搖桿：每支手把各自偵測「推過去的瞬間」，送出按一下（按下 + 放開）。
+## 不能放進 InputMap：Godot 把所有裝置合成一個按住狀態，只要有一支裝置的軸停在底（踏板、飄移的搖桿、
+## 沒認出來的方向盤），那個方向就一直算按著，其他手把的十字鍵再按都不算「剛按下」，選單選不動。
+func _navigate_with_stick(m: InputEventJoypadMotion) -> void:
+	for it in _ui_sticks:
+		if it[1] != m.axis:
+			continue
+		var key := [it[0], m.device]
+		var v: float = m.axis_value * it[2]
+		if v < AXIS_BUTTON_RELEASE:
+			_ui_stick_down.erase(key)
+		elif v > AXIS_BUTTON_PRESS and not _ui_stick_down.has(key):
+			_ui_stick_down[key] = true
+			_send_action(it[0], true)
+			_send_action(it[0], false)
 
 
 func _is_wheel_activity(m: InputEventJoypadMotion, prev: float) -> bool:
@@ -461,8 +483,11 @@ func _capture_ui_templates() -> void:
 			continue
 		var joy := []
 		for ev in InputMap.action_get_events(action):
-			if (ev is InputEventJoypadButton or ev is InputEventJoypadMotion) and ev.device == -1:
+			if ev is InputEventJoypadButton and ev.device == -1:
 				joy.append(ev)
+			elif ev is InputEventJoypadMotion and ev.device == -1:
+				_ui_sticks.append([action, ev.axis, signf(ev.axis_value)])
+				InputMap.action_erase_event(action, ev)
 		if not joy.is_empty():
 			_ui_joy_templates[action] = joy
 	# Godot 預設沒有把手把按鍵綁到確定 / 取消，補上 A / B，選單才能只用手把操作
@@ -473,12 +498,11 @@ func _capture_ui_templates() -> void:
 			_ui_joy_templates[pair[0]] = [jb]
 
 
-## 內建 ui_* 動作（選單導覽）預設綁在所有裝置；改成只綁手把，
-## 不然方向盤放開的踏板軸會一直觸發 ui_up / ui_down。
+## 內建 ui_* 動作（選單導覽）的按鍵預設綁在所有裝置；改成只綁手把，方向盤的按鍵才不會操作選單。
 func _rebind_ui_actions() -> void:
 	for action in _ui_joy_templates:
 		for ev in InputMap.action_get_events(action):
-			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+			if ev is InputEventJoypadButton:
 				InputMap.action_erase_event(action, ev)
 		for device in gamepads():
 			for tmpl in _ui_joy_templates[action]:

@@ -415,6 +415,7 @@ godot --headless res://tests/player_driver_check.tscn   # every device: raw inpu
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
 godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
+godot --headless res://tests/track_select_check.tscn   # track select with a gamepad: D-pad, stick, another device resting on an axis, after F3
 godot --headless res://tests/track_model_check.tscn   # 3D circuit model: every track builds, signs not hiding the road, framing, loading fill
 godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
 godot --headless res://tests/pause_menu_check.tscn   # pause menu: keyboard, gamepad, clicks, restart, back to menu
