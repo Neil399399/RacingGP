@@ -56,6 +56,7 @@ OPTIONS = {
     # This one filters on the circuit's id, which differs from the file name for the test circuit
     "containment_check": (FIXED, {t: ["test" if t == "test_circuit" else t] for t in TRACKS}),
     "ai_race_test": (FIXED, {"": ["it-1922", "9", "2", "1"]}),
+    "drivetrain_records_check": (FIXED, {"": []}),
     "engine_audio_check": (FIXED, {"": []}),
     "race_setup_check": (FIXED, {"": []}),
     "top_speed_check": (FIXED, {"": []}),

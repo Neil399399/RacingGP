@@ -2,8 +2,8 @@ name: Checks
 
 # Runs every check in tests/ (see tests/run_all.py), split over a few Linux runners.
 # - Pull requests: always, except when only documents change.
-# - Pushes to master: only when no pull request run has already passed for them.
-# - Release tags: again, like the builds.
+# - Pushes to master: always. Two pull requests that each passed can still break something together.
+# - Release tags: again, next to the builds.
 
 on:
   push:
@@ -17,24 +17,13 @@ on:
 
 permissions:
   contents: read
-  actions: read
-  pull-requests: read
 
 env:
   GODOT_RELEASE: "4.8-stable"
 
 jobs:
-  already-built:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    uses: ./.github/workflows/already-built.yml
-    with:
-      workflow: checks.yml
-
   checks:
-    needs: already-built
-    if: ${{ !cancelled() && needs.already-built.outputs.built != 'true' }}
-    # A newer push to the same pull request replaces the older run. Set on the job, so that a merge
-    # that needs no checks does not cancel one that does.
+    # A newer push to the same pull request replaces the older run.
     concurrency:
       group: checks-${{ github.ref }}-${{ matrix.shard }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}

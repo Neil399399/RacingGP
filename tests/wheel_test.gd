@@ -18,12 +18,18 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+## 送出輸入並立刻處理，不等下一幀：電腦忙時一幀可能比後面等待的時間還長，踏板的初始值會來不及記下。
+func _send(ev: InputEvent) -> void:
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+
 func _axis(axis: int, v: float) -> void:
 	var ev := InputEventJoypadMotion.new()
 	ev.device = DEV
 	ev.axis = axis
 	ev.axis_value = v
-	Input.parse_input_event(ev)
+	_send(ev)
 
 
 func _button(idx: int) -> void:
@@ -32,7 +38,7 @@ func _button(idx: int) -> void:
 		ev.device = DEV
 		ev.button_index = idx
 		ev.pressed = pressed
-		Input.parse_input_event(ev)
+		_send(ev)
 
 
 func _key(k: Key) -> void:
@@ -40,11 +46,20 @@ func _key(k: Key) -> void:
 	ev.physical_keycode = k
 	ev.keycode = k
 	ev.pressed = true
-	Input.parse_input_event(ev)
+	_send(ev)
 
 
 func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec, true, false, true).timeout
+
+
+## 執行 act，等校正精靈前進到下一步。電腦忙時精靈的時鐘比實際時間慢，所以不能等固定的秒數。
+func _advance(overlay: Node, act: Callable) -> void:
+	var before := [overlay._step, overlay._pedal_idx]
+	act.call()
+	var give_up := Time.get_ticks_msec() + 15000
+	while [overlay._step, overlay._pedal_idx] == before and Time.get_ticks_msec() < give_up:
+		await get_tree().process_frame
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -69,23 +84,18 @@ func _run() -> void:
 	_check(get_tree().paused, "controller setup pauses the game")
 	overlay._start_wizard()
 	# 1. 右轉約 90°（900° 方向盤 → 0.2）
-	for i in 5:
+	for i in 4:
 		_axis(0, 0.04 * (i + 1))
-		await _wait(0.05)
-	await _wait(0.7)
+		await get_tree().process_frame
+	await _advance(overlay, _axis.bind(0, 0.2))
 	# 2. 回正
-	_axis(0, 0.01)
-	await _wait(0.7)
+	await _advance(overlay, _axis.bind(0, 0.01))
 	# 3. 油門：踩到底、放開
-	_axis(THROTTLE_AXIS, -1.0)
-	await _wait(0.7)
-	_axis(THROTTLE_AXIS, 1.0)
-	await _wait(0.7)
+	await _advance(overlay, _axis.bind(THROTTLE_AXIS, -1.0))
+	await _advance(overlay, _axis.bind(THROTTLE_AXIS, 1.0))
 	# 煞車
-	_axis(BRAKE_AXIS, -1.0)
-	await _wait(0.7)
-	_axis(BRAKE_AXIS, 1.0)
-	await _wait(0.7)
+	await _advance(overlay, _axis.bind(BRAKE_AXIS, -1.0))
+	await _advance(overlay, _axis.bind(BRAKE_AXIS, 1.0))
 	# 離合器：略過
 	_key(KEY_ENTER)
 	await _wait(0.1)

@@ -1,14 +1,13 @@
 name: Apple builds (macOS + iPad)
 
 # Builds the macOS installer (.dmg) and the iPad app (.ipa) on a GitHub macOS runner.
-# - Pull requests that touch the packaging, pushes to master that no pull request run has already
-#   built successfully, and every manual run: files appear under the run's "Artifacts".
+# - Pull requests that touch the packaging, and every manual run: files appear under the run's "Artifacts".
 # - Pushing a tag like v0.1.0: the files are also attached to a GitHub Release.
+# Merging to master does not build; the game's checks run there instead (checks.yml).
 # Builds are unsigned (ad-hoc) unless the APPLE_TEAM_ID secret is set; see docs/APPLE.md.
 
 on:
   push:
-    branches: [master]
     tags: ["v*"]
   pull_request:
     paths:
@@ -19,26 +18,15 @@ on:
 
 permissions:
   contents: write
-  actions: read
-  pull-requests: read
 
 env:
   GODOT_VERSION: "4.8"
   GODOT_RELEASE: "4.8-stable"
 
 jobs:
-  already-built:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    uses: ./.github/workflows/already-built.yml
-    with:
-      workflow: apple-builds.yml
-
   build:
-    needs: already-built
-    if: ${{ !cancelled() && needs.already-built.outputs.built != 'true' }}
     # macOS runners are scarce: a newer build of the same branch or pull request replaces the older one
-    # instead of queueing behind it. Release tags are never cancelled. Set on the job, so that a merge
-    # that needs no build does not cancel one that does.
+    # instead of queueing behind it. Release tags are never cancelled.
     concurrency:
       group: apple-builds-${{ github.ref }}
       cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}

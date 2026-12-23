@@ -58,15 +58,14 @@ ffmpeg -i input.mp4 -vf "scale=1920:1080:force_original_aspect_ratio=increase,cr
 
 ## Windows
 
-GitHub Actions builds a single, self-contained Windows `.exe` once per change (in the pull
-request, or else when it is merged) and attaches it
-to the release when a `v*` tag is pushed. No installation needed; see [docs/WINDOWS.md](docs/WINDOWS.md).
+GitHub Actions builds a single, self-contained Windows `.exe` when a `v*` tag is pushed and
+attaches it to the release. Pull requests that change the packaging are built too; merges are not. No installation needed; see [docs/WINDOWS.md](docs/WINDOWS.md).
 
 ## macOS and iPad
 
-GitHub Actions builds a macOS installer (`.dmg`) and an iPad app (`.ipa`) once per change (in the
-pull request, or else when it is merged) and
-attaches them to the release when a `v*` tag is pushed. Install steps, iPad sideloading and the iPad
+GitHub Actions builds a macOS installer (`.dmg`) and an iPad app (`.ipa`) when a `v*` tag is
+pushed and attaches them to the release. Pull requests that change the packaging are built too; merges
+are not. Install steps, iPad sideloading and the iPad
 touch controls are in [docs/APPLE.md](docs/APPLE.md).
 
 ## Language
@@ -342,7 +341,7 @@ python3 tests/run_all.py --godot path/to/godot              # everything
 python3 tests/run_all.py --godot path/to/godot pause_menu   # only the runs whose name contains this
 ```
 
-Every check exits with a code other than 0 when something is wrong. `run_all.py` gives each run an empty `user://` folder, so your settings, wheel calibration and lap records stay untouched. GitHub runs the same script on every pull request that changes more than documents (`.github/workflows/checks.yml`). A new `tests/*_check.gd` or `*_test.gd` is picked up automatically.
+Every check exits with a code other than 0 when something is wrong. `run_all.py` gives each run an empty `user://` folder, so your settings, wheel calibration and lap records stay untouched. GitHub runs the same script on every pull request that changes more than documents, on every merge to `master` and on release tags (`.github/workflows/checks.yml`). A new `tests/*_check.gd` or `*_test.gd` is picked up automatically.
 
 One at a time:
 
