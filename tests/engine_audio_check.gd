@@ -3,6 +3,10 @@ extends Check
 ## 用法：godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn
 
 
+func _init() -> void:
+	with_sound = true
+
+
 func _run() -> void:
 	GameState.selected_track = load("res://resources/tracks/test_circuit.tres")
 	var race: Race = load("res://scenes/race.tscn").instantiate()
