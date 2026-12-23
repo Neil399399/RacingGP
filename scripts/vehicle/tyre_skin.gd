@@ -1,26 +1,14 @@
 class_name TyreSkin
 extends RefCounted
 ## 把輪胎配方（TyreCompound）的胎壁貼圖套到車模的輪胎上。
-## 比賽中的車（CarModelLoader）與賽前設定的展示台（CarPreview）共用。
+## 由 CarModel 使用；哪些材質算輪胎見 CarMaterials。
 ## 貼圖怎麼對到輪胎上，見 resources/shaders/tyre_sidewall.gdshader。
 
 const SHADER_PATH := "res://resources/shaders/tyre_sidewall.gdshader"
-## 材質名稱含這些字（不分大小寫）就是輪胎；輪圈、碟盤不算
-const TYRE_KEYWORDS: PackedStringArray = ["sidewall", "tread", "tyre", "tire"]
-
-
-static func is_tyre_material(mat: Material) -> bool:
-	if mat == null:
-		return false
-	var n := mat.resource_name.to_lower()
-	for k in TYRE_KEYWORDS:
-		if n.contains(k):
-			return true
-	return false
 
 
 ## 以車模原本的輪胎材質為底建立新材質。
-## to_car：網格座標 → 車身座標；wheels：每顆輪胎的 (中心 xyz, 半徑)，1 或 4 個；
+## to_car：網格座標 → 車身座標；wheels：每顆輪胎的 (中心 xyz, 半徑)，1 到 4 個；
 ## axles：對應的輪軸方向（見 fit_axle）。
 static func make_material(base: Material, to_car: Transform3D, wheels: Array[Vector4], axles: Array[Vector3]) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -41,6 +29,13 @@ static func make_material(base: Material, to_car: Transform3D, wheels: Array[Vec
 		padded_axles.append(axles[mini(i, axles.size() - 1)])
 	m.set_shader_parameter(&"wheels", padded)
 	m.set_shader_parameter(&"axles", padded_axles)
+	return m
+
+
+## 網格改以 center（車身座標）為原點時用的材質副本。
+static func recentered(mat: ShaderMaterial, center: Vector3) -> ShaderMaterial:
+	var m := mat.duplicate() as ShaderMaterial
+	m.set_shader_parameter(&"to_car", Projection(Transform3D(Basis.IDENTITY, center)))
 	return m
 
 
@@ -100,11 +95,12 @@ static func fit_axle(tris: PackedVector3Array) -> Vector3:
 	return axle
 
 
-## 幫整台車模（輪子還沒切開）換上輪胎材質，回傳建立的材質。root 的座標系就是車身座標。
-static func apply_to_model(root: Node3D, model: Node3D) -> Array[ShaderMaterial]:
+## 幫整台車模（輪子還沒切開）換上輪胎材質。root 的座標系就是車身座標。
+## 回傳 {materials: Array[ShaderMaterial], axles: 輪子 slot -> 輪軸方向}。
+static func apply_to_model(root: Node3D, model: Node3D) -> Dictionary:
 	var surfaces: Array[Dictionary] = []   # {mi, surface, xf}
-	var boxes := {}   # 前後左右 -> AABB
-	var tris := {}   # 前後左右 -> 三角形頂點，順序與 boxes 相同
+	var boxes := {}   # 輪子 slot -> AABB
+	var tris := {}   # 輪子 slot -> 三角形頂點
 	var to_root := root.global_transform.affine_inverse()
 	for x in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := x as MeshInstance3D
@@ -112,27 +108,29 @@ static func apply_to_model(root: Node3D, model: Node3D) -> Array[ShaderMaterial]
 			continue
 		var xf := to_root * mi.global_transform
 		for s in mi.mesh.get_surface_count():
-			if not is_tyre_material(mi.get_active_material(s)):
+			if not CarMaterials.is_tyre(mi.get_active_material(s)):
 				continue
 			surfaces.append({"mi": mi, "surface": s, "xf": xf})
 			for v in triangle_vertices(mi.mesh.surface_get_arrays(s)):
 				var p := xf * v
-				var key := Vector2i(int(signf(p.x)), int(signf(p.z)))
+				var key := CarModel.slot_at(p)
 				boxes[key] = (boxes[key] as AABB).expand(p) if boxes.has(key) else AABB(p, Vector3.ZERO)
 				if not tris.has(key):
 					tris[key] = []
 				(tris[key] as Array).append(p)
 	var result: Array[ShaderMaterial] = []
+	var axles := {}
 	if boxes.is_empty():
-		return result
+		return {"materials": result, "axles": axles}
 	var wheels: Array[Vector4] = []
-	var axles: Array[Vector3] = []
-	for key in boxes:
+	var directions: Array[Vector3] = []
+	for key: String in boxes:
+		axles[key] = fit_axle(PackedVector3Array(tris[key]))
 		wheels.append(wheel_from_box(boxes[key]))
-		axles.append(fit_axle(PackedVector3Array(tris[key])))
+		directions.append(axles[key])
 	for s in surfaces:
 		var mi := s.mi as MeshInstance3D
-		var m := make_material(mi.get_active_material(s.surface), s.xf, wheels, axles)
+		var m := make_material(mi.get_active_material(s.surface), s.xf, wheels, directions)
 		mi.set_surface_override_material(s.surface, m)
 		result.append(m)
-	return result
+	return {"materials": result, "axles": axles}

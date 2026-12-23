@@ -4,7 +4,7 @@ extends RefCounted
 ## 輸入用短字串表示，方便存檔與比較："b9" = 按鍵 9、"a5+" = 軸 5 正向、"a0-" = 軸 0 負向。
 ## 所有手把共用同一份設定；方向盤的按鍵在 WheelProfile。
 
-const SAVE_PATH := "user://gamepad_bindings.cfg"
+const SAVE_FILE := "gamepad_bindings.cfg"
 const SECTION := "gamepad"
 
 ## 可以重新指定的動作 [動作, 顯示名稱（I18n 鍵）]，也是設定畫面的排列順序（先左欄、再右欄）。
@@ -52,14 +52,12 @@ const _AXES := {
 }
 const _PLAYSTATION_NAME_HINTS := ["playstation", "dualshock", "dualsense", "ps3", "ps4", "ps5", "sony"]
 
-var path := SAVE_PATH
 var _defaults := {}  ## 動作 -> Array[String]
 var _map := {}       ## 動作 -> Array[String]
 
 
-func _init(defaults: Dictionary, p_path := SAVE_PATH) -> void:
+func _init(defaults: Dictionary) -> void:
 	_defaults = defaults
-	path = p_path
 	_map = _defaults.duplicate(true)
 	load_saved()
 
@@ -143,14 +141,14 @@ func save() -> void:
 	for action: StringName in _map:
 		if _map[action] != _defaults[action]:
 			cfg.set_value(SECTION, action, PackedStringArray(_map[action]))
-	var err := cfg.save(path)
+	var err := cfg.save(SaveFolder.file(SAVE_FILE))
 	if err != OK:
 		push_warning("Could not save gamepad bindings: %s" % error_string(err))
 
 
 func load_saved() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(path) != OK or not cfg.has_section(SECTION):
+	if cfg.load(SaveFolder.file(SAVE_FILE)) != OK or not cfg.has_section(SECTION):
 		return
 	for key in cfg.get_section_keys(SECTION):
 		var action := StringName(key)

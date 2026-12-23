@@ -72,15 +72,14 @@ computer: do not commit commercial music to this repository.
 
 ## Windows
 
-GitHub Actions builds a single, self-contained Windows `.exe` once per change (in the pull
-request, or else when it is merged) and attaches it
-to the release when a `v*` tag is pushed. No installation needed; see [docs/WINDOWS.md](docs/WINDOWS.md).
+GitHub Actions builds a single, self-contained Windows `.exe` when a `v*` tag is pushed and
+attaches it to the release. Pull requests that change the packaging are built too; merges are not. No installation needed; see [docs/WINDOWS.md](docs/WINDOWS.md).
 
 ## macOS and iPad
 
-GitHub Actions builds a macOS installer (`.dmg`) and an iPad app (`.ipa`) once per change (in the
-pull request, or else when it is merged) and
-attaches them to the release when a `v*` tag is pushed. Install steps, iPad sideloading and the iPad
+GitHub Actions builds a macOS installer (`.dmg`) and an iPad app (`.ipa`) when a `v*` tag is
+pushed and attaches them to the release. Pull requests that change the packaging are built too; merges
+are not. Install steps, iPad sideloading and the iPad
 touch controls are in [docs/APPLE.md](docs/APPLE.md).
 
 ## Language
@@ -210,7 +209,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 
 - iPad uses the Mobile renderer, which always runs at Low (with 4× MSAA) and hides the menu item.
 - `scripts/race/motion_blur.gd` + `resources/shaders/motion_blur.glsl` rebuild each pixel's movement from depth. Pixels inside a car's bounding box (yours and up to 5 nearby AI cars) use that car's own movement, so cars stay sharp while the track streaks past.
-- `resources/shaders/road_surface.gdshader` paints the edge lines, and rubber along a racing line that `track.gd` estimates from the track shape (darker in braking zones and corners).
+- `resources/shaders/road_surface.gdshader` paints the edge lines, and rubber along a racing line that `track_geometry.gd` estimates from the track shape (darker in braking zones and corners).
 - `tests/visual_shots.tscn` takes comparison screenshots; usage is at the top of the script.
 
 ## Controls
@@ -262,6 +261,7 @@ fastest of those is the circuit's track record.
 - Track select shows the circuit's track record and the setup it was set with.
 - Pre-race setup shows your best for the chosen car / tyre / drivetrain, and the track record if another setup holds it.
 - In the HUD, PB is the saved record for this setup and RECORD the track record. The delta bar races against your saved record lap from the first lap, and purple sectors mean a sector faster than your record.
+- Switching RWD / AWD during a race voids the current lap. Later laps count for the new combination, and PB, purple sectors and the delta switch to its record.
 - Invalid laps (track limits, car reset) are never saved. Delete the file to clear all records.
 
 ## Driving HUD
@@ -290,11 +290,18 @@ scripts/
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
              menu_music.gd    music from the home menu until the race starts (built-in or player-supplied)
   core/      loading.gd       threaded loading + material / particle warmup
-  vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
-             car_model_loader.gd (splits the wheels out of a 3D model), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
+  driving/   drive_command.gd (steering, throttle, brake, shift: all a car ever receives), driver.gd (whoever produces it)
+             player_driver.gd  merges the player's devices into one command
+             driving_device.gd and one file per device: keyboard, gamepad, wheel, touch
+             gamepad_rumble.gd  rumble from the state of the car
+  vehicle/   car_controller.gd (raycast suspension vehicle physics), surfaces.gd
+             car_model.gd      turns a glTF into a car: fits it, splits the wheels out, skins the tyres; shared by the race and the setup turntable
+             car_materials.gd  the material names a car model needs
+             car_model_loader.gd (puts a car_model on the race car), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
              bounds_guard.gd   keeps a car inside the circuit if a wall ever fails to stop it
              engine_audio.gd   engine, turbo and gearshift sounds
-  track/     track.gd         Path3D centreline, generated road / run-off meshes, kerbs, start line, grid, progress queries, corner detection
+  track/     track_geometry.gd  pure calculation from a TrackDefinition, no scene needed: length, position / direction / banking at any distance, curvature, turns, sectors, racing line, nearest position
+             track.gd         generated road / run-off meshes, kerbs, start line, grid
              track_bounds.gd   where the barriers stand and what counts as outside, shared by walls and bounds_guard.gd
              speed_line.gd     braking line coloured by current speed
              track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
@@ -318,6 +325,10 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 ## Design notes
 
 **Input**
+- A car takes a `DriveCommand` and nothing else. It asks its `driver` for one every physics step: `PlayerDriver` for you, `AiDriver` for opponents, `tests/autopilot.gd` for the checks. The car never reads `Input`.
+- Each device turns its own raw values into steering, throttle and brake (`DrivingDevice`): ramps, deadzones, calibration and response curves stay there. A new device is a new subclass added to `PlayerDriver.devices`.
+- With several devices at once, the deepest pedal wins, and steering belongs to the device that last *steered*. Other keys do not take it over, so a wheel held in a corner stays put when you press C. The device shown in the on-screen hints is separate and has no effect on driving.
+- Shift keys go through the command too. Traction control, brake bias and RWD / AWD do not: they are settings of the car.
 - Analog triggers map directly to linear throttle / brake. Throttle then goes through an adjustable pedal curve (`CarSetup.throttle_curve`) for easier throttle control on corner exit.
 - Deadzones are set on the InputMap actions (Godot rescales from the deadzone edge to 0–1). Adjust them in `input_settings.tres` or in game with the DZ tab of the electronics panel.
 - Steering speed depends on vehicle speed: large, fast steering at low speed; at high speed the maximum angle narrows to about 4.5° and the steering rate slows. Wheels skip this and are passed straight through (see Gamepads and wheels).
@@ -335,7 +346,7 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 - `drag_coef` and rolling resistance are the only things that limit top speed: the car body replaces Godot's default linear damping (0.1) with 0, otherwise it acts as hidden extra drag and costs about 80 km/h.
 - All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` (Red Bull RB22) and one setup per car.
 
-**Track**: `track.gd` is a `@tool` script, so the track is visible in the editor. The Path3D curve is built from `control_points` with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left), and you can drag the curve points in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. The road and run-off are generated meshes with matching collision that follow the elevation and banking. The barriers have no gaps, and their collision is taller than what you see (12 m), because cars take off over crests at full speed. Where Suzuka crosses over itself, the upper road has its own barriers.
+**Track**: `TrackGeometry` answers every question about a circuit's shape from its `TrackDefinition` alone. The race, the AI, the HUD, the 3D circuit model and the tests all ask it (`track.geometry` in a race), so nothing else should work out curvature, turns or sectors again. To find where a car is, pass its last known distance to `progress_near()`: searching the whole lap can land on another section that runs close by (Baku) or crosses over (Suzuka). The centreline is smoothed with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left). `track.gd` turns the geometry into a scene; it is a `@tool` script, so the track is visible in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. The road and run-off are generated meshes with matching collision that follow the elevation and banking. The barriers have no gaps, and their collision is taller than what you see (12 m), because cars take off over crests at full speed. Where Suzuka crosses over itself, the upper road has its own barriers.
 
 **Performance / latency**
 - 120 Hz physics with physics interpolation. The camera reads the interpolated transform in `_process`, so it stays smooth on high refresh rate displays.
@@ -346,12 +357,25 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 
 ## Headless tests
 
+Run all of them, 4 at a time (about 12 minutes; needs Python 3, and `xvfb-run` on a Linux machine without a display):
+
 ```bash
 godot --headless --import
+python3 tests/run_all.py --godot path/to/godot              # everything
+python3 tests/run_all.py --godot path/to/godot pause_menu   # only the runs whose name contains this
+```
+
+Every check exits with a code other than 0 when something is wrong. Your settings, wheel calibration and lap records stay untouched, also when you run a single check. GitHub runs the same script on every pull request that changes more than documents, on every merge to `master` and on release tags (`.github/workflows/checks.yml`).
+
+To add one, create `tests/<name>_check.gd` that extends `Check` ([tests/check.gd](tests/check.gd)), put the test in `_run()` with one `expect(condition, "what should be true")` per result, and add a scene with the same name. `run_all.py` picks it up by itself. `Check` takes care of the time limit, the exit code, script errors and the saved files.
+
+One at a time:
+
+```bash
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922   # circuit id; exits after one lap
-godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # top speed on grass
+godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 60 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
-godot --headless -s res://tests/tyre_skin_check.gd   # every car wears the chosen compound's sidewall texture
+godot --headless res://tests/tyre_skin_check.tscn   # every car wears the chosen compound's sidewall texture
 godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out: top speed, 0-200, braking distance
 godot --headless --fixed-fps 120 res://tests/ai_race_test.tscn -- it-1922 9 2 1   # full AI race: circuit, AI drivers, laps, difficulty 0-3 (optional: time limit, seed)
 godot --headless res://tests/race_setup_check.tscn   # race settings: every option, saving, menu flow, grid, finish and results
@@ -359,7 +383,11 @@ godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd
 godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
 godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962   # fires cars at the barriers at 343 km/h all around the circuit; none may get out (no id = all circuits, guard=off = walls only)
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
-godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
+godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
+godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
+godot --headless res://tests/lap_records_check.tscn   # lap record save / load / compare
+godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination
+godot --headless res://tests/player_driver_check.tscn   # every device: raw input to driving command, same as before the refactor, several devices at once, shifting, rumble
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
 godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
@@ -370,7 +398,7 @@ godot --headless res://tests/pause_menu_check.tscn   # pause menu: keyboard, gam
 godot --headless res://tests/gamepad_bindings_check.tscn   # remapping: assign, swap, save, triggers as buttons
 godot --headless res://tests/cockpit_view_check.tscn   # steering wheel split out and turning the right way, eye point, camera cycle
 godot --headless res://tests/graphics_check.tscn   # quality levels: switch, save, automatic step-down
-godot --headless -s res://tests/steer_assembly_check.gd   # front wheel assemblies steer, wheels roll without wobble
+godot --headless res://tests/steer_assembly_check.tscn   # front wheel assemblies steer, wheels roll without wobble
 ```
 
 This one needs a real renderer, because the headless one does not keep object positions:
@@ -379,7 +407,7 @@ This one needs a real renderer, because the headless one does not keep object po
 xvfb-run godot --rendering-driver opengl3 --rendering-method gl_compatibility res://tests/trackside_check.tscn   # nothing placed on the road
 ```
 
-On 4.8 the autopilot completes a valid timed lap on all 25 circuits.
+On 4.8 the autopilot completes a valid timed lap on all 25 circuits; `smoke_test` fails when it does not.
 
 ## Credits
 

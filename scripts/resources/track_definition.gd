@@ -19,7 +19,7 @@ enum Style { PARK, CITY, DESERT }
 ## 由 tools/add_track_elevation.py 從公開 DEM 產生；空陣列 = 平坦賽道。
 @export var elevation := PackedFloat32Array()
 ## 真實傾斜彎的側傾角度（°，朝彎內），取樣方式同 elevation；空陣列 = 沒有。
-## 遊戲另外會替所有彎道依曲率自動加小角度側傾（見 Track.AUTO_BANK_MAX_DEG）。
+## 遊戲另外會替所有彎道依曲率自動加小角度側傾（見 TrackGeometry.AUTO_BANK_MAX_DEG）。
 @export var banking := PackedFloat32Array()
 @export var road_width := 13.0
 @export var style: Style = Style.PARK

@@ -21,6 +21,7 @@ var started := false
 ## 名次、圈數與 AI 對手；單人練習時為 null
 var director: RaceDirector
 var settings: RaceSettings
+var player_driver := PlayerDriver.new()
 var _motion_blur: MotionBlur
 var _slow_time := 0.0
 var _slow_frames := 0
@@ -35,6 +36,7 @@ func _ready() -> void:
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	car.freeze = true
 	car.controls_enabled = false
+	car.driver = player_driver
 	_apply_garage_choice()
 	settings = GameState.race_settings
 	_apply_lighting(track.def)
@@ -47,17 +49,21 @@ func _ready() -> void:
 	var guard := car.get_node(^"BoundsGuard") as BoundsGuard
 	guard.setup(track)
 	guard.contained.connect(_on_car_contained)
-	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo())
+	_load_lap_records()
 	hud.bind(car, timer, camera)
 	if director:
 		hud.bind_race(director)
 		director.final_lap.connect(func(): hud.toast(I18n.t("FINAL LAP")))
 		director.entry_finished.connect(_on_entry_finished)
+	var rumble := GamepadRumble.new(car, player_driver)
+	rumble.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(rumble)
 	_connect_pause_menu()
 	if TouchControls.wanted():
 		var touch := TouchControls.new()
 		touch.name = "TouchControls"
 		touch.bind(car, hud)
+		player_driver.add_device(touch.device)
 		add_child(touch)
 	if get_tree().current_scene == self:
 		begin.call_deferred()
@@ -186,7 +192,7 @@ func _setup_race() -> void:
 func _place_on_grid() -> void:
 	if director == null:
 		var slot := track.grid_slot(grid_position)
-		car.teleport(track.transform_at_progress(slot.x, slot.y, 0.05))
+		car.teleport(track.geometry.transform_at_progress(slot.x, slot.y, 0.05))
 	camera.snap()
 
 
@@ -318,12 +324,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"restart_race"):
 		restart()
 		return
-	if event.is_action_pressed(&"toggle_camera"):
+	if car.controls_enabled and event.is_action_pressed(&"gear_up"):
+		player_driver.shift(1)
+	elif car.controls_enabled and event.is_action_pressed(&"gear_down"):
+		player_driver.shift(-1)
+	elif event.is_action_pressed(&"toggle_camera"):
 		camera.toggle_mode()
 		hud.toast(I18n.f("Camera: %s", I18n.t(camera.mode_name())))
 	elif event.is_action_pressed(&"toggle_drivetrain"):
-		car.toggle_drivetrain()
-		hud.toast(I18n.f("Drivetrain: %s", car.setup.drivetrain_name()))
+		_switch_drivetrain()
 	elif event.is_action_pressed(&"toggle_gearbox"):
 		car.toggle_gearbox()
 		hud.toast(I18n.f("Gearbox: %s", I18n.t("AUTO" if car.auto_gearbox else "MANUAL")))
@@ -398,10 +407,27 @@ func _reset_car() -> void:
 	if director:
 		director.rescue(director.player)  # 避開其他車
 	else:
-		car.teleport(track.reset_transform_near(car.global_position))
+		# 計時器一路跟著車，知道車在哪一段；只看位置找最近的賽道，會落到旁邊的對向路段（巴庫）
+		car.teleport(track.geometry.transform_at_progress(timer.progress, 0.0, 0.4))
 	camera.snap()
 	timer.invalidate_lap()
 	hud.toast(I18n.t("Car reset (lap invalidated)"))
+
+
+## 每個「車款＋輪胎＋驅動方式」各有紀錄，計時器要用車子目前的驅動方式。
+func _load_lap_records() -> void:
+	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo(car.setup.drivetrain))
+
+
+## 比賽中換驅動方式：這一圈混了兩種驅動方式，不計；之後的圈算在新組合。
+func _switch_drivetrain() -> void:
+	car.toggle_drivetrain()
+	_load_lap_records()
+	if timer.state == LapTimer.State.RUNNING:
+		timer.invalidate_lap()
+		hud.toast(I18n.f("Drivetrain: %s (lap invalidated)", car.setup.drivetrain_name()))
+	else:
+		hud.toast(I18n.f("Drivetrain: %s", car.setup.drivetrain_name()))
 
 
 ## 車子掉出賽道、被 BoundsGuard 放回來（只是被擋在牆邊時不用處理）。

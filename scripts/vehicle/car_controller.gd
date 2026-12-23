@@ -6,6 +6,8 @@ extends RigidBody3D
 ## → 縱向力（驅動 / 煞車）與側向力（滑移角曲線）共用摩擦圓。
 ## 驅動輪的縱向需求超過抓地力時會打滑，並大幅降低側向抓地力：
 ## RWD 大油門出彎容易甩尾；AWD 把驅動力分散到四輪，出彎穩定。
+##
+## 只收 DriveCommand（轉向、油門、煞車、換檔），不讀輸入裝置；指令由 driver 產生。
 
 signal drivetrain_changed(name: String)
 signal gear_changed(gear: int)
@@ -21,14 +23,15 @@ const MIN_GROUND_NORMAL_Y := 0.35
 ## 輪胎配方；null 時抓地力係數視為 1.0
 @export var tyre: TyreCompound
 
-## 駕駛輸入；AI 車換成 AiDriver
-var input := DriverInput.new()
-## 玩家的車：會讀換檔鍵、震動手把。AI 車設為 false
-var is_player := true
+## 誰在開：Race 設成 PlayerDriver，AI 車是 AiDriver；預設沒有人在開
+var driver := Driver.new()
+## 目前的駕駛指令（HUD、音效、震動也看這個）
+var command := DriveCommand.new()
 var controls_enabled := false:
 	set(v):
 		controls_enabled = v
-		input.enabled = v
+		if not v:
+			driver.let_go()
 
 ## 給 HUD / 攝影機 / 計時使用的狀態
 var speed_kmh := 0.0
@@ -39,6 +42,9 @@ var auto_gearbox := true
 var steer_angle := 0.0
 var wheels_on_grass := 0
 var wheels_off_track := 0
+var wheels_on_kerb := 0
+var wheels_on_loose := 0   ## 不在柏油也不在路肩上
+var wheels_slipping := 0
 var is_wheelspinning := false
 ## 牽引力控制：0 = 關，1~10 越高越早介入。
 ## 預設開在中間：鍵盤 / 手把玩家才有辦法出彎；想要純手感可在電子設定面板關掉。
@@ -77,7 +83,7 @@ var _wheels: Array[Wheel] = []
 var _shift_timer := 0.0
 var _reverse_timer := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
-var _rumble_timer := 0.0
+var _model: CarModel   ## 外部車模；測試可能把它拿掉
 
 
 class Wheel:
@@ -110,6 +116,7 @@ func _ready() -> void:
 		w.mount_local = w.node.position
 		w.is_front = wheel_name.begins_with("WheelF")
 		_wheels.append(w)
+	_model = get_node_or_null(^"ExternalModel") as CarModel
 	apply_setup(setup)
 
 	_ray.exclude = [get_rid()]
@@ -252,7 +259,7 @@ func teleport(xform: Transform3D) -> void:
 	angular_velocity = Vector3.ZERO
 	gear = 1
 	rpm = setup.idle_rpm
-	input.steer = 0.0
+	command.steer = 0.0
 	reset_physics_interpolation()
 
 
@@ -262,17 +269,6 @@ func _apply_drivetrain() -> void:
 			w.drive_share = 0.0 if w.is_front else 0.5
 		else:
 			w.drive_share = (setup.awd_front_split if w.is_front else 1.0 - setup.awd_front_split) * 0.5
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not controls_enabled or not is_player:
-		return
-	if event.is_action_pressed(&"gear_up"):
-		auto_gearbox = false
-		_shift(gear + 1 if gear >= 1 else 1)
-	elif event.is_action_pressed(&"gear_down"):
-		auto_gearbox = false
-		_shift(gear - 1 if gear > 1 else 1)
 
 
 func _physics_process(delta: float) -> void:
@@ -285,8 +281,13 @@ func _physics_process(delta: float) -> void:
 	forward_speed = vel.dot(fwd)
 	speed_kmh = vel.length() * MS_TO_KMH
 
-	input.update(delta, forward_speed * MS_TO_KMH, setup, InputSetup.settings)
-	steer_angle = input.steer * DriverInput.max_steer_angle(forward_speed * MS_TO_KMH, setup)
+	var command_speed := forward_speed * MS_TO_KMH
+	if controls_enabled:
+		driver.drive(command, delta, command_speed, setup)
+	else:
+		command.release(delta)
+	steer_angle = command.steer * setup.max_steer_angle(command_speed)
+	_shift_manually()
 
 	var pedals := _resolve_pedals(delta)
 	var throttle: float = pedals.x
@@ -302,6 +303,9 @@ func _physics_process(delta: float) -> void:
 	var driven := 0
 	wheels_on_grass = 0
 	wheels_off_track = 0
+	wheels_on_kerb = 0
+	wheels_on_loose = 0
+	wheels_slipping = 0
 
 	for w in _wheels:
 		var mount := xf * w.mount_local
@@ -327,6 +331,10 @@ func _physics_process(delta: float) -> void:
 			wheels_on_grass += 1
 		if surf.offroad:
 			wheels_off_track += 1
+		if w.surface == Surfaces.KERB:
+			wheels_on_kerb += 1
+		elif w.surface != Surfaces.ASPHALT:
+			wheels_on_loose += 1
 
 		# --- 懸吊 ---
 		var point_vel := vel + angular_velocity.cross(offset)
@@ -390,6 +398,8 @@ func _physics_process(delta: float) -> void:
 		fy *= lat_scale
 		if absf(slip_angle) > deg_to_rad(tyre_peak_slip_deg()) * 1.6 and absf(v_lat) > 3.0:
 			w.slipping = true
+		if w.slipping:
+			wheels_slipping += 1
 
 		# --- 胎溫 / 磨耗：滑動功率 = 力 × 滑動速度 ---
 		var slip_power := absf(fy * v_lat)
@@ -423,7 +433,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	# 輪胎視覺：懸吊位置、轉向、滾動
+	# 輪胎視覺：懸吊位置、轉向、滾動（方塊輪胎與外部車模同一個姿態）
+	if _model:
+		_model.set_steer(steer_angle)
 	for w in _wheels:
 		var y := -(setup.rest_length - w.compression) if w.grounded else -setup.rest_length
 		var target := Vector3(0.0, y, 0.0)
@@ -431,41 +443,17 @@ func _process(delta: float) -> void:
 		if w.is_front:
 			w.node.rotation.y = -steer_angle
 		var spin_speed := forward_speed / setup.wheel_radius
-		if w.slipping and w.drive_share > 0.0 and input.throttle > 0.3:
+		if w.slipping and w.drive_share > 0.0 and command.throttle > 0.3:
 			spin_speed = maxf(spin_speed, 0.0) + 40.0
 		w.spin_angle = wrapf(w.spin_angle - spin_speed * delta, -PI, PI)
 		w.spin.rotation.x = w.spin_angle
-	_update_rumble(delta)
-
-
-## 手把震動：路肩（高頻）、草地 / 碎石（低頻）、輪胎打滑或鎖死。
-func _update_rumble(delta: float) -> void:
-	_rumble_timer -= delta
-	if _rumble_timer > 0.0 or not is_player or not controls_enabled or get_tree().paused:
-		return
-	_rumble_timer = 0.06
-	var weak := 0.0
-	var strong := 0.0
-	var speed_t := clampf(absf(speed_kmh) / 200.0, 0.0, 1.0)
-	if absf(speed_kmh) > 15.0:
-		for w in _wheels:
-			if not w.grounded:
-				continue
-			if w.surface == Surfaces.KERB:
-				weak += 0.25 + 0.35 * speed_t
-			elif w.surface != Surfaces.ASPHALT:
-				strong += 0.12 + 0.18 * speed_t
-			if w.slipping:
-				if input.brake > 0.3:
-					weak += 0.15  # 鎖死
-				else:
-					strong += 0.08  # 滑胎 / 空轉
-	InputSetup.rumble(weak, strong, 0.12)
+		if _model:
+			_model.set_wheel(w.node.name, w.spin.position.y + setup.rest_length, w.spin_angle)
 
 
 func _resolve_pedals(delta: float) -> Vector2:
-	var throttle := input.throttle
-	var brake := input.brake
+	var throttle := command.throttle
+	var brake := command.brake
 	# 停車時持續按煞車 → 倒車檔；倒車中油門當煞車用
 	if gear >= 1:
 		if forward_speed < 0.8 and brake > 0.5 and throttle < 0.1:
@@ -534,6 +522,15 @@ func _apply_aero(xf: Transform3D, fwd: Vector3, vel: Vector3) -> void:
 	apply_force(-up * down * setup.aero_balance_front, front_pt)
 	apply_force(-up * down * (1.0 - setup.aero_balance_front), rear_pt)
 	apply_central_force(-vel.normalized() * setup.drag_coef * v2)
+
+
+## 手動換檔：切到手排。倒車中不管升檔降檔都回到一檔。
+func _shift_manually() -> void:
+	if command.shift == 0:
+		return
+	auto_gearbox = false
+	_shift(maxi(gear + command.shift, 1) if gear >= 1 else 1)
+	command.shift = 0
 
 
 func _shift(new_gear: int) -> void:

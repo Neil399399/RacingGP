@@ -4,7 +4,7 @@ extends Resource
 ## 方向盤（例如 Logitech G923）在 Godot 裡不是標準手把，軸與按鍵編號依驅動而定，
 ## 所以由「控制器設定」畫面的校正精靈量測後存到 user://wheel_profile.tres。
 
-const SAVE_PATH := "user://wheel_profile.tres"
+const SAVE_FILE := "wheel_profile.tres"
 
 ## 校正時的裝置名稱（Input.get_joy_name），用來在下次開遊戲時認出同一支方向盤。
 @export var device_name := ""
@@ -63,12 +63,13 @@ func pedal_from_raw(raw: float, rest: float, full: float) -> float:
 
 
 func save() -> void:
-	ResourceSaver.save(self, SAVE_PATH)
+	ResourceSaver.save(self, SaveFolder.file(SAVE_FILE))
 
 
 static func load_saved() -> WheelProfile:
-	if ResourceLoader.exists(SAVE_PATH):
-		var p := ResourceLoader.load(SAVE_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as WheelProfile
+	var path := SaveFolder.file(SAVE_FILE)
+	if ResourceLoader.exists(path):
+		var p := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as WheelProfile
 		if p:
 			return p
 	return WheelProfile.new()

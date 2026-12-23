@@ -5,6 +5,7 @@ extends CanvasLayer
 ## - 右下：煞車、油門踏板（可同時按著轉向）
 ## - 右側：暫停、視角、重置；手排時多出升 / 降檔
 ## - 暫停時：整層藏起來，直接點 Hud 的暫停選單（PauseMenu，觸控會模擬成滑鼠點擊）
+## 轉向與踏板寫進 device（TouchDevice），由 PlayerDriver 換算成駕駛指令。
 ## 按鈕以 InputEventAction 送出，跟鍵盤 / 手把走同一套 InputMap 動作，Race 不用另外處理。
 ## 只在有觸控螢幕（iPad）或用 `-- --touch` 啟動時出現；改用手把 / 方向盤時自動隱藏，再摸螢幕就回來。
 
@@ -17,6 +18,8 @@ const MARGIN := 28.0
 
 var car: CarController
 var hud: Hud
+## 手指目前的轉向與踏板
+var device := TouchDevice.new()
 
 var _root: Control
 ## 觸控編號 -> 目前控制的東西（&"steer"、&"accelerate"、&"brake" 或按鈕名）
@@ -123,7 +126,7 @@ func _touch_down(index: int, pos: Vector2) -> void:
 	for action in pedals:
 		if (pedals[action] as Rect2).grow(14.0).has_point(pos):
 			_touches[index] = action
-			Input.action_press(action, 1.0)
+			_apply_pedals()
 			_root.queue_redraw()
 			return
 	if _steer_index < 0 and _steer_zone().has_point(pos):
@@ -142,24 +145,19 @@ func _touch_up(index: int) -> void:
 		return
 	if what == &"steer":
 		_steer_index = -1
-		Input.action_release(&"steer_left")
-		Input.action_release(&"steer_right")
-	elif what == &"accelerate" or what == &"brake":
-		Input.action_release(what)
+		device.raw_steer = 0.0
+	_apply_pedals()
 	_root.queue_redraw()
 
 
 func _apply_steer() -> void:
-	var v := clampf((_steer_pos.x - _steer_origin.x) / STEER_RANGE, -1.0, 1.0)
-	if v < 0.0:
-		Input.action_press(&"steer_left", -v)
-		Input.action_release(&"steer_right")
-	elif v > 0.0:
-		Input.action_press(&"steer_right", v)
-		Input.action_release(&"steer_left")
-	else:
-		Input.action_release(&"steer_left")
-		Input.action_release(&"steer_right")
+	device.raw_steer = clampf((_steer_pos.x - _steer_origin.x) / STEER_RANGE, -1.0, 1.0)
+
+
+func _apply_pedals() -> void:
+	var held: Array = _touches.values()
+	device.raw_throttle = 1.0 if held.has(&"accelerate") else 0.0
+	device.raw_brake = 1.0 if held.has(&"brake") else 0.0
 
 
 ## 送出一次「按下 + 放開」，Race / I18n 照一般按鍵處理。
@@ -178,8 +176,7 @@ func _send_action(action: StringName) -> void:
 
 
 func _release_all() -> void:
-	for a in [&"steer_left", &"steer_right", &"accelerate", &"brake"]:
-		Input.action_release(a)
+	device.release()
 	_touches.clear()
 	_steer_index = -1
 

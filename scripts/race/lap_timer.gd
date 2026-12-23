@@ -22,6 +22,7 @@ var lap_valid := true
 var sector_times := [0.0, 0.0, 0.0]   ## 本圈
 var last_sectors := [0.0, 0.0, 0.0]   ## 上一圈
 var best_sectors := [INF, INF, INF]
+var sector_is_best := [false, false, false]   ## 本圈各分段完成時是否刷新最佳
 var last_lap := INF
 var best_lap := INF
 
@@ -46,16 +47,22 @@ var _sector_start := 0.0
 func setup(p_track: Track, p_car: Node3D) -> void:
 	track = p_track
 	car = p_car
-	_last_progress = track.get_progress(car.global_position)
+	_last_progress = track.geometry.progress_near(car.global_position, -1.0)
 
 
 ## 讀取存檔最快圈：Delta 從第一圈起就和紀錄比，紫色分段 = 破個人紀錄分段。
+## 比賽中換組合時也會呼叫，所以先清掉舊組合的最快圈、最快分段與 Delta 軌跡。
 func load_records(track_id: String, combo: String) -> void:
 	record_track_id = track_id
 	record_combo = combo
 	var rec: Dictionary = LapRecords.get_record(track_id, combo)
 	track_record = LapRecords.get_track_record(track_id)
 	record_lap = rec.get("time", INF)
+	best_lap = INF
+	best_sectors = [INF, INF, INF]
+	sector_is_best = [false, false, false]
+	_best_trace = PackedFloat32Array()
+	delta_to_best = NAN
 	if rec.is_empty():
 		return
 	var secs: Array = rec.get("sectors", [])
@@ -63,7 +70,7 @@ func load_records(track_id: String, combo: String) -> void:
 		if float(secs[i]) > 0.0:
 			best_sectors[i] = float(secs[i])
 	var trace := LapRecords.get_trace(track_id, combo)
-	if track and trace.size() == int(track.length / TRACE_STEP) + 1:
+	if track and trace.size() == int(track.geometry.length / TRACE_STEP) + 1:
 		_best_trace = trace
 
 
@@ -74,12 +81,12 @@ func invalidate_lap() -> void:
 func _physics_process(delta: float) -> void:
 	if track == null or car == null:
 		return
-	var p := track.get_progress_near(car.global_position, _last_progress)
+	var p := track.geometry.progress_near(car.global_position, _last_progress)
 	progress = p
 	if _last_progress < 0.0:
 		_last_progress = p
 		return
-	var L := track.length
+	var L := track.geometry.length
 	var crossed_line := _last_progress > L - 60.0 and p < 60.0
 
 	if state == State.WAITING:
@@ -90,27 +97,24 @@ func _physics_process(delta: float) -> void:
 
 	lap_time += delta
 	_record_trace(p)
-	var b1 := L / 3.0
-	var b2 := L * 2.0 / 3.0
-	if current_sector == 0 and _crossed(_last_progress, p, b1):
-		_finish_sector(0)
-	elif current_sector == 1 and _crossed(_last_progress, p, b2):
-		_finish_sector(1)
-	elif current_sector == 2 and crossed_line:
-		_finish_sector(2)
+	if current_sector < TrackGeometry.SECTORS - 1:
+		if _crossed(_last_progress, p, track.geometry.sector_start(current_sector + 1)):
+			_finish_sector(current_sector)
+	elif crossed_line:
+		_finish_sector(current_sector)
 		_finish_lap()
 	_last_progress = p
 
 
 func _record_trace(p: float) -> void:
-	var n := int(track.length / TRACE_STEP) + 1
+	var n := int(track.geometry.length / TRACE_STEP) + 1
 	if _trace.size() != n:
 		_trace.resize(n)
 		_trace.fill(-1.0)
 	var idx := clampi(int(p / TRACE_STEP), 0, n - 1)
-	if _trace[idx] < 0.0 and p < track.length - 30.0:
+	if _trace[idx] < 0.0 and p < track.geometry.length - 30.0:
 		_trace[idx] = lap_time
-	if _best_trace.size() == n and _best_trace[idx] >= 0.0 and p < track.length - 30.0:
+	if _best_trace.size() == n and _best_trace[idx] >= 0.0 and p < track.geometry.length - 30.0:
 		delta_to_best = lap_time - _best_trace[idx]
 	else:
 		delta_to_best = NAN
@@ -128,6 +132,7 @@ func _start_lap() -> void:
 	current_sector = 0
 	lap_valid = true
 	sector_times = [0.0, 0.0, 0.0]
+	sector_is_best = [false, false, false]
 	_trace.fill(-1.0)
 	delta_to_best = NAN
 	timing_started.emit()
@@ -138,6 +143,7 @@ func _finish_sector(i: int) -> void:
 	sector_times[i] = t
 	_sector_start = lap_time
 	var is_best: bool = lap_valid and t < best_sectors[i]
+	sector_is_best[i] = is_best
 	if is_best:
 		best_sectors[i] = t
 	current_sector = i + 1

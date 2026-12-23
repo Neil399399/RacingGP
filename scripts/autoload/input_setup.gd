@@ -9,6 +9,7 @@ extends Node
 ## 手把的按鍵綁定「只綁到手把裝置」，避免方向盤的踏板軸（放開時常是 ±1）被誤認成扳機或搖桿。
 ## 手把按鍵可在 F3 → 手把按鍵 重新指定（GamepadBindings）；ACTIONS 裡的是預設值。
 ## F3 在任何畫面都能開啟控制器設定（校正方向盤、轉向角度、震動、手把按鍵）。
+## last_device 只用來決定畫面上顯示哪種裝置的按鍵提示；開車時各裝置怎麼合併見 PlayerDriver。
 
 signal device_changed(kind: StringName)
 signal settings_changed
@@ -89,12 +90,17 @@ func _enter_tree() -> void:
 	settings = load(SETTINGS_PATH) as InputSettings
 	if settings == null:
 		settings = InputSettings.new()
+	_capture_ui_templates()
+	load_saved()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+## 讀玩家的方向盤校正與手把按鍵，並套用。
+func load_saved() -> void:
 	wheel_profile = WheelProfile.load_saved()
 	gamepad_bindings = GamepadBindings.new(_default_gamepad_bindings())
-	_capture_ui_templates()
 	_scan_joypads()
 	register_actions()
-	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
 func register_actions() -> void:
@@ -255,13 +261,13 @@ func save_wheel_profile() -> void:
 
 # --- 震動 -------------------------------------------------------------------
 
-## 對目前使用中的手把送出震動（weak = 高頻小馬達、strong = 低頻大馬達，0..1）。
+## 對一支手把送出震動（weak = 高頻小馬達、strong = 低頻大馬達，0..1）。
 ## 方向盤不支援 Godot 的 rumble（力回饋需要 SDK），送了也不會有作用。
-func rumble(weak: float, strong: float, duration: float) -> void:
-	if settings.rumble_strength <= 0.0 or last_device != JOYPAD or last_joy_device < 0:
+func rumble(device: int, weak: float, strong: float, duration: float) -> void:
+	if settings.rumble_strength <= 0.0 or device < 0:
 		return
 	var k := settings.rumble_strength
-	Input.start_joy_vibration(last_joy_device, clampf(weak * k, 0.0, 1.0), clampf(strong * k, 0.0, 1.0), duration)
+	Input.start_joy_vibration(device, clampf(weak * k, 0.0, 1.0), clampf(strong * k, 0.0, 1.0), duration)
 
 
 func stop_rumble() -> void:

@@ -44,7 +44,7 @@ var _stuck := {}   # RaceEntry -> 秒
 func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, player_slot: int, parent: Node) -> void:
 	track = p_track
 	settings = p_settings
-	line = RaceLine.new(track)
+	line = RaceLine.new(track.geometry)
 	var garage := GameState.get_garage()
 	var names := NAMES.duplicate()
 	names.shuffle()
@@ -73,9 +73,9 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 		entries.append(e)
 		var grid := track.grid_slot(slot)
 		e.car.set_car_contact(settings.contact)
-		e.car.teleport(track.transform_at_progress(grid.x, grid.y, 0.05))
+		e.car.teleport(track.geometry.transform_at_progress(grid.x, grid.y, 0.05))
 		_locate(e)
-		e.distance = e.line_count * track.length + e.progress
+		e.distance = e.line_count * track.geometry.length + e.progress
 		if not e.is_player:
 			_give_ai(e, paces[ai_index])
 			e.ai.hold_grid_lane()
@@ -89,7 +89,7 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 
 ## 依比賽里程挑輪胎：短程不用硬胎，長程（沒有進站）不用軟胎。
 func _pick_tyre(tyres: Array[TyreCompound]) -> TyreCompound:
-	var km := settings.laps * track.length / 1000.0
+	var km := settings.laps * track.geometry.length / 1000.0
 	var ok := tyres.filter(func(t: TyreCompound) -> bool:
 		if settings.laps <= 0:
 			return t.id != "soft"
@@ -100,7 +100,6 @@ func _pick_tyre(tyres: Array[TyreCompound]) -> TyreCompound:
 func _spawn(e: RaceEntry, parent: Node) -> CarController:
 	var car := (load("res://scenes/car/f1_car.tscn") as PackedScene).instantiate() as CarController
 	car.name = "Rival%d" % entries.size()
-	car.is_player = false
 	# 對手車不需要玩家那套多層引擎聲與方塊車身
 	car.get_node(^"EngineAudio").free()
 	var loader := car.get_node(^"ExternalModel") as CarModelLoader
@@ -139,10 +138,9 @@ func _give_ai(e: RaceEntry, skill: float) -> void:
 		ai.pace = minf(ai.pace, NARROW_MAX_PACE)
 	ai.power = lv[1]
 	ai.reaction = randf_range(0.15, 0.4)
-	ai.enabled = e.car.controls_enabled
 	e.ai = ai
 	ai.setup(e, self)
-	e.car.input = ai
+	e.car.driver = ai
 
 
 ## AI 與名單互相參照（RefCounted），離場時要拆開才會釋放。
@@ -150,7 +148,7 @@ func _exit_tree() -> void:
 	for e in entries:
 		e.ai = null
 		if is_instance_valid(e.car):
-			e.car.input = DriverInput.new()
+			e.car.driver = Driver.new()
 	entries.clear()
 	order.clear()
 	_stuck.clear()
@@ -184,7 +182,7 @@ func _physics_process(delta: float) -> void:
 		time += delta
 	for e in entries:
 		_locate(e)
-		e.distance = e.line_count * track.length + e.progress
+		e.distance = e.line_count * track.geometry.length + e.progress
 		if running:
 			e.record_marks(time)
 			_check_lap(e)
@@ -205,7 +203,7 @@ func _locate(e: RaceEntry) -> void:
 	e.speed = e.car.forward_speed
 	if last < 0.0:
 		return
-	var L := track.length
+	var L := track.geometry.length
 	if last > L * 0.75 and at.x < L * 0.25:
 		e.line_count += 1
 	elif last < L * 0.25 and at.x > L * 0.75:
@@ -253,7 +251,6 @@ func _update_positions() -> void:
 func take_over_player() -> void:
 	if player.ai:
 		return
-	player.car.is_player = false
 	player.car.auto_gearbox = true
 	_give_ai(player, 0.0)
 	player.ai.pace = 0.8
@@ -277,11 +274,11 @@ func rescue(e: RaceEntry, force := true) -> bool:
 		for lat: float in [0.0, -line.limit * 0.6, line.limit * 0.6]:
 			var p := e.progress - back
 			if _is_clear(e, p, lat, force):
-				e.car.teleport(track.transform_at_progress(p, lat, 0.4))
+				e.car.teleport(track.geometry.transform_at_progress(p, lat, 0.4))
 				return true
 		if not force:
 			return false
-	e.car.teleport(track.transform_at_progress(e.progress, 0.0, 0.4))
+	e.car.teleport(track.geometry.transform_at_progress(e.progress, 0.0, 0.4))
 	return true
 
 
