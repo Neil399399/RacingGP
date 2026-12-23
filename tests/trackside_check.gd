@@ -33,7 +33,7 @@ func _run() -> void:
 
 ## 立體交叉：平面上重疊、但在另一層路面的正上方或正下方，不算擋在路上。
 func _on_other_level(track: Track, p: Vector3, paved: float) -> bool:
-	for c in track.centerline_3d(2.0):
+	for c in track.geometry.centerline_3d(2.0):
 		if Vector2(c.x - p.x, c.z - p.z).length() < paved and absf(c.y - p.y) < 3.0:
 			return false
 	return true
@@ -41,7 +41,7 @@ func _on_other_level(track: Track, p: Vector3, paved: float) -> bool:
 
 func _check(track: Track, def: TrackDefinition, ms: int) -> void:
 	var env := track.get_node(^"Generated/Environment") as TrackEnvironment
-	var paved := track.road_half_width + track.runoff_width
+	var paved := track.geometry.road_half_width + track.geometry.runoff_width
 	var problems: Array[String] = []
 	var instances := 0
 	var stands := 0
@@ -53,7 +53,7 @@ func _check(track: Track, def: TrackDefinition, ms: int) -> void:
 			for x: float in [-20.0, 0.0, 20.0]:
 				for z: float in [0.0, TracksideKit.STAND_DEPTH]:
 					var p := t * Vector3(x, 0, z)
-					if env.dist_to_track(Vector2(p.x, p.z)) < track.wall_offset:
+					if env.dist_to_track(Vector2(p.x, p.z)) < track.geometry.wall_offset:
 						problems.append("%s 太靠近賽道" % n)
 			# 地形不能從座位區冒出來
 			for x: float in [-19.0, -10.0, 0.0, 10.0, 19.0]:

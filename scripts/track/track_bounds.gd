@@ -18,7 +18,7 @@ const LEVEL_HALF := 180.0
 
 enum Level { GROUND, UNDER, BRIDGE }
 
-var _track: Track
+var _geo: TrackGeometry
 var _pts := PackedVector3Array()
 var _off := PackedFloat32Array()
 var _level := PackedByteArray()
@@ -27,17 +27,17 @@ var _grid := {}              ## Vector2i -> PackedInt32Array（取樣點編號�
 var _max_off := 0.0
 
 
-func _init(track: Track) -> void:
-	_track = track
-	var n := maxi(8, int(track.length / STEP))
-	_step = track.length / n
+func _init(geometry: TrackGeometry) -> void:
+	_geo = geometry
+	var n := maxi(8, int(geometry.length / STEP))
+	_step = geometry.length / n
 	_pts.resize(n)
 	_off.resize(n)
-	_off.fill(track.wall_offset)
+	_off.fill(geometry.wall_offset)
 	_level.resize(n)
-	_max_off = track.wall_offset
+	_max_off = geometry.wall_offset
 	for i in n:
-		var p := track.transform_at_progress(i * _step).origin
+		var p := geometry.transform_at_progress(i * _step).origin
 		_pts[i] = p
 		var key := _cell(Vector2(p.x, p.z))
 		if not _grid.has(key):
@@ -62,7 +62,7 @@ func _along(i: int, j: int) -> float:
 
 func _find_crossings() -> void:
 	var n := _pts.size()
-	var reach := _track.road_half_width * 2.0
+	var reach := _geo.road_half_width * 2.0
 	for i in n:
 		var p := Vector2(_pts[i].x, _pts[i].z)
 		var best := reach
@@ -81,13 +81,13 @@ func _find_crossings() -> void:
 
 func _mark_crossing(upper: int, lower: int) -> void:
 	var n := _pts.size()
-	var narrow := _track.road_half_width + _track.runoff_width
+	var narrow := _geo.road_half_width + _geo.runoff_width
 	for k in range(-int(LEVEL_HALF / _step), int(LEVEL_HALF / _step) + 1):
 		var i := posmod(upper + k, n)
 		_level[i] = Level.BRIDGE
 		_level[posmod(lower + k, n)] = Level.UNDER
 		var t := smoothstep(BRIDGE_HALF, BRIDGE_HALF + BRIDGE_TAPER, absf(k * _step))
-		_off[i] = minf(_off[i], lerpf(narrow, _track.wall_offset, t))
+		_off[i] = minf(_off[i], lerpf(narrow, _geo.wall_offset, t))
 
 
 ## 進度 progress 處，中心線到護牆內側的距離。
@@ -100,7 +100,7 @@ func wall_offset_at(progress: float) -> float:
 ## 是否在高架段（護牆收窄的範圍）。
 func on_bridge(progress: float) -> bool:
 	var i := _index(progress)
-	return _level[i] == Level.BRIDGE and _off[i] < _track.wall_offset - 0.5
+	return _level[i] == Level.BRIDGE and _off[i] < _geo.wall_offset - 0.5
 
 
 ## 是否在立體交叉的下層。
@@ -118,7 +118,7 @@ func overshoot(p: Vector2, progress: float) -> float:
 func is_boundary(p: Vector2, progress: float) -> bool:
 	var i := _index(progress)
 	# 護牆收窄的漸變段不和自己比：斜著的牆離前後取樣點會比該點的寬度略近
-	var skip := BRIDGE_TAPER if _off[i] < _track.wall_offset or _level[i] == Level.BRIDGE else 0.0
+	var skip := BRIDGE_TAPER if _off[i] < _geo.wall_offset or _level[i] == Level.BRIDGE else 0.0
 	return _nearest(p, i, skip).x >= -0.2
 
 

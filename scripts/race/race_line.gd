@@ -1,10 +1,13 @@
 class_name RaceLine
 extends RefCounted
 ## AI 車手用的賽道資料：賽車線位置、每點的安全速度，以及「某個位置在賽道的哪裡」。
-## 由 Track 的中心線與賽車線（Track.racing_line_at）取樣一次，所有 AI 車共用。
+## 從 TrackGeometry 的中心線與賽車線取樣一次，所有 AI 車共用。
 
 const STEP := 4.0
+## 找位置時看上次進度前後幾公尺；每台車每個物理步都要找，所以比預設的小
+const LOCATE_WINDOW := 20.0
 
+var geometry: TrackGeometry
 var length := 0.0
 var step := STEP
 var count := 0
@@ -31,35 +34,35 @@ class Profile:
 	var center_high: PackedFloat32Array
 
 
-func _init(track: Track) -> void:
-	length = track.length
+func _init(p_geometry: TrackGeometry) -> void:
+	geometry = p_geometry
+	length = geometry.length
 	count = maxi(12, int(length / STEP))
 	step = length / count
-	limit = maxf(track.road_half_width - 1.1, 1.0)
+	limit = maxf(geometry.road_half_width - 1.1, 1.0)
 	for arr: PackedFloat32Array in [_curv_line, _curv_center, _downhill, _bank, turn]:
 		arr.resize(count)
 	var lat := PackedFloat32Array()
 	for i in count:
-		var f := track.transform_at_progress(i * step)
+		var f := geometry.transform_at_progress(i * step)
 		center.append(f.origin)
 		right.append(f.basis.x)
-		_bank[i] = sin(absf(track.bank_at(i * step + track.start_offset)))
-		lat.append(track.racing_line_at(i * step).x)
-	lateral = Track.smooth_loop(lat, 2.0)
+		_bank[i] = sin(absf(geometry.bank_at(i * step)))
+		lat.append(geometry.racing_line_at(i * step).x)
+	lateral = TrackGeometry.smooth_loop(lat, 2.0)
 	var line := PackedVector2Array()
-	var mid := PackedVector2Array()
 	for i in count:
 		var p := center[i] + right[i] * lateral[i]
 		line.append(Vector2(p.x, p.z))
-		mid.append(Vector2(center[i].x, center[i].z))
 		_downhill[i] = (center[i].y - center[(i + 1) % count].y) / step
+	# turn：前後各 8 公尺的弦，和賽車線的曲率取樣方式相同，兩條線的安全速度才能互相比較
 	for i in count:
 		_curv_line[i] = absf(_curvature(line, i))
-		turn[i] = _curvature(mid, i)
+		turn[i] = geometry.curvature_at((i - 1) * step, step, step * 2.0)
 		_curv_center[i] = absf(turn[i])
 
 
-## 前後各兩個取樣點的方向差 / 弧長。
+## 賽車線的曲率：前後各兩個取樣點的方向差 / 弧長。賽車線不是中心線，所以要從它自己的點算。
 func _curvature(pts: PackedVector2Array, i: int) -> float:
 	var a := pts[i] - pts[posmod(i - 2, count)]
 	var b := pts[(i + 2) % count] - pts[i]
@@ -91,6 +94,13 @@ func lateral_at(progress: float) -> float:
 	return lerpf(lateral[i], lateral[(i + 1) % count], x - int(x))
 
 
+## 路面的右方向（含側傾），取樣點之間內插。
+func right_at(progress: float) -> Vector3:
+	var x := fposmod(progress, length) / step
+	var i := int(x) % count
+	return right[i].lerp(right[(i + 1) % count], x - int(x)).normalized()
+
+
 ## 路面上的點（進度、橫向位置）。
 func point_at(progress: float, lat: float) -> Vector3:
 	var x := fposmod(progress, length) / step
@@ -100,35 +110,10 @@ func point_at(progress: float, lat: float) -> Vector3:
 	return center[i].lerp(center[j], t) + right[i].lerp(right[j], t) * lat
 
 
-## 位置 → Vector2(進度, 橫向位置)。只在上次進度 last 附近找（8 字形賽道不會跳到另一段）；
-## last < 0 或附近找不到時搜尋整條賽道。
+## 位置 → Vector2(進度, 橫向位置)。只在上次進度 last 附近找，見 TrackGeometry.progress_near。
 func locate(pos: Vector3, last: float) -> Vector2:
-	var best := INF
-	var best_i := 0
-	if last >= 0.0:
-		var c := int(last / step)
-		for k in range(c - 5, c + 7):
-			var i := posmod(k, count)
-			var d := center[i].distance_squared_to(pos)
-			if d < best:
-				best = d
-				best_i = i
-	if best > 45.0 * 45.0:
-		for i in count:
-			var d := center[i].distance_squared_to(pos)
-			if d < best:
-				best = d
-				best_i = i
-	# 投影到最近點前後兩段中較近的那一段
-	var fwd := center[(best_i + 1) % count] - center[best_i]
-	if (pos - center[best_i]).dot(fwd) < 0.0:
-		best_i = posmod(best_i - 1, count)
-	var j := (best_i + 1) % count
-	var seg := center[j] - center[best_i]
-	var t := clampf((pos - center[best_i]).dot(seg) / maxf(seg.length_squared(), 0.0001), 0.0, 1.0)
-	var on := center[best_i] + seg * t
-	var r := right[best_i].lerp(right[j], t).normalized()
-	return Vector2(fposmod((best_i + t) * step, length), (pos - on).dot(r))
+	var progress := geometry.progress_near(pos, last, LOCATE_WINDOW)
+	return Vector2(progress, (pos - point_at(progress, 0.0)).dot(right_at(progress)))
 
 
 ## 兩個進度的差（公尺），以最短方向計算：> 0 表示 a 在 b 前方。

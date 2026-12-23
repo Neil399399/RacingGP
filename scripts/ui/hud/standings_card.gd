@@ -89,7 +89,7 @@ func _gap_text(i: int) -> String:
 	if i == 0:
 		return I18n.t("FIN") if e.finished else I18n.t("LEADER")
 	var ahead := director.order[i - 1]
-	var laps := int((ahead.distance - e.distance) / director.track.length)
+	var laps := int((ahead.distance - e.distance) / director.track.geometry.length)
 	if laps > 0:
 		return I18n.f("+%d LAP", laps)
 	var g := e.gap_to(ahead)

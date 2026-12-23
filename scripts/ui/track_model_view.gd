@@ -52,6 +52,8 @@ const SCENERY_COLOR := Color("1b3150")
 var viewport: SubViewport
 var camera: Camera3D
 var _def: TrackDefinition
+## 目前這條賽道的幾何；中心線、分段都從這裡來
+var geometry: TrackGeometry
 var _model: Node3D
 var _ribbon_mat := ShaderMaterial.new()
 var _glow_mat := ShaderMaterial.new()
@@ -90,7 +92,8 @@ func _init() -> void:
 	_curtain_mat.shader = load("res://resources/shaders/track_model_curtain.gdshader")
 	_floor_mat.shader = load("res://resources/shaders/track_model_floor.gdshader")
 	for m: ShaderMaterial in [_ribbon_mat, _glow_mat, _curtain_mat]:
-		for s in 3:
+		m.set_shader_parameter(&"sector_splits", Vector2(TrackGeometry.SECTOR_SPLITS[1], TrackGeometry.SECTOR_SPLITS[2]))
+		for s in TrackGeometry.SECTORS:
 			m.set_shader_parameter("sector_%d" % (s + 1), UiStyle.SECTOR_COLORS[s])
 
 
@@ -128,6 +131,7 @@ func set_track(def: TrackDefinition) -> void:
 	if def == _def:
 		return
 	_def = def
+	geometry = TrackGeometry.new(def)
 	if is_node_ready() and size.x >= 2.0:
 		_rebuild()
 
@@ -205,17 +209,6 @@ func _rebuild() -> void:
 
 ## 等距取樣中心線，置中並縮放到 MODEL_SIZE；高度放大後從 0 起算。
 func _sample_centerline() -> void:
-	var src := _def.points
-	var n := src.size()
-	var c := Curve2D.new()
-	for i in n + 1:
-		var p := src[i % n]
-		var prev := src[(i - 1 + n) % n]
-		var next := src[(i + 1) % n]
-		var t := (next - prev).normalized()
-		c.add_point(p, -t * p.distance_to(prev) / 3.0, t * p.distance_to(next) / 3.0)
-	c.bake_interval = 4.0
-	var total := c.get_baked_length()
 	var flat := PackedVector2Array()
 	var heights := PackedFloat32Array()
 	var mn := Vector2(INF, INF)
@@ -223,9 +216,9 @@ func _sample_centerline() -> void:
 	var h_min := INF
 	var h_max := -INF
 	for i in SAMPLES:
-		var f := fposmod(float(i) / SAMPLES + _def.start_offset / total, 1.0)
-		var p := c.sample_baked(f * total)
-		var h := _def.height_at_fraction(f)
+		var at := geometry.position_at(geometry.length * i / SAMPLES)
+		var p := Vector2(at.x, at.z)
+		var h := at.y
 		flat.append(p)
 		heights.append(h)
 		mn = mn.min(p)
@@ -360,9 +353,8 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, out: Vecto
 
 ## 每個取樣點附近的轉向量（弧度，> 0 右轉）。
 func _turn(i: int, half := 5) -> float:
-	var a := _rights[posmod(i - half, SAMPLES)]
-	var b := _rights[posmod(i + half, SAMPLES)]
-	return Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))
+	var step := geometry.length / SAMPLES
+	return geometry.curvature_at(i * step, half * step) * 2.0 * half * step
 
 
 ## 看台：起終點直線旁 + 幾個大彎前，與路面同高、用細柱撐到地面。
@@ -575,7 +567,7 @@ func _build_signs() -> void:
 		var best := Vector3.ZERO
 		var best_cost := INF
 		for f in range(1, 12):
-			var i := int(SAMPLES * (s + f / 12.0) / 3.0)
+			var i := int(SAMPLES * lerpf(TrackGeometry.SECTOR_SPLITS[s], TrackGeometry.SECTOR_SPLITS[s + 1], f / 12.0))
 			for lateral: float in [-2.2, -1.6, -1.0, -0.5, 0.5, 1.0, 1.6, 2.2]:
 				for lift: float in [0.1, 0.7]:
 					var p := _pts[i] + _rights[i] * lateral + Vector3.UP * lift

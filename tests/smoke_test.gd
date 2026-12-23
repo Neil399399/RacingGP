@@ -74,7 +74,7 @@ func _ready() -> void:
 			_finish())
 	timer.sector_completed.connect(func(i, t, best): print("  S%d %.3f" % [i + 1, t]))
 	timer.record_broken.connect(func(t, prev, track_rec): print("  NEW RECORD %s (previous %s, track record %s)" % [LapTimer.format_time(t), LapTimer.format_time(prev), track_rec]))
-	print("%s: length %.1f m (official %.0f), drivetrain %s, car %s, tyre %s (grip ×%.2f)" % [track.def.display_name, track.length, track.def.official_length_m, car.setup.drivetrain_name(), GameState.selected_car.display_name, car.tyre.display_name, car.tyre_grip_coef()])
+	print("%s: length %.1f m (official %.0f), drivetrain %s, car %s, tyre %s (grip ×%.2f)" % [track.def.display_name, track.geometry.length, track.def.official_length_m, car.setup.drivetrain_name(), GameState.selected_car.display_name, car.tyre.display_name, car.tyre_grip_coef()])
 
 
 func _process(delta: float) -> void:
@@ -89,7 +89,7 @@ func _process(delta: float) -> void:
 	if elapsed >= next_log:
 		next_log = elapsed + log_every
 		print("t=%5.1f  %3d km/h  gear %d  rpm %5d  prog %6.1f  off %d  thr %.1f brk %.1f spin %s  lap %s" % [
-			elapsed, car.speed_kmh, car.gear, car.rpm, track.get_progress(car.global_position),
+			elapsed, car.speed_kmh, car.gear, car.rpm, _ap_progress,
 			car.wheels_off_track, car.input.throttle, car.input.brake, car.is_wheelspinning,
 			LapTimer.format_time(timer.lap_time)])
 		print("    tyre temp %s grip %s" % [_fmt(car.tyre_temps(), 1.0, "%.0f"), _fmt(PackedFloat32Array(car._wheels.map(func(w): return w.grip_factor)), 1.0, "%.3f")])
@@ -155,24 +155,22 @@ func _autopilot() -> void:
 	if grass_mode:
 		_drive_on_grass()
 		return
-	var p := track.get_progress_near(car.global_position, _ap_progress)
+	var p := track.geometry.progress_near(car.global_position, _ap_progress)
 	_ap_progress = p
 	# 卡住就重置，像玩家按 R
 	if _is_stuck():
 		resets += 1
 		print("  RESET at prog %.0f (pos %s, up %s, wheels grounded %d)" % [p, car.global_position, car.global_basis.y.snappedf(0.01), car._wheels.filter(func(w): return w.grounded).size()])
-		car.teleport(track.reset_transform_near(car.global_position))
+		car.teleport(track.geometry.transform_at_progress(p, 0.0, 0.4))
 	var look := clampf(car.speed_kmh * 0.12, 8.0, 30.0)
-	var aim := track.transform_at_progress(p + look).origin
+	var aim := track.geometry.transform_at_progress(p + look).origin
 	var local := car.global_transform.affine_inverse() * aim
 	var steer := clampf(atan2(local.x, -local.z) * 3.0, -1.0, 1.0)
 	# 依前方曲率決定目標速度
 	var max_curv := 0.0
 	for d in [20.0, 50.0, 80.0, 120.0, 160.0]:
-		var a: Vector3 = -track.transform_at_progress(p + d).basis.z
-		var b: Vector3 = -track.transform_at_progress(p + d + 10.0).basis.z
 		var reach: float = d / maxf(car.speed_kmh / 3.6, 1.0)
-		max_curv = maxf(max_curv, a.angle_to(b) / 10.0 / clampf(reach, 0.6, 3.0))
+		max_curv = maxf(max_curv, absf(track.geometry.curvature_at(p + d + 5.0, 5.0)) / clampf(reach, 0.6, 3.0))
 	var target_kmh := clampf(sqrt(1.6 * 9.81 / maxf(max_curv, 0.0001)) * 3.6, 60.0, 360.0)
 	_press(&"steer_right", maxf(steer, 0.0))
 	_press(&"steer_left", maxf(-steer, 0.0))

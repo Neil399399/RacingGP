@@ -30,10 +30,10 @@ var _safe_high := PackedFloat32Array()
 var _mat: ShaderMaterial
 
 
-func build(track: Track) -> void:
+func build(geo: TrackGeometry) -> void:
 	name = "SpeedLine"
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var n := int(track.length / STEP)
+	var n := int(geo.length / STEP)
 	if n < 10:
 		return
 	for arr: PackedFloat32Array in [_curvature, _downhill, _bank_sin]:
@@ -42,18 +42,18 @@ func build(track: Track) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in n:
 		var p := i * STEP
-		var a := track.transform_at_progress(p, 0.0, Track.ROAD_TOP + 0.012)
-		var b := track.transform_at_progress(p + STEP, 0.0, Track.ROAD_TOP + 0.012)
-		_curvature[i] = absf(_heading(track, p - 8.0).angle_to(_heading(track, p + 8.0))) / 16.0
+		var a := geo.transform_at_progress(p, 0.0, Track.ROAD_TOP + 0.012)
+		var b := geo.transform_at_progress(p + STEP, 0.0, Track.ROAD_TOP + 0.012)
+		_curvature[i] = absf(geo.curvature_at(p, 8.0))
 		_downhill[i] = (a.origin.y - b.origin.y) / STEP
-		_bank_sin[i] = sin(absf(track.bank_at(p + track.start_offset)))
+		_bank_sin[i] = sin(absf(geo.bank_at(p)))
 		if i % DASH == DASH - 1:
 			continue
 		var ra := a.basis.x * HALF_WIDTH
 		var rb := b.basis.x * HALF_WIDTH
 		st.set_uv(Vector2(i, 0.0))
 		for v: Vector3 in [a.origin - ra, b.origin - rb, b.origin + rb, a.origin - ra, b.origin + rb, a.origin + ra]:
-			st.add_vertex(track.global_transform.affine_inverse() * v)
+			st.add_vertex(v)
 	mesh = st.commit()
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://resources/shaders/speed_line.gdshader")
@@ -102,11 +102,6 @@ static func base_mu(setup: CarSetup, tyre_grip_coef: float) -> float:
 ## 輪胎狀態 → 在 GRIP_LOW 與 1.0 兩組安全速度之間的內插比例。
 static func grip_blend(tyre_condition: float) -> float:
 	return clampf(inverse_lerp(GRIP_LOW, 1.0, tyre_condition), 0.0, 1.0)
-
-
-static func _heading(track: Track, progress: float) -> Vector2:
-	var z := track.transform_at_progress(progress).basis.z
-	return Vector2(-z.x, -z.z)
 
 
 ## 閉合路線上每點的安全速度（m/s）。curvature 為曲率絕對值、downhill 下坡為正、

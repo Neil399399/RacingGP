@@ -48,8 +48,8 @@ func _physics_process(_delta: float) -> void:
 	if _last.is_finite() and _last.distance_squared_to(p) > JUMP * JUMP:
 		_progress = -1.0
 	_last = p
-	_progress = track.get_progress_near(p, _progress, WINDOW)
-	var center := track.transform_at_progress(_progress).origin
+	_progress = track.geometry.progress_near(p, _progress, WINDOW)
+	var center := track.geometry.transform_at_progress(_progress).origin
 	var flat := Vector2(p.x, p.z)
 	var bridge := track.bounds.on_bridge(_progress)
 	var ground := center.y if bridge else _env.ground_height(flat)
@@ -86,6 +86,6 @@ func _push_back(flat: Vector2, distance: float) -> void:
 
 
 func _reset() -> void:
-	_car.teleport(track.transform_at_progress(maxf(_progress, 0.0), 0.0, 0.4))
+	_car.teleport(track.geometry.transform_at_progress(maxf(_progress, 0.0), 0.0, 0.4))
 	_last = Vector3.INF
 	contained.emit(true)

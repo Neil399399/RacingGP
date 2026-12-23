@@ -31,7 +31,7 @@ func setup(p_track: Track, p_timer: LapTimer, p_car: CarController) -> void:
 	track = p_track
 	timer = p_timer
 	car = p_car
-	map.set_points(track.centerline_2d(12.0))
+	map.set_points(track.geometry.centerline_2d(12.0))
 
 
 func _process(_d: float) -> void:
@@ -52,8 +52,8 @@ func _draw() -> void:
 	if track == null:
 		return
 	var wide := UiStyle.mono_wide()
-	var sector := clampi(int(timer.progress / (track.length / 3.0)), 0, 2)
+	var sector := track.geometry.sector_at(timer.progress)
 	draw_string(wide, Vector2(18, H - 17), I18n.f("SECTOR %d", sector + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiStyle.SECTOR_COLORS[sector])
-	var corner := track.corner_at(timer.progress)
+	var corner := track.geometry.corner_at(timer.progress)
 	var right := I18n.f("T%d  TURN %d", [corner, corner]) if corner > 0 else I18n.t("STRAIGHT")
 	draw_string(wide, Vector2(W - 18 - 170, H - 17), right, HORIZONTAL_ALIGNMENT_RIGHT, 170, 12, UiStyle.TEXT)

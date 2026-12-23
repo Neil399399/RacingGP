@@ -54,23 +54,23 @@ func _check(track: Track, def: TrackDefinition) -> void:
 	var poke_worst := 0.0
 	var miss := 0
 	var samples := 0
-	var reach := track.road_half_width + track.runoff_width - 0.3
+	var reach := track.geometry.road_half_width + track.geometry.runoff_width - 0.3
 	var o := 0.0
 	var prev_y := 0.0
-	while o < track.length:
-		var t := track.transform_at_progress(o)
+	while o < track.geometry.length:
+		var t := track.geometry.transform_at_progress(o)
 		lo = minf(lo, t.origin.y)
 		hi = maxf(hi, t.origin.y)
 		if o > 0.0:
 			max_grade = maxf(max_grade, absf(t.origin.y - prev_y) / 5.0)
 		prev_y = t.origin.y
-		for lat: float in [-reach, -track.road_half_width * 0.5, 0.0, track.road_half_width * 0.5, reach]:
+		for lat: float in [-reach, -track.geometry.road_half_width * 0.5, 0.0, track.geometry.road_half_width * 0.5, reach]:
 			var p := t.origin + t.basis.x * lat
 			var g := env.ground_height(Vector2(p.x, p.z))
 			if g > p.y + 0.0:
 				poke += 1
 				poke_worst = maxf(poke_worst, g - p.y)
-			if absf(lat) <= track.road_half_width:
+			if absf(lat) <= track.geometry.road_half_width:
 				ray.from = p + Vector3.UP * 3.0
 				ray.to = p - Vector3.UP * 3.0
 				var hit := space.intersect_ray(ray)

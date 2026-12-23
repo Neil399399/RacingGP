@@ -80,9 +80,9 @@ func _draw() -> void:
 	draw_polyline(_scaled, Color(0, 0, 0, 0.55), line_width + 4.0, true)
 	if sector_colors:
 		var n := _scaled.size()
-		for s in 3:
-			var a := int(n * s / 3.0)
-			var b := mini(n, int(n * (s + 1) / 3.0) + 1)
+		for s in TrackGeometry.SECTORS:
+			var a := int(n * TrackGeometry.SECTOR_SPLITS[s])
+			var b := mini(n, int(n * TrackGeometry.SECTOR_SPLITS[s + 1]) + 1)
 			draw_polyline(_scaled.slice(a, b), UiStyle.SECTOR_COLORS[s], line_width, true)
 	else:
 		draw_polyline(_scaled, line_color, line_width, true)

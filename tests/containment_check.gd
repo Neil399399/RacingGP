@@ -66,7 +66,7 @@ func _next_track() -> void:
 	_shots.clear()
 	var o := 0.0
 	var k := 0
-	while o < _track.length:
+	while o < _track.geometry.length:
 		for side: float in [-1.0, 1.0]:
 			_shots.append({"at": o, "side": side, "angle": ANGLES[k % ANGLES.size()]})
 			k += 1
@@ -88,7 +88,7 @@ func _fire() -> void:
 		# 只撞場景，不互撞
 		car.collision_layer = 0
 		add_child(car)
-		var t := _track.transform_at_progress(s.at, 0.0, 0.1)
+		var t := _track.geometry.transform_at_progress(s.at, 0.0, 0.1)
 		t.basis = t.basis.rotated(t.basis.y.normalized(), -deg_to_rad(s.angle) * s.side)
 		car.teleport(t)
 		car.linear_velocity = -t.basis.z * SPEED
@@ -133,13 +133,13 @@ func _watch(s: Dictionary) -> void:
 	if not p.is_finite():
 		s.escaped = true
 		return
-	s.progress = _track.get_progress_near(p, s.progress, 15.0)
+	s.progress = _track.geometry.progress_near(p, s.progress, 15.0)
 	if _track.bounds.overshoot(flat, s.progress) > 0.3:
 		s.escaped = true
 		return
 	if p.y < _env.ground_height(flat) - 0.5 and not BoundsGuard.has_ground_below(car, p):
 		s.fell = true
-	if _track.bounds.on_bridge(s.progress) and p.y < _track.transform_at_progress(s.progress).origin.y - 2.0:
+	if _track.bounds.on_bridge(s.progress) and p.y < _track.geometry.transform_at_progress(s.progress).origin.y - 2.0:
 		s.fell = true
 	var b := car.global_basis
 	if b.y.y < 0.8:

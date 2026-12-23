@@ -94,7 +94,7 @@ func _finish() -> void:
 	ok = ok and director.order[0].laps_done == laps
 	var km := 0.0
 	for e in director.entries:
-		km += e.laps_done * director.track.length / 1000.0
+		km += e.laps_done * director.track.geometry.length / 1000.0
 	print("%s  cars %d  rescues %d  off-track %.1f s  position changes %d  body overlaps %d  %.2f ms/step" % [
 		director.track.def.display_name, n, rescues, off_track, overtakes / 2, _overlap, (Time.get_ticks_usec() - _t0) / 1000.0 / maxi(ticks, 1)])
 	# 平均每 25 車公里最多被重置一次
