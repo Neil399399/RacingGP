@@ -92,10 +92,10 @@ func _show_record(car: CarDefinition, tyre: TyreCompound) -> void:
 	if t == null:
 		return
 	var combo := LapRecords.combo_key(car.id, tyre.id if tyre else "", drive_option.get_selected_id())
-	var rec: Dictionary = LapRecords.get_record(t.id, combo)
+	var rec: Dictionary = LapRecords.get_record(t.record_key(), combo)
 	var best := UiStyle.fmt_time(rec.time) if not rec.is_empty() else I18n.t("NO RECORD YET")
 	record_label.text = I18n.f("YOUR BEST (THIS SETUP)  %s", best)
-	var tr: Dictionary = LapRecords.get_track_record(t.id)
+	var tr: Dictionary = LapRecords.get_track_record(t.record_key())
 	if not tr.is_empty() and tr != rec:
 		record_label.text += "\n" + I18n.f("TRACK RECORD  %s  (%s)", [UiStyle.fmt_time(tr.time), LapRecords.describe(tr)])
 

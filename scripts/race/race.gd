@@ -377,7 +377,7 @@ func _reset_car() -> void:
 
 ## 每個「車款＋輪胎＋驅動方式」各有紀錄，計時器要用車子目前的驅動方式。
 func _load_lap_records() -> void:
-	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo(car.setup.drivetrain))
+	timer.load_records(track.def.record_key() if track.def else "", LapRecords.current_combo(car.setup.drivetrain))
 
 
 ## 比賽中換驅動方式：這一圈混了兩種驅動方式，不計；之後的圈算在新組合。

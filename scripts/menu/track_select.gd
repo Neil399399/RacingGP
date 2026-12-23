@@ -128,7 +128,7 @@ func _show(i: int) -> void:
 		lines.append(I18n.f("FIRST GP  %d", t.first_gp))
 	var style_txt: String = I18n.t(["PERMANENT", "STREET", "DESERT"][t.style])
 	lines.append(I18n.f("TYPE  %s%s", [style_txt, I18n.t("  ·  NIGHT RACE") if t.night else ""]))
-	var rec: Dictionary = LapRecords.get_track_record(t.id)
+	var rec: Dictionary = LapRecords.get_track_record(t.record_key())
 	lines.append("")
 	if rec.is_empty():
 		lines.append(I18n.t("FASTEST LAP  NO RECORD YET"))

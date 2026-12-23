@@ -21,3 +21,15 @@ func _run() -> void:
 	expect(LapRecords.get_trace("t1", combo_s) == trace, "trace persisted")
 	expect(LapRecords.combos("t1").size() == 2, "two combos listed (traces hidden)")
 	expect(LapRecords.get_track_record("nope").is_empty(), "unknown track has no record")
+	_check_moved_start_line(combo_s, trace)
+
+
+## 起終點移動後：整圈時間留著，分段和 Delta 軌跡不再拿來比。
+func _check_moved_start_line(combo: String, trace: PackedFloat32Array) -> void:
+	var timer := LapTimer.new()
+	timer.load_records("t1", combo)
+	expect(timer.record_lap == 88.5 and timer.best_sectors[0] == 29.0, "same start line: lap and sectors loaded")
+	LapRecords.submit("t1", combo, 80.0, [26.0, 27.0, 27.0], trace, 1)
+	timer.load_records("t1", combo)
+	expect(timer.record_lap == 80.0 and timer.best_sectors == [INF, INF, INF], "start line moved: lap kept, sectors dropped")
+	timer.free()
