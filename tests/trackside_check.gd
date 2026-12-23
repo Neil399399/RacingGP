@@ -31,6 +31,14 @@ func _run() -> void:
 	get_tree().quit(1 if _failed else 0)
 
 
+## 立體交叉：平面上重疊、但在另一層路面的正上方或正下方，不算擋在路上。
+func _on_other_level(track: Track, p: Vector3, paved: float) -> bool:
+	for c in track.centerline_3d(2.0):
+		if Vector2(c.x - p.x, c.z - p.z).length() < paved and absf(c.y - p.y) < 3.0:
+			return false
+	return true
+
+
 func _check(track: Track, def: TrackDefinition, ms: int) -> void:
 	var env := track.get_node(^"Generated/Environment") as TrackEnvironment
 	var paved := track.road_half_width + track.runoff_width
@@ -65,7 +73,7 @@ func _check(track: Track, def: TrackDefinition, ms: int) -> void:
 				elif n.begins_with("LightHeads"):
 					continue  # 燈頭本來就伸向賽道
 				for p: Vector3 in pts:
-					if env.dist_to_track(Vector2(p.x, p.z)) < paved:
+					if env.dist_to_track(Vector2(p.x, p.z)) < paved and not _on_other_level(track, p, paved):
 						problems.append("%s #%d 在路面 / 緩衝區上" % [n, i])
 	if stands == 0:
 		problems.append("沒有看台")

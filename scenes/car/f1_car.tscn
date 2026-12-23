@@ -1,4 +1,4 @@
-[gd_scene load_steps=38 format=3]
+[gd_scene load_steps=40 format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle/car_controller.gd" id="1"]
 [ext_resource type="Resource" path="res://resources/cars/f1_car_setup.tres" id="2"]
@@ -9,12 +9,16 @@
 [ext_resource type="Material" path="res://resources/materials/tyre_smoke.tres" id="7"]
 [ext_resource type="Script" path="res://scripts/vehicle/car_model_loader.gd" id="8"]
 [ext_resource type="Script" path="res://scripts/vehicle/engine_audio.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/vehicle/bounds_guard.gd" id="bounds_guard"]
 
 [sub_resource type="PhysicsMaterial" id="phys"]
 friction = 0.25
 
 [sub_resource type="BoxShape3D" id="body_shape"]
 size = Vector3(1.0, 0.42, 4.6)
+
+[sub_resource type="BoxShape3D" id="shell_shape"]
+size = Vector3(1.94, 0.3, 5.54)
 
 [sub_resource type="CylinderMesh" id="wheel_front"]
 top_radius = 0.33
@@ -147,6 +151,10 @@ setup = ExtResource("2")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 0.1)
 shape = SubResource("body_shape")
+
+[node name="ShellShape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0)
+shape = SubResource("shell_shape")
 
 [node name="Body" type="Node3D" parent="."]
 
@@ -289,6 +297,9 @@ draw_pass_1 = SubResource("smoke_quad")
 
 [node name="ExternalModel" type="Node3D" parent="."]
 script = ExtResource("8")
+
+[node name="BoundsGuard" type="Node" parent="."]
+script = ExtResource("bounds_guard")
 
 [node name="TCamMount" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.997564, 0.0697565, 0, -0.0697565, 0.997564, 0, 1.15, -0.12)
