@@ -1,13 +1,13 @@
 [gd_resource type="Resource" script_class="CarDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/car_definition.gd" id="1"]
-[ext_resource type="Resource" path="res://resources/cars/power_setup.tres" id="2"]
+[ext_resource type="Resource" path="res://resources/cars/pu4_setup.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
 id = "pu4"
 display_name = "AUDI R26"
-tagline = "Strongest power unit: brutal exits, easy to spin"
+tagline = "New power unit: short on power and downforce"
 livery = Color(0.62, 0.64, 0.67, 1)
 setup = ExtResource("2")
 model_yaw_degrees = 180.0

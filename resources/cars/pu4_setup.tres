@@ -5,7 +5,10 @@
 [resource]
 script = ExtResource("1")
 drivetrain = 0
-peak_torque_nm = 605.0
-rear_grip_scale = 1.09
-wheelspin_lateral_grip = 0.82
-drag_coef = 0.89
+tyre_grip = 1.747
+rear_grip_scale = 1.02
+wheelspin_lateral_grip = 0.66
+downforce_coef = 3.3
+drag_coef = 0.85
+peak_torque_nm = 606.0
+max_wheel_force = 12800.0
