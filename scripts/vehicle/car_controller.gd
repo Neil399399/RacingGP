@@ -78,6 +78,7 @@ var _shift_timer := 0.0
 var _reverse_timer := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
 var _rumble_timer := 0.0
+var _model: CarModel   ## 外部車模；測試可能把它拿掉
 
 
 class Wheel:
@@ -110,6 +111,7 @@ func _ready() -> void:
 		w.mount_local = w.node.position
 		w.is_front = wheel_name.begins_with("WheelF")
 		_wheels.append(w)
+	_model = get_node_or_null(^"ExternalModel") as CarModel
 	apply_setup(setup)
 
 	_ray.exclude = [get_rid()]
@@ -423,7 +425,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	# 輪胎視覺：懸吊位置、轉向、滾動
+	# 輪胎視覺：懸吊位置、轉向、滾動（方塊輪胎與外部車模同一個姿態）
+	if _model:
+		_model.set_steer(steer_angle)
 	for w in _wheels:
 		var y := -(setup.rest_length - w.compression) if w.grounded else -setup.rest_length
 		var target := Vector3(0.0, y, 0.0)
@@ -435,6 +439,8 @@ func _process(delta: float) -> void:
 			spin_speed = maxf(spin_speed, 0.0) + 40.0
 		w.spin_angle = wrapf(w.spin_angle - spin_speed * delta, -PI, PI)
 		w.spin.rotation.x = w.spin_angle
+		if _model:
+			_model.set_wheel(w.node.name, w.spin.position.y + setup.rest_length, w.spin_angle)
 	_update_rumble(delta)
 
 

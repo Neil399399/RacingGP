@@ -5,13 +5,12 @@ extends SubViewportContainer
 ## - 自己的 SubViewport + World3D（不會跟比賽場景共用燈光 / 環境）。
 ## - 模型用 ResourceLoader 背景載入，載好之前顯示「LOADING」；載過的車會留著，
 ##   切回來時立即顯示。
-## - 只用 CarDefinition.model_path / model_yaw_degrees，不依賴賽車物理或 CarModelLoader。
+## - 車模的大小、位置、胎壁由 CarModel 處理（跟比賽車同一份規則），這裡只管旋轉和燈光。
+##   輪子不切開：展示台上輪子不會動，切開要多花一秒多，會卡住選單。
 ## - 滑鼠左鍵拖曳可以手動轉車，放開幾秒後恢復自動旋轉。
 
 ## 展示台旋轉速度（度 / 秒）
 @export var spin_speed_degrees := 24.0
-## 模型縮放後的車長（公尺）
-@export var target_length := 5.6
 
 const RESUME_DELAY := 2.5
 
@@ -20,9 +19,8 @@ var turntable: Node3D
 var camera: Camera3D
 var status_label: Label
 
-var _cache := {}          # model_path -> Node3D（已載入、已縮放置中）
+var _cache := {}          # model_path -> CarModel（已載入）
 var _pending := {}        # model_path -> yaw_degrees，背景載入中
-var _tyre_materials := {}  # model_path -> Array[ShaderMaterial]
 var _tyre: TyreCompound
 var _current_path := ""
 var _drag := false
@@ -126,7 +124,7 @@ func show_car(car: CarDefinition) -> void:
 	var path := car.model_path if car else ""
 	_current_path = path
 	for p in _cache:
-		(_cache[p] as Node3D).visible = p == path
+		(_cache[p] as CarModel).visible = p == path
 	if path.is_empty() or not ResourceLoader.exists(path):
 		status_label.text = I18n.t("NO 3D MODEL")
 		return
@@ -144,8 +142,8 @@ func show_car(car: CarDefinition) -> void:
 ## 展示台上的車換上這個配方的輪胎（之後載入的車也會套用）。
 func show_tyre(compound: TyreCompound) -> void:
 	_tyre = compound
-	for path in _tyre_materials:
-		TyreSkin.set_compound(_tyre_materials[path], compound)
+	for path in _cache:
+		(_cache[path] as CarModel).set_tyre(compound)
 
 
 func _process(delta: float) -> void:
@@ -164,50 +162,20 @@ func _process(delta: float) -> void:
 
 
 func _finish_load(path: String, yaw: float, packed: PackedScene) -> void:
-	var model := packed.instantiate() as Node3D if packed else null
-	if model == null:
+	var car := CarModel.new()
+	car.name = path.get_base_dir().get_file()
+	turntable.add_child(car)
+	car.set_tyre(_tyre)
+	if not car.build(packed, yaw, false):
+		car.queue_free()
 		push_warning("CarPreview: 無法載入 %s" % path)
 		if path == _current_path:
 			status_label.text = I18n.t("NO 3D MODEL")
 		return
-	var holder := Node3D.new()
-	holder.name = path.get_base_dir().get_file()
-	turntable.add_child(holder)
-	holder.add_child(model)
-	_fit(holder, model, yaw)
-	_tyre_materials[path] = TyreSkin.apply_to_model(holder, model)
-	TyreSkin.set_compound(_tyre_materials[path], _tyre)
-	holder.visible = path == _current_path
-	_cache[path] = holder
+	car.visible = path == _current_path
+	_cache[path] = car
 	if path == _current_path:
 		status_label.text = ""
-
-
-## 與 CarModelLoader 相同的規則：yaw 修正 → 縮放到 target_length → 置中、底部貼地。
-func _fit(holder: Node3D, model: Node3D, yaw_degrees: float) -> void:
-	model.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_degrees)), Vector3.ZERO) * Transform3D(model.basis, Vector3.ZERO)
-	var aabb := _aabb_of(holder, model)
-	var length := maxf(aabb.size.x, aabb.size.z)
-	if length <= 0.0:
-		return
-	model.basis = model.basis.scaled(Vector3.ONE * (target_length / length))
-	aabb = _aabb_of(holder, model)
-	var c := aabb.get_center()
-	model.position = Vector3(-c.x, -aabb.position.y, -c.z)
-
-
-static func _aabb_of(root: Node3D, n: Node3D) -> AABB:
-	var result := AABB()
-	var first := true
-	var to_local := root.global_transform.affine_inverse()
-	for x in [n] + n.find_children("*", "MeshInstance3D", true, false):
-		var m := x as MeshInstance3D
-		if m == null or m.mesh == null or not m.visible:
-			continue
-		var box := (to_local * m.global_transform) * m.get_aabb()
-		result = box if first else result.merge(box)
-		first = false
-	return result
 
 
 func _gui_input(event: InputEvent) -> void:

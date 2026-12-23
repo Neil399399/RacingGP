@@ -4,12 +4,11 @@ extends SceneTree
 ##   godot --headless -s res://tools/bake_rival_cars.gd
 ##
 ## - 貼圖不大於 FLAT_TEXTURE px 的材質（碳纖維、鍍鉻、純色件）改用平均色的頂點色，合併成一個表面
-## - 只在駕駛艙視角看得到的零件（方向盤）不要
+## - 只在駕駛艙視角看得到的零件（CarMaterials.COCKPIT_ONLY）不要
 ## - 每個表面用 meshoptimizer 減面，並保留更遠距離用的 LOD
 
 const OUT_DIR := "res://assets/cars/rivals"
 const FLAT_TEXTURE := 256
-const DROP: PackedStringArray = ["steeringwheel", "sw_decals", "vehicle_revs", "indicator_lights", "clearled"]
 ## 最近距離使用的面數比例
 const KEEP_RATIO := 0.22
 ## 面數少於這個的表面不減
@@ -44,7 +43,7 @@ func _bake(def: CarDefinition) -> void:
 	var out := RivalModel.new()
 	var before := 0
 	var wheel_nodes: Array[Node] = []
-	for slot: String in CarModelLoader.WHEEL_SLOTS:
+	for slot: String in CarModel.WHEEL_SLOTS:
 		var pivot := loader.get_node(NodePath("ModelWheel_" + slot)) as Node3D
 		wheel_nodes.append(pivot)
 		var w := _merge([pivot.get_node(^"Roll/Wheel")], pivot.global_transform)
@@ -57,9 +56,8 @@ func _bake(def: CarDefinition) -> void:
 			out.uprights.append(u[0])
 		else:
 			out.uprights.append(null)
-	for w in loader._wheels:
-		out.centers.append(w.rest_center)
-		out.axles.append(w.axle)
+		out.centers.append(loader.wheels[slot].center)
+		out.axles.append(loader.wheels[slot].axle)
 	var body_nodes: Array = []
 	for m in loader.find_children("*", "MeshInstance3D", true, false):
 		if (m as MeshInstance3D).is_visible_in_tree() and not wheel_nodes.any(func(p: Node) -> bool: return p.is_ancestor_of(m)):
@@ -90,7 +88,7 @@ func _merge(nodes: Array, frame: Transform3D) -> Array:
 			var src := mi.mesh.surface_get_arrays(s)
 			var tris := TyreSkin.triangle_vertices(src).size() / 3
 			count += tris
-			if mat and Array(DROP).any(func(k: String) -> bool: return mat.resource_name.to_lower().contains(k)):
+			if CarMaterials.matches(mat, CarMaterials.COCKPIT_ONLY):
 				continue
 			var flat := _is_flat(mat)
 			var key: Material = _flat if flat else mat
@@ -197,7 +195,7 @@ func _is_flat(mat: Material) -> bool:
 	if std.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return false
 	var tex := std.albedo_texture
-	return tex == null or maxi(tex.get_width(), tex.get_height()) <= FLAT_TEXTURE or "carbon" in std.resource_name.to_lower() or "cinture" in std.resource_name.to_lower()
+	return tex == null or maxi(tex.get_width(), tex.get_height()) <= FLAT_TEXTURE or CarMaterials.matches(std, CarMaterials.FINE_PATTERN)
 
 
 func _average_color(mat: Material) -> Color:

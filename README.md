@@ -276,7 +276,9 @@ scripts/
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
   core/      loading.gd       threaded loading + material / particle warmup
   vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
-             car_model_loader.gd (splits the wheels out of a 3D model), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
+             car_model.gd      turns a glTF into a car: fits it, splits the wheels out, skins the tyres; shared by the race and the setup turntable
+             car_materials.gd  the material names a car model needs
+             car_model_loader.gd (puts a car_model on the race car), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
              bounds_guard.gd   keeps a car inside the circuit if a wall ever fails to stop it
              engine_audio.gd   engine, turbo and gearshift sounds
   track/     track.gd         Path3D centreline, generated road / run-off meshes, kerbs, start line, grid, progress queries, corner detection
