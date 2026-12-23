@@ -1,6 +1,6 @@
 class_name MainMenu
 extends Control
-## 首頁選單：影片背景 + 開始比賽 / 控制器 / 語言 / 離開遊戲。
+## 首頁選單：影片背景 + 開始比賽 / 生涯 / 控制器 / 語言 / 離開遊戲。
 ## 滑鼠、觸控、鍵盤 ↑↓ + Enter、手把十字鍵 + A 都能操作。
 
 const TRACK_SELECT_SCENE := "res://scenes/menu/track_select.tscn"
@@ -8,6 +8,7 @@ const TRACK_SELECT_SCENE := "res://scenes/menu/track_select.tscn"
 ## [id, 英文文字（I18n 鍵）, 鍵盤快捷鍵提示]
 const ITEMS := [
 	[&"start", "START RACE", ""],
+	[&"career", "CAREER", ""],
 	[&"split", "SPLIT SCREEN (TEST)", ""],
 	[&"controllers", "CONTROLLERS", "F3"],
 	[&"language", "中文 / EN", "F2"],
@@ -93,6 +94,9 @@ func _on_pressed(id: StringName) -> void:
 			GameState.split_screen = id == &"split"
 			GameState.split_players.clear()
 			get_tree().change_scene_to_file(TRACK_SELECT_SCENE)
+		&"career":
+			GameState.split_screen = false
+			get_tree().change_scene_to_file(Career.HUB_SCENE if Career.load_saved() else Career.NEW_SEASON_SCENE)
 		&"controllers":
 			InputSetup.open_controller_setup()
 		&"language":
