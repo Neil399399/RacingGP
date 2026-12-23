@@ -76,7 +76,7 @@ func _draw() -> void:
 		var dim := Color(UiStyle.ON_ACCENT, 0.75) if me else UiStyle.TEXT_DIM
 		draw_string(mono, Vector2(10, y + 24), str(i + 1), HORIZONTAL_ALIGNMENT_RIGHT, 28, 16, col)
 		draw_rect(Rect2(48, y + 9, 4, ROW - 18), e.car_def.livery.lightened(0.15) if not me else UiStyle.ON_ACCENT)
-		draw_string(body, Vector2(62, y + 24), e.driver_name if not me else I18n.t("YOU"), HORIZONTAL_ALIGNMENT_LEFT, 140, 17, col)
+		draw_string(body, Vector2(62, y + 24), e.driver_name if not me else PlayerName.display(), HORIZONTAL_ALIGNMENT_LEFT, 140, 17, col)
 		draw_string(mono, Vector2(W - 16 - 90, y + 24), _gap_text(i), HORIZONTAL_ALIGNMENT_RIGHT, 90, 15, dim)
 		prev = i
 		y += ROW

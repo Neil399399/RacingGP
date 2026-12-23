@@ -1,0 +1,40 @@
+[gd_resource type="Environment" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://resources/shaders/hdri_sky.gdshader" id="7"]
+[ext_resource type="Texture2D" path="res://assets/sky/kloofendal_48d_partly_cloudy_puresky_4k.hdr" id="8"]
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("7")
+shader_parameter/panorama = ExtResource("8")
+shader_parameter/exposure = 0.9
+shader_parameter/rotation = 0.0
+shader_parameter/ground_color = Color(0.18, 0.17, 0.15, 1)
+shader_parameter/horizon_blend = 0.04
+shader_parameter/max_luminance = 24.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[resource]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.75
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.25
+tonemap_agx_contrast = 1.4
+adjustment_enabled = true
+adjustment_saturation = 1.12
+ssao_radius = 1.4
+ssao_intensity = 2.4
+ssao_light_affect = 0.25
+ssil_radius = 4.0
+ssil_intensity = 0.8
+glow_enabled = true
+glow_intensity = 0.4
+fog_enabled = true
+fog_light_color = Color(0.7, 0.76, 0.85, 1)
+fog_density = 0.0006
+fog_sky_affect = 0.0
+fog_aerial_perspective = 0.5

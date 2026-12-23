@@ -143,7 +143,7 @@ func _start() -> void:
 	if sel.is_empty():
 		return
 	GameState.selected_track = _tracks[sel[0]]
-	get_tree().change_scene_to_file(CAR_SELECT_SCENE)
+	get_tree().change_scene_to_file(SplitSeats.SCENE if GameState.split_screen else CAR_SELECT_SCENE)
 
 
 func _back() -> void:

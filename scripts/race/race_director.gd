@@ -31,6 +31,8 @@ var line: RaceLine
 var entries: Array[RaceEntry] = []   ## 固定順序（發車格順序）
 var order: Array[RaceEntry] = []     ## 依名次排序
 var player: RaceEntry
+## 指定發車格上的 AI 車要用的車款與輪胎（分割畫面用）；沒有指定的隨機
+var lineup: Array[SplitPlayer] = []
 var running := false
 var time := 0.0
 ## 已有人跑完設定的圈數：其他車下一次過線就完賽
@@ -41,33 +43,29 @@ var _stuck := {}   # RaceEntry -> 秒
 
 
 ## 建立參賽名單並把所有車排上發車格。parent：AI 車要加到哪個節點底下。
+## player_car 為 null 時全部都是 AI 車（分割畫面再把車交給拿著手把的人），共 settings.opponents 台。
 func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, player_slot: int, parent: Node) -> void:
 	track = p_track
 	settings = p_settings
 	line = RaceLine.new(track.geometry)
 	var garage := GameState.get_garage()
-	var names := NAMES.duplicate()
-	names.shuffle()
-	var cars := garage.cars.duplicate()
-	cars.shuffle()
-	# 實力由強到弱排，發車格大致照實力
-	var paces: Array[float] = []
-	for i in settings.opponents:
-		paces.append(randf_range(-1.0, 1.0))
-	paces.sort()
-	paces.reverse()
+	var rivals := settings.career.rivals_on_grid() if settings.career else _random_rivals(garage)
 	var ai_index := 0
-	for slot in settings.opponents + 1:
+	for slot in settings.opponents + (1 if player_car else 0):
 		var e := RaceEntry.new()
-		if slot == player_slot:
+		if player_car and slot == player_slot:
 			e.is_player = true
 			e.car = player_car
 			e.car_def = GameState.get_selected_car()
 			e.tyre = GameState.get_selected_tyre()
 			player = e
+			if settings.career:
+				e.career_driver = Career.PLAYER
 		else:
-			e.driver_name = names[ai_index % names.size()]
-			e.car_def = cars[ai_index % cars.size()]
+			var rival: Dictionary = rivals[ai_index]
+			e.driver_name = rival.name
+			e.car_def = rival.car
+			e.career_driver = rival.get("index", -1)
 			e.tyre = _pick_tyre(garage.tyres)
 			e.car = _spawn(e, parent)
 		entries.append(e)
@@ -77,7 +75,7 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 		_locate(e)
 		e.distance = e.line_count * track.geometry.length + e.progress
 		if not e.is_player:
-			_give_ai(e, paces[ai_index])
+			_give_ai(e, rivals[ai_index].skill)
 			e.ai.hold_grid_lane()
 			ai_index += 1
 	var origin: float = entries[-1].distance - 5.0
@@ -85,6 +83,23 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 		e.reset_marks(origin)
 	order = entries.duplicate()
 	_update_positions()
+
+
+## 一般比賽的對手：名字、車與實力都隨機，實力由強到弱排，發車格大致照實力。
+func _random_rivals(garage: GarageCatalog) -> Array[Dictionary]:
+	var names := NAMES.duplicate()
+	names.shuffle()
+	var cars := garage.cars.duplicate()
+	cars.shuffle()
+	var paces: Array[float] = []
+	for i in settings.opponents:
+		paces.append(randf_range(-1.0, 1.0))
+	paces.sort()
+	paces.reverse()
+	var out: Array[Dictionary] = []
+	for i in settings.opponents:
+		out.append({"name": names[i % names.size()], "car": cars[i % cars.size()], "skill": paces[i]})
+	return out
 
 
 ## 依比賽里程挑輪胎：短程不用硬胎，長程（沒有進站）不用軟胎。
@@ -98,6 +113,9 @@ func _pick_tyre(tyres: Array[TyreCompound]) -> TyreCompound:
 
 
 func _spawn(e: RaceEntry, parent: Node) -> CarController:
+	if entries.size() < lineup.size():
+		e.car_def = lineup[entries.size()].car
+		e.tyre = lineup[entries.size()].tyre
 	var car := (load("res://scenes/car/f1_car.tscn") as PackedScene).instantiate() as CarController
 	car.name = "Rival%d" % entries.size()
 	# 對手車不需要玩家那套多層引擎聲與方塊車身
@@ -235,14 +253,19 @@ func _check_lap(e: RaceEntry) -> void:
 		final_lap.emit()
 
 
-## 名次：先完賽的在前（圈數多、時間短），其餘依里程。
+## 名次：比賽中依里程。領先者完賽後，每台車下一次過線就完賽，
+## 所以先比最後會跑完幾圈，圈數相同時已完賽的在前（依時間），其餘依里程。
 func _update_positions() -> void:
 	order.sort_custom(func(a: RaceEntry, b: RaceEntry) -> bool:
+		if not leader_finished:
+			return a.distance > b.distance
+		var laps_a := a.laps_done + (0 if a.finished else 1)
+		var laps_b := b.laps_done + (0 if b.finished else 1)
+		if laps_a != laps_b:
+			return laps_a > laps_b
 		if a.finished != b.finished:
 			return a.finished
-		if a.finished:
-			return a.laps_done > b.laps_done if a.laps_done != b.laps_done else a.finish_time < b.finish_time
-		return a.distance > b.distance)
+		return a.finish_time < b.finish_time if a.finished else a.distance > b.distance)
 	for i in order.size():
 		order[i].position = i + 1
 
