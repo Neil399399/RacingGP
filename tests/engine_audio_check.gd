@@ -22,6 +22,8 @@ func _ready() -> void:
 	var race: Race = load("res://scenes/race.tscn").instantiate()
 	add_child(race)
 	var car: CarController = race.get_node("Car")
+	var pedals := HeldPedals.new()
+	car.driver = pedals
 	var audio: EngineAudio = car.get_node("EngineAudio")
 
 	var bank := audio.engine.stream as AudioStreamSynchronized
@@ -42,7 +44,7 @@ func _ready() -> void:
 	var idle_pitch := audio.engine.pitch_scale
 	_check(audio.load_level < 0.05, "off-throttle layers at idle")
 
-	Input.action_press(&"accelerate", 1.0)
+	pedals.throttle = 1.0
 	await _frames(120)
 	_check(audio.engine.pitch_scale > idle_pitch * 1.3, "revving on the grid raises the pitch (%.2f -> %.2f)" % [idle_pitch, audio.engine.pitch_scale])
 	_check(audio.load_level > 0.9, "full throttle uses the on-load layers")
@@ -65,8 +67,8 @@ func _ready() -> void:
 	_check(after < before * 0.92, "pitch drops with the gear ratio (%.2f -> %.2f)" % [before, after])
 	_check(lowest_load < 0.2, "ignition cut during the upshift (load %.2f)" % lowest_load)
 
-	Input.action_release(&"accelerate")
-	Input.action_press(&"brake", 1.0)
+	pedals.throttle = 0.0
+	pedals.brake = 1.0
 	waited = 0
 	while audio.downshifts_played < 1 and waited < 1200:
 		await _frames(1)
@@ -74,7 +76,7 @@ func _ready() -> void:
 	_check(audio.downshifts_played >= 1, "downshift plays while braking")
 	await _frames(8)
 	_check(audio.load_level > 0.3, "throttle blip on the downshift (load %.2f)" % audio.load_level)
-	Input.action_release(&"brake")
+	pedals.brake = 0.0
 
 	get_tree().paused = true
 	await _frames(5)

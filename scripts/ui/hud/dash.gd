@@ -86,7 +86,7 @@ func _draw() -> void:
 	var bar_h := 76.0
 	var by := 50.0
 	for k in 2:
-		var v := car.input.throttle if k == 0 else car.input.brake
+		var v := car.command.throttle if k == 0 else car.command.brake
 		var c := UiStyle.GOOD if k == 0 else UiStyle.RED
 		var r := Rect2(426 + k * 18, by, 10, bar_h)
 		UiStyle.draw_round_rect(self, r, Color(1, 1, 1, 0.08), 5)

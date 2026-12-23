@@ -42,7 +42,6 @@ func _ready() -> void:
 		var d := t as TrackDefinition
 		if filter.is_empty() or d.id in filter:
 			_ids.append(d.resource_path)
-	Input.action_press(&"accelerate", 1.0)
 	set_physics_process(false)
 	_next_track.call_deferred()
 
@@ -92,6 +91,7 @@ func _fire() -> void:
 		t.basis = t.basis.rotated(t.basis.y.normalized(), -deg_to_rad(s.angle) * s.side)
 		car.teleport(t)
 		car.linear_velocity = -t.basis.z * SPEED
+		car.driver = HeldPedals.new(1.0)
 		car.controls_enabled = true
 		var guard := car.get_node(^"BoundsGuard") as BoundsGuard
 		if _guard:

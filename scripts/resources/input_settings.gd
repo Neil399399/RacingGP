@@ -21,6 +21,12 @@ extends Resource
 ## 鍵盤放開油門時的收油速度（每秒），10 = 0.1 秒收完。
 @export_range(1.0, 50.0, 0.5) var keyboard_throttle_release_rate := 10.0
 
+@export_group("Touch")
+## 觸控轉向的速率倍率（相對於 CarSetup 的轉向速率）。
+@export_range(0.1, 10.0, 0.1) var touch_steer_rate_multiplier := 1.0
+## 觸控搖桿往回拉或放開時，回正速度再乘上的倍率。
+@export_range(1.0, 5.0, 0.1) var touch_return_multiplier := 2.0
+
 @export_group("Rumble")
 ## 手把震動強度（0 = 關閉）。路肩、草地、輪胎打滑 / 鎖死時震動。
 @export_range(0.0, 1.0, 0.05) var rumble_strength := 0.8

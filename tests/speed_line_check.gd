@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 	var off := car.wheels_off_track >= 4
 	if off and not _was_off:
 		_off_events += 1
-		print("  OFF at prog %.0f  %d km/h (line %d km/h)" % [_ap_progress, car.speed_kmh, track.speed_line.safe_speed_at(_ap_progress, car.tyre_condition()) * 3.6])
+		print("  OFF at prog %.0f  %d km/h (line %d km/h)" % [pilot.progress, car.speed_kmh, track.speed_line.safe_speed_at(pilot.progress, car.tyre_condition()) * 3.6])
 	_was_off = off
 
 
@@ -63,10 +63,21 @@ func _problems() -> PackedStringArray:
 	return out
 
 
-func _autopilot() -> void:
-	super._autopilot()  # 轉向與卡住重置沿用；油門 / 煞車改成照線開
-	var v := car.forward_speed
-	# 0.05 秒的反應距離
-	var target := track.speed_line.safe_speed_at(_ap_progress + v * 0.05, car.tyre_condition()) * pace
-	_press(&"brake", clampf((v - target) * 0.7, 0.0, 1.0))
-	_press(&"accelerate", 0.0 if v > target else clampf((target - v) * 0.5, 0.0, 0.35 if car.is_wheelspinning else 1.0))
+func _make_pilot() -> Autopilot:
+	var p := LinePilot.new(car, track.geometry)
+	p.line = track.speed_line
+	p.pace = pace
+	return p
+
+
+## 轉向沿用；油門 / 煞車改成照線開。
+class LinePilot extends Autopilot:
+	var line: SpeedLine
+	var pace := 1.0
+
+	func _pedals() -> void:
+		var v := car.forward_speed
+		# 0.05 秒的反應距離
+		var target := line.safe_speed_at(progress + v * 0.05, car.tyre_condition()) * pace
+		device.raw_brake = clampf((v - target) * 0.7, 0.0, 1.0)
+		device.raw_throttle = 0.0 if v > target else clampf((target - v) * 0.5, 0.0, 0.35 if car.is_wheelspinning else 1.0)

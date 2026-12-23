@@ -105,5 +105,19 @@ func drivetrain_efficiency() -> float:
 	return rwd_efficiency if drivetrain == Drivetrain.RWD else awd_efficiency
 
 
+## 依車速計算最大轉角（弧度），乘上轉向指令即為前輪轉角。低速靈活、高速沉穩。
+func max_steer_angle(speed_kmh: float) -> float:
+	return deg_to_rad(lerpf(max_steer_low_speed_deg, max_steer_high_speed_deg, ease(_steer_speed_t(speed_kmh), 0.5)))
+
+
+## 依車速計算轉向速率（每秒走多少轉向指令），車速越快越慢。
+func steer_rate(speed_kmh: float) -> float:
+	return lerpf(steer_rate_low_speed, steer_rate_high_speed, ease(_steer_speed_t(speed_kmh), 0.6))
+
+
+func _steer_speed_t(speed_kmh: float) -> float:
+	return clampf(absf(speed_kmh) / steer_speed_ref_kmh, 0.0, 1.0)
+
+
 func drivetrain_name() -> String:
 	return "RWD" if drivetrain == Drivetrain.RWD else "AWD"

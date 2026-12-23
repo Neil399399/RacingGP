@@ -1,6 +1,6 @@
 class_name AiDriver
-extends DriverInput
-## AI 車手：取代 DriverInput 產生轉向 / 油門 / 煞車，車子本身的物理和玩家完全相同。
+extends Driver
+## AI 車手：產生轉向 / 油門 / 煞車指令，車子本身的物理和玩家完全相同。
 ##
 ## - 走線：沿 RaceLine 的賽車線，瞄準前方一點（pure pursuit）加上偏航角速度回授
 ## - 車速：RaceLine 依車款、輪胎配方、胎溫磨耗算出的安全速度 × 難度
@@ -69,15 +69,12 @@ func hold_grid_lane() -> void:
 	_lane_weight = 1.0
 
 
-func update(delta: float, speed_kmh: float, car_setup: CarSetup, _settings: InputSettings) -> void:
-	if not enabled:
-		super.update(delta, speed_kmh, car_setup, _settings)
-		return
+func drive(command: DriveCommand, delta: float, _speed_kmh: float, car_setup: CarSetup) -> void:
 	var car := entry.car
 	if car.launch_hold:
-		throttle = 0.6
-		brake = 0.0
-		steer = 0.0
+		command.throttle = 0.6
+		command.brake = 0.0
+		command.steer = 0.0
 		_green_time = 0.0
 		return
 	_green_time += delta
@@ -88,14 +85,14 @@ func update(delta: float, speed_kmh: float, car_setup: CarSetup, _settings: Inpu
 	if _back_time > 0.0:
 		# 倒車拉開距離（停住時煞車踏板 = 倒車，見 CarController._resolve_pedals）
 		_back_time -= delta
-		steer = 0.0
-		throttle = 0.0
-		brake = 0.7
+		command.steer = 0.0
+		command.throttle = 0.0
+		command.brake = 0.7
 		return
-	_steer(delta, car, car_setup)
-	_pedals(car, car_setup)
+	_steer(command, delta, car, car_setup)
+	_pedals(command, car, car_setup)
 	if _green_time < reaction:
-		throttle = 0.0
+		command.throttle = 0.0
 
 
 ## 胎溫過高或照目前的磨耗撐不到終點時放慢一點，最多約 16%。
@@ -240,7 +237,7 @@ func _pick_lane(o: RaceEntry, gap: float) -> float:
 
 # ---------------------------------------------------------------- 操控
 
-func _steer(delta: float, car: CarController, s: CarSetup) -> void:
+func _steer(command: DriveCommand, delta: float, car: CarController, s: CarSetup) -> void:
 	var v := maxf(car.forward_speed, 0.0)
 	var look := clampf(5.0 + v * 0.2, 7.0, 20.0)
 	var lat := lerpf(line.lateral_at(entry.progress + look), _lane, _lane_weight)
@@ -259,8 +256,8 @@ func _steer(delta: float, car: CarController, s: CarSetup) -> void:
 	var curvature := 2.0 * sin(alpha) / dist
 	var yaw_rate := -car.angular_velocity.dot(car.global_basis.y)
 	var angle := atan(WHEELBASE * curvature) + (curvature * v - yaw_rate) * 0.09
-	var raw := clampf(angle / DriverInput.max_steer_angle(v * 3.6, s), -1.0, 1.0)
-	steer = move_toward(steer, raw, 6.0 * delta)
+	var raw := clampf(angle / s.max_steer_angle(v * 3.6), -1.0, 1.0)
+	command.steer = move_toward(command.steer, raw, 6.0 * delta)
 
 
 ## 進度 p 處可以開多快（已乘上難度）。
@@ -268,7 +265,7 @@ func _limit_speed(p: float, off_line: float) -> float:
 	return line.safe_speed(profile, p, SpeedLine.grip_blend(entry.car.tyre_condition()), off_line) * pace * tyre_care
 
 
-func _pedals(car: CarController, s: CarSetup) -> void:
+func _pedals(command: DriveCommand, car: CarController, s: CarSetup) -> void:
 	var v := car.forward_speed
 	var p := entry.progress
 	var off := clampf(absf(_target_lat - line.lateral_at(p)) / 2.5, 0.0, 1.0)
@@ -284,14 +281,14 @@ func _pedals(car: CarController, s: CarSetup) -> void:
 	if over > 0.4:
 		# 前饋：安全速度曲線要求的減速度；回授：超速多少
 		var need := maxf(0.0, (here * here - ahead * ahead) / (2.0 * span)) if target == here else 0.0
-		brake = clampf(need * s.mass / s.max_brake_force * 0.9 + over * 0.12, 0.0, 1.0)
-		throttle = 0.0
+		command.brake = clampf(need * s.mass / s.max_brake_force * 0.9 + over * 0.12, 0.0, 1.0)
+		command.throttle = 0.0
 	else:
-		brake = 0.0
-		throttle = clampf(0.25 - over * 0.45, 0.0, 1.0)
+		command.brake = 0.0
+		command.throttle = clampf(0.25 - over * 0.45, 0.0, 1.0)
 		# 即將進入煞車區就先收油
 		if ahead < v and target == here:
-			throttle = minf(throttle, 0.3)
-		throttle = minf(throttle, power)
+			command.throttle = minf(command.throttle, 0.3)
+		command.throttle = minf(command.throttle, power)
 		if car.is_wheelspinning:
-			throttle = minf(throttle, 0.5)
+			command.throttle = minf(command.throttle, 0.5)

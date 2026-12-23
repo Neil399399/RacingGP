@@ -529,6 +529,8 @@ class Meters extends Control:
 	var brake := 0.0
 	var clutch := 0.0
 	var show_clutch := false
+	var _driver := PlayerDriver.new()
+	var _input := DriveCommand.new()
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(960, 108)
@@ -543,16 +545,13 @@ class Meters extends Control:
 			brake = _pedal(device, draft, "brake")
 			clutch = _pedal(device, draft, "clutch")
 			show_clutch = draft.clutch_axis >= 0
-		elif InputSetup.has_wheel():
-			steer = InputSetup.wheel_steer()
-			throttle = maxf(InputSetup.wheel_throttle(), Input.get_action_strength(&"accelerate"))
-			brake = maxf(InputSetup.wheel_brake(), Input.get_action_strength(&"brake"))
-			clutch = InputSetup.wheel_clutch()
-			show_clutch = InputSetup.wheel_profile.clutch_axis >= 0
 		else:
-			steer = Input.get_axis(&"steer_left", &"steer_right")
-			throttle = Input.get_action_strength(&"accelerate")
-			brake = Input.get_action_strength(&"brake")
+			_driver.read_raw(_input)
+			steer = _input.steer
+			throttle = _input.throttle
+			brake = _input.brake
+			clutch = InputSetup.wheel_clutch()
+			show_clutch = InputSetup.has_wheel() and InputSetup.wheel_profile.clutch_axis >= 0
 		queue_redraw()
 
 	func _pedal(device: int, p: WheelProfile, prefix: String) -> float:
