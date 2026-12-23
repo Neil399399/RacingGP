@@ -58,6 +58,7 @@ OPTIONS = {
     "containment_check": (FIXED, {t: ["test" if t == "test_circuit" else t] for t in TRACKS}),
     "ai_race_test": (FIXED, {"": ["it-1922", "9", "2", "1"]}),
     "car_pace_check": (FIXED, {"": []}),
+    "tyre_wear_check": (FIXED, {"": ["400", "rwd", "it-1922", "gp1", "medium", "2"]}),
     "drivetrain_records_check": (FIXED, {"": []}),
     "engine_audio_check": (FIXED, {"": []}),
     "race_setup_check": (FIXED, {"": []}),
