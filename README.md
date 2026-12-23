@@ -93,7 +93,8 @@ After picking a car, the race settings screen decides what kind of session follo
 - **Driving:** they follow a racing line worked out from each circuit, brake for corners, overtake when there is room, queue up on narrow streets, go around stopped cars and ease off when their tyres overheat or wear. One that stays stuck for 4 seconds is put back on the track.
 - **Tyres:** they choose a compound to suit the distance. There are no pit stops, so pick hards for a long race.
 - **Finish:** once the leader completes the last lap, everyone else finishes the next time they cross the line. The results show the gap, best lap and tyre of each driver.
-- Driver names are fictional. AI cars use lighter versions of the car models (`assets/cars/rivals/`), rebuilt with `godot --headless -s res://tools/bake_rival_cars.gd` after a car model changes.
+- **Your name:** type it on the race settings or new season screen (up to 12 characters). It appears in the standings and results; leave it empty for "YOU". It is saved in `user://settings.cfg`.
+- Other driver names are fictional. AI cars use lighter versions of the car models (`assets/cars/rivals/`), rebuilt with `godot --headless -s res://tools/bake_rival_cars.gd` after a car model changes.
 
 ## Career
 
@@ -288,6 +289,7 @@ scripts/
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
   career/    career.gd        a championship season: calendar, rivals, results, points, saving
   core/      loading.gd       threaded loading + material / particle warmup
+             player_name.gd   the name you typed, shown in standings and results
   driving/   drive_command.gd (steering, throttle, brake, shift: all a car ever receives), driver.gd (whoever produces it)
              player_driver.gd  merges the player's devices into one command
              driving_device.gd and one file per device: keyboard, gamepad, wheel, touch
@@ -309,7 +311,7 @@ scripts/
              race_line.gd (racing line and target speeds), ai_driver.gd (steering, pedals, overtaking)
   camera/    race_camera.gd   chase cam (speed-based FOV) / cockpit / T-cam
   ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, track_model_view.gd (3D circuit model for track select and loading), hud/ (timing card, delta, map, dash, tyres, electronics, wheel screen, start lights, standings), race_results.gd
-             stepper_row.gd (a setting with ◀ ▶), career_calendar.gd, career_standings.gd
+             stepper_row.gd (a setting with ◀ ▶), player_name_row.gd, career_calendar.gd, career_standings.gd
              pause_menu.gd, controller_setup.gd (F3), gamepad_bindings_panel.gd, touch_controls.gd (iPad)
   menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd, race_setup.gd, career_setup.gd (new season), career_hub.gd (next race and standings)
   resources/ custom Resource classes: car_definition.gd, car_setup.gd, tyre_compound.gd, race_settings.gd, rival_model.gd, track_definition.gd, input_settings.gd, gamepad_bindings.gd, wheel_profile.gd …

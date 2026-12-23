@@ -7,6 +7,7 @@ func _run() -> void:
 	_check_points()
 	_check_save()
 	_check_lapped_order()
+	await _check_name()
 	await _check_flow()
 
 
@@ -73,6 +74,54 @@ func _check_lapped_order() -> void:
 	var got := d.order.map(func(e: RaceEntry) -> String: return e.driver_name)
 	expect(got == ["winner", "second", "lapped", "lapped, still running"], "a lapped car stays behind the lead lap at the finish: %s" % [got])
 	d.free()
+
+
+func _key(k: Key, letter := "") -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = k
+		ev.physical_keycode = k
+		ev.unicode = letter.unicode_at(0) if letter else 0
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
+		await frames()
+
+
+func _check_name() -> void:
+	expect(PlayerName.display() == "YOU", "without a name the player is YOU")
+	for path: String in ["res://scenes/menu/race_setup.tscn", Career.NEW_SEASON_SCENE]:
+		PlayerName.save("a")
+		var menu: Control = load(path).instantiate()
+		add_child(menu)
+		await frames(2)
+		menu.rows[-1].grab_focus()
+		await _press(&"ui_down")
+		var edit: LineEdit = menu.name_row.edit
+		expect(edit.has_focus(), "down from the last setting reaches the name")
+		await _key(KEY_ENTER)
+		expect(edit.is_editing(), "Enter starts typing")
+		await _key(KEY_X, "x")
+		await _key(KEY_SPACE, " ")
+		await _key(KEY_N, "尼")
+		expect(edit.text == "ax 尼" and PlayerName.display() == "ax 尼", "letters, spaces and Chinese are added to the name and saved")
+		await _key(KEY_ESCAPE)
+		expect(not edit.is_editing() and is_instance_valid(menu) and menu.is_inside_tree(), "Esc ends typing and stays on the page")
+		await _press(&"ui_down")
+		expect(menu.start_button.has_focus(), "down goes on to the start button")
+		menu.queue_free()
+		await frames(2)
+	PlayerName._loaded_path = ""
+	expect(PlayerName.get_saved() == "ax 尼", "the name survives a restart")
+	PlayerName.save("  a name that is far too long ")
+	expect(PlayerName.get_saved().length() == PlayerName.MAX_LENGTH, "long names are cut")
+	var s := RaceSettings.new()
+	s.save()
+	I18n.set_language(I18n.ZH_TW)
+	I18n.set_language(I18n.EN)
+	PlayerName._loaded_path = ""
+	expect(PlayerName.get_saved() != "", "saving other settings keeps the name")
+	PlayerName.save("")
 
 
 func _press(action: StringName) -> void:

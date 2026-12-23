@@ -36,7 +36,7 @@ func _draw() -> void:
 		UiStyle.draw_round_rect(self, Rect2(0, y + 1, w, row - 3), UiStyle.ACCENT if me else Color(1, 1, 1, 0.07 if i % 2 == 0 else 0.03), 8)
 		var col := UiStyle.ON_ACCENT if me else UiStyle.TEXT
 		var dim := col if me else UiStyle.TEXT_DIM
-		var values := [str(i + 1), I18n.t("YOU") if me else career.drivers[d].name, Career.find_car(career.drivers[d].car).display_name,
+		var values := [str(i + 1), PlayerName.display() if me else career.drivers[d].name, Career.find_car(career.drivers[d].car).display_name,
 			str(career.wins(d)), str(career.points(d))]
 		for k in cols.size():
 			var number := k in [0, 3, 4]

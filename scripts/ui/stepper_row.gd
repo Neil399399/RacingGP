@@ -59,14 +59,19 @@ func show_value(text: String, can_prev: bool, can_next: bool) -> void:
 	_next.modulate.a = 1.0 if can_next else 0.25
 
 
-func _set_look(focused: bool) -> void:
+## 一列設定的外框；取得焦點時亮起。
+static func look(focused: bool) -> StyleBoxFlat:
 	var sb := UiStyle.panel(18, Color(1, 1, 1, 0.1) if focused else UiStyle.PANEL_SOLID)
 	sb.shadow_size = 0
 	sb.border_color = UiStyle.ACCENT if focused else UiStyle.LINE
 	sb.set_border_width_all(2 if focused else 1)
 	sb.content_margin_left = 28
 	sb.content_margin_right = 14
-	add_theme_stylebox_override(&"panel", sb)
+	return sb
+
+
+func _set_look(focused: bool) -> void:
+	add_theme_stylebox_override(&"panel", look(focused))
 	value.add_theme_color_override(&"font_color", UiStyle.ACCENT if focused else UiStyle.TEXT)
 
 

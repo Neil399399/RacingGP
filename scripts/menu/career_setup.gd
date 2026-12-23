@@ -11,6 +11,7 @@ var contact := true
 var car_index := 0
 
 var rows: Array[StepperRow] = []
+var name_row: PlayerNameRow
 var title: Label
 var note: Label
 var calendar: CareerCalendar
@@ -88,6 +89,7 @@ func _apply_language() -> void:
 	title.text = I18n.t("NEW SEASON")
 	for r in rows:
 		r.label.text = I18n.t(r.key)
+	name_row.update_text()
 	back_button.text = I18n.t("◀  BACK")
 	start_button.text = I18n.t("START SEASON  ▶")
 	hint.text = I18n.t("↑↓ SELECT · ←→ CHANGE · ENTER / A START · ESC / B BACK · F2 LANGUAGE")
@@ -147,6 +149,8 @@ func _build_ui() -> void:
 		r.changed.connect(func(step: int): _change(r.id, step))
 		left.add_child(r)
 		rows.append(r)
+	name_row = PlayerNameRow.new()
+	left.add_child(name_row)
 	note = UiStyle.label("", UiStyle.body(), 18, UiStyle.TEXT_DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	left.add_child(note)
@@ -195,7 +199,9 @@ func _build_ui() -> void:
 	for i in rows.size():
 		var r := rows[i]
 		r.focus_neighbor_top = r.get_path_to(rows[i - 1] if i > 0 else start_button)
-		r.focus_neighbor_bottom = r.get_path_to(rows[i + 1] if i < rows.size() - 1 else start_button)
+		r.focus_neighbor_bottom = r.get_path_to(rows[i + 1] if i < rows.size() - 1 else name_row.edit)
+	name_row.edit.focus_neighbor_top = name_row.edit.get_path_to(rows[-1])
+	name_row.edit.focus_neighbor_bottom = name_row.edit.get_path_to(start_button)
 	for b: Button in [start_button, back_button]:
-		b.focus_neighbor_top = b.get_path_to(rows[-1])
+		b.focus_neighbor_top = b.get_path_to(name_row.edit)
 		b.focus_neighbor_bottom = b.get_path_to(rows[0])

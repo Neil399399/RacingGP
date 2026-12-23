@@ -86,6 +86,8 @@ const ZH := {
 	"AI LEVEL": "AI 難度",
 	"STARTING POSITION": "起跑位置",
 	"CAR CONTACT": "車輛碰撞",
+	"DRIVER NAME": "車手名稱",
+	"ENTER A NAME": "輸入名稱",
 	"NONE": "無",
 	"UNLIMITED": "不限",
 	"ROOKIE": "新手",

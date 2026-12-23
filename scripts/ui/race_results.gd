@@ -154,7 +154,7 @@ func _draw_table() -> void:
 		var dim := col if me else UiStyle.TEXT_DIM
 		var by := y + 24.0
 		table.draw_string(mono, Vector2(20, by), str(i + 1), HORIZONTAL_ALIGNMENT_RIGHT, 50, 18, col)
-		table.draw_string(body, Vector2(110, by), I18n.t("YOU") if me else e.driver_name, HORIZONTAL_ALIGNMENT_LEFT, 260, 18, col)
+		table.draw_string(body, Vector2(110, by), PlayerName.display() if me else e.driver_name, HORIZONTAL_ALIGNMENT_LEFT, 260, 18, col)
 		table.draw_string(body, Vector2(390, by), e.car_def.display_name, HORIZONTAL_ALIGNMENT_LEFT, 260, 16, dim)
 		table.draw_circle(Vector2(700, y + ROW * 0.5 - 1.0), 11.0, Color(0.07, 0.07, 0.08))
 		table.draw_string(UiStyle.display(), Vector2(680, by), e.tyre.letter, HORIZONTAL_ALIGNMENT_CENTER, 40, 16, e.tyre.color)

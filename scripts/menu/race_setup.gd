@@ -8,6 +8,7 @@ const CAR_SELECT_SCENE := "res://scenes/menu/car_select.tscn"
 
 var settings: RaceSettings
 var rows: Array[StepperRow] = []
+var name_row: PlayerNameRow
 var title: Label
 var sub_label: Label
 var summary: Label
@@ -88,6 +89,7 @@ func _apply_language() -> void:
 	sub_label.text = "%s · %s · %s" % [t.display_name.to_upper() if t else "", car.display_name if car else "", I18n.t(tyre.display_name) if tyre else ""]
 	for r in rows:
 		r.label.text = I18n.t(r.key)
+	name_row.update_text()
 	back_button.text = I18n.t("◀  BACK")
 	start_button.text = I18n.t("START  ▶")
 	hint.text = I18n.t("↑↓ SELECT · ←→ CHANGE · ENTER / A START · ESC / B BACK · F2 LANGUAGE")
@@ -154,6 +156,8 @@ func _build_ui() -> void:
 		r.changed.connect(func(step: int): _change(r.id, step))
 		left.add_child(r)
 		rows.append(r)
+	name_row = PlayerNameRow.new()
+	left.add_child(name_row)
 	summary = UiStyle.label("", UiStyle.display(), 34, UiStyle.ACCENT)
 	left.add_child(summary)
 	note = UiStyle.label("", UiStyle.body(), 18, UiStyle.TEXT_DIM)
@@ -192,9 +196,11 @@ func _build_ui() -> void:
 	for i in rows.size():
 		var r := rows[i]
 		r.focus_neighbor_top = r.get_path_to(rows[i - 1] if i > 0 else start_button)
-		r.focus_neighbor_bottom = r.get_path_to(rows[i + 1] if i < rows.size() - 1 else start_button)
+		r.focus_neighbor_bottom = r.get_path_to(rows[i + 1] if i < rows.size() - 1 else name_row.edit)
+	name_row.edit.focus_neighbor_top = name_row.edit.get_path_to(rows[-1])
+	name_row.edit.focus_neighbor_bottom = name_row.edit.get_path_to(start_button)
 	for b: Button in [start_button, back_button]:
-		b.focus_neighbor_top = b.get_path_to(rows[-1])
+		b.focus_neighbor_top = b.get_path_to(name_row.edit)
 		b.focus_neighbor_bottom = b.get_path_to(rows[0])
 
 
