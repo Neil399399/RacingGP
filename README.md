@@ -39,12 +39,12 @@ The builds are not signed by a paid developer account, so Windows and macOS show
 
 1. Open `project.godot` in Godot. The first import takes a few minutes (car models and textures).
 2. Press F5: home menu → Start race → track select → pick a circuit → pre-race setup (car, tyre compound, RWD/AWD) → race settings (AI drivers, laps…) → loading screen (background load, environment generation, shader warmup) → press any key to enter the track → five-light start (the lights go out after a random delay; the brakes release when they do).
-3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres / race settings, controllers, graphics quality, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
+3. During a session press Esc (gamepad Start) for the pause menu: resume, restart, reset car, change car / tyres / race settings, controllers, volume, graphics quality, language or back to the main menu. Use the mouse / touch, or ↑↓ + Enter (D-pad + A on a gamepad).
 4. You can also open `scenes/race.tscn` and press F6 (uses the test circuit).
 
 ## Home menu and background video
 
-The game opens on a home menu (start race, career, split screen, controllers, language, quit). Its background is a looping video:
+The game opens on a home menu (start race, career, split screen, controllers, volume, language, quit). Its background is a looping video:
 put an **Ogg Theora** file at `assets/video/menu_background.ogv` and it is picked up automatically, no code
 changes needed. Until that file exists, the menu crossfades between in-game stills from `assets/menu/`.
 
@@ -154,7 +154,8 @@ rotating 3D model with its sectors and height differences, and the loading scree
 
 - Centrelines come from [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, see `resources/tracks/LICENSE-f1-circuits.md`), converted to metres at real scale. Lengths are within 1% of the official figures.
 - To regenerate: `python3 tools/convert_f1_circuits.py f1-circuits.geojson` (style, night race and road width are set at the top of the script).
-- The start/finish line is estimated at 60% of the longest straight, so it may not match the real position. Adjust `start_offset` (metres) in the `.tres` file.
+- The start line and driving direction match the real races: pole position is where the pole car stood on the 2025 / 2026 grid (car positions from [TracingInsights](https://github.com/TracingInsights), Apache-2.0), good to about 10 m. The positions are in `POLES` in `tools/convert_f1_circuits.py`; after changing one, add 1 to `START_REVISION` and run both tools, because the height profile starts at the line.
+  - Some circuits time the lap at a separate finish line 100–300 m before the start line (Monza, Suzuka, Austin). The game uses the start line for both.
 - Elevation: every circuit has a height profile sampled every 10 m along the centreline (`elevation` in the `.tres`),
   taken from public DEM data (AWS Terrain Tiles), filtered to remove buildings / tree canopy and limited to a 20% grade.
   For example Spa ≈ 105 m, Austria 63 m, Monaco 48 m, Suzuka 43 m, Interlagos 43 m, Monza 17 m.
@@ -204,6 +205,12 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 
 The sounds are synthesised by `python3 tools/make_engine_sounds.py` (needs numpy). The game uses its `v6_deep` profile; `v6`, `v8`, `v10` and `v12` are also there (pass the name, then set `PITCH` in `engine_audio.gd` to the value it prints). There are no recordings or third-party samples.
 
+## Volume
+
+**VOLUME** is on the home menu and in the pause menu: ←→ (D-pad on a gamepad) changes it by 10%, the bar can be clicked or dragged, and Enter / A mutes and unmutes. Each change plays a gearshift so you hear the new level. It is saved in `user://settings.cfg`.
+
+`scripts/autoload/volume.gd` sets the `Master` bus, so any sound added later follows it too.
+
 ## Graphics quality
 
 Pause menu → **GRAPHICS** switches between three levels (saved in `user://settings.cfg`). The default is High on a dedicated graphics card and Balanced otherwise. Until you pick a level yourself, the game steps down one level when it averages under 45 fps for 4 seconds.
@@ -239,6 +246,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | Braking line on / off | L | Assignable | – |
 | Show / hide HUD | H | Assignable | – |
 | Controller setup (gamepad buttons, wheel calibration, steering lock, rumble) | F3 | Pause menu | Pause menu |
+| Volume | Home menu / pause menu, ← → | Home menu / pause menu, D-pad ← → | – |
 | Language (English / 中文) | F2 | Pause menu | Pause menu |
 | Pause | Esc / P | Start | Assignable |
 | Pause menu: navigate / confirm | ↑↓ / Enter, mouse, touch | D-pad / A | – |
@@ -297,6 +305,7 @@ scripts/
              input_setup.gd   InputMap registration, deadzones, active device detection
              game_state.gd    selected circuit and drivetrain across scenes
              i18n.gd          English / Traditional Chinese strings and language switching
+             volume.gd        game volume (Master bus), saved
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
   career/    career.gd        a championship season: calendar, rivals, results, points, saving
   core/      loading.gd       threaded loading + material / particle warmup
@@ -323,6 +332,7 @@ scripts/
   camera/    race_camera.gd   chase cam (speed-based FOV) / cockpit / T-cam
   ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, track_model_view.gd (3D circuit model for track select and loading), hud/ (timing card, delta, map, dash, tyres, electronics, wheel screen, start lights, standings), race_results.gd
              stepper_row.gd (a setting with ◀ ▶), player_name_row.gd, career_calendar.gd, career_standings.gd
+             volume_button.gd (volume bar in the home and pause menus)
              pause_menu.gd, controller_setup.gd (F3), gamepad_bindings_panel.gd, touch_controls.gd (iPad)
   menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd, race_setup.gd, career_setup.gd (new season), career_hub.gd (next race and standings)
   split/     split_seats.gd (players join and pick cars), split_race.gd (the race and its views), split_seat.gd, pad_driver.gd
@@ -406,11 +416,13 @@ godot --headless res://tests/player_driver_check.tscn   # every device: raw inpu
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
 godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
+godot --headless res://tests/track_select_check.tscn   # track select with a gamepad: D-pad, stick, another device resting on an axis, after F3
 godot --headless res://tests/track_model_check.tscn   # 3D circuit model: every track builds, signs not hiding the road, framing, loading fill
 godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
 godot --headless res://tests/pause_menu_check.tscn   # pause menu: keyboard, gamepad, clicks, restart, back to menu
 godot --headless res://tests/gamepad_bindings_check.tscn   # remapping: assign, swap, save, triggers as buttons
 godot --headless res://tests/cockpit_view_check.tscn   # steering wheel split out and turning the right way, eye point, camera cycle
+godot --headless res://tests/volume_check.tscn   # volume: keys, gamepad, dragging, mute, saving
 godot --headless res://tests/graphics_check.tscn   # quality levels: switch, save, automatic step-down
 godot --headless res://tests/steer_assembly_check.tscn   # front wheel assemblies steer, wheels roll without wobble
 ```

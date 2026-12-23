@@ -1,7 +1,7 @@
 extends Node
 ## Saved fastest laps, kept between game sessions in user://lap_records.cfg.
 ##
-## One section per track (TrackDefinition.id). Inside it, one record per
+## One section per track (TrackDefinition.record_key()). Inside it, one record per
 ## car + tyre + drivetrain combination, so a soft-tyre lap does not hide
 ## your hard-tyre best. The track record is the fastest of those combinations.
 ## Only valid laps are saved. Each record also keeps the lap's distance/time
@@ -29,7 +29,8 @@ func current_combo(drivetrain: int = GameState.drivetrain) -> String:
 
 
 ## Record for one combination; {} if there is none.
-## Keys: time, sectors (Array of 3), car, tyre, drivetrain, date (unix seconds).
+## Keys: time, sectors (Array of 3), car, tyre, drivetrain, date (unix seconds),
+## start_revision (TrackDefinition.start_revision when it was set; missing = 0).
 func get_record(track_id: String, combo: String) -> Dictionary:
 	var cfg := _config()
 	if track_id == "" or not cfg.has_section_key(track_id, combo):
@@ -68,7 +69,7 @@ func get_trace(track_id: String, combo: String) -> PackedFloat32Array:
 ## Offer a finished valid lap. Saves it if it beats the stored record for the
 ## combination. Returns {"combo": bool, "track": bool, "previous": float}
 ## (previous = old combo record, INF if this is the first).
-func submit(track_id: String, combo: String, lap_time: float, sectors: Array, trace: PackedFloat32Array) -> Dictionary:
+func submit(track_id: String, combo: String, lap_time: float, sectors: Array, trace: PackedFloat32Array, start_revision := 0) -> Dictionary:
 	var result := {"combo": false, "track": false, "previous": INF}
 	if track_id == "" or lap_time <= 0.0 or lap_time == INF:
 		return result
@@ -85,6 +86,7 @@ func submit(track_id: String, combo: String, lap_time: float, sectors: Array, tr
 		"car": parts[0] if parts.size() > 0 else "",
 		"tyre": parts[1] if parts.size() > 1 else "",
 		"drivetrain": parts[2] if parts.size() > 2 else "",
+		"start_revision": start_revision,
 		"date": int(Time.get_unix_time_from_system()),
 	}
 	var cfg := _config()

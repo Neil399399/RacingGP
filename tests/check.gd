@@ -38,6 +38,7 @@ func _enter_tree() -> void:
 	SaveFolder.path = _saves.get_current_dir()
 	# Autoload 比檢查早載入，已經讀過玩家的檔案，要重讀一次
 	Graphics.load_saved()
+	Volume.load_saved()
 	I18n.set_language(I18n.EN)
 	InputSetup.load_saved()
 

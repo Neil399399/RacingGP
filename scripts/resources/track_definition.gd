@@ -27,8 +27,16 @@ enum Style { PARK, CITY, DESERT }
 @export var night := false
 ## 曲線上起終點線的位置（公尺）；轉換器已把第 0 點旋轉到起終點，一般為 0
 @export var start_offset := 0.0
+## 起終點移動過幾次。圈速紀錄會記下當時的值：不同就只留單圈時間，分段和 Delta 軌跡不能再比。
+@export var start_revision := 0
+## 圈速紀錄存檔用的名稱，空的 = id。行駛方向改了就換新名稱，因為兩個方向的圈速不能比。
+@export var record_id := ""
 ## 環境隨機種子（樹 / 建築位置固定）
 @export var env_seed := 1
+
+
+func record_key() -> String:
+	return record_id if record_id != "" else id
 
 
 func style_name() -> String:

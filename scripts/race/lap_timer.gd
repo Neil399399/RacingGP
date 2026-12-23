@@ -36,6 +36,8 @@ var track_record := {}         ## 整條賽道最快圈（任何組合），見 
 const TRACE_STEP := 5.0
 var _trace := PackedFloat32Array()
 var _best_trace := PackedFloat32Array()
+## _best_trace 是存檔紀錄的軌跡；沒有的話 Delta 改和這次比賽的最快圈比
+var _trace_from_record := false
 var delta_to_best := NAN
 ## 目前賽道進度（公尺），HUD 用
 var progress := 0.0
@@ -62,8 +64,10 @@ func load_records(track_id: String, combo: String) -> void:
 	best_sectors = [INF, INF, INF]
 	sector_is_best = [false, false, false]
 	_best_trace = PackedFloat32Array()
+	_trace_from_record = false
 	delta_to_best = NAN
-	if rec.is_empty():
+	# 起終點移動過：整圈時間仍可比，分段和軌跡的起算點不同，不能比
+	if rec.is_empty() or int(rec.get("start_revision", 0)) != _start_revision():
 		return
 	var secs: Array = rec.get("sectors", [])
 	for i in mini(3, secs.size()):
@@ -72,6 +76,11 @@ func load_records(track_id: String, combo: String) -> void:
 	var trace := LapRecords.get_trace(track_id, combo)
 	if track and trace.size() == int(track.geometry.length / TRACE_STEP) + 1:
 		_best_trace = trace
+		_trace_from_record = true
+
+
+func _start_revision() -> int:
+	return track.def.start_revision if track and track.def else 0
 
 
 func invalidate_lap() -> void:
@@ -157,11 +166,11 @@ func _finish_lap() -> void:
 	var is_best: bool = valid and lap_time < best_lap
 	if is_best:
 		best_lap = lap_time
-		if lap_time < record_lap:
+		if lap_time < record_lap or not _trace_from_record:
 			_best_trace = _trace.duplicate()
 	lap_completed.emit(lap_time, is_best, valid)
 	if valid and record_track_id != "" and lap_time < record_lap:
-		var res: Dictionary = LapRecords.submit(record_track_id, record_combo, lap_time, last_sectors, _trace.duplicate())
+		var res: Dictionary = LapRecords.submit(record_track_id, record_combo, lap_time, last_sectors, _trace.duplicate(), _start_revision())
 		if res.combo:
 			record_lap = lap_time
 			track_record = LapRecords.get_track_record(record_track_id)

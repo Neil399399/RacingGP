@@ -183,7 +183,7 @@ func _rebuild() -> void:
 	if _def == null or _def.points.size() < 3:
 		return
 	_sample_centerline()
-	for i in range(0, SAMPLES, 6):
+	for i in range(0, SAMPLES, 3):
 		_fit_points.append(_pts[i])
 		_fit_points.append(Vector3(_pts[i].x, 0.0, _pts[i].z))
 	_yaw = _best_yaw()
