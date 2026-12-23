@@ -2,14 +2,13 @@ name: Windows build
 
 # Builds the Windows game (one self-contained .exe) on a GitHub Windows runner, independent of the
 # Apple workflow so a shortage of macOS runners never blocks it.
-# - Pull requests that touch the packaging, pushes to master that no pull request run has already
-#   built successfully, and every manual run: the file appears under the run's "Artifacts".
+# - Pull requests that touch the packaging, and every manual run: the file appears under the run's "Artifacts".
 # - Pushing a tag like v0.2.0: the file is also attached to the GitHub Release of that tag.
 # - Manual run with "release_tag": builds that existing tag and attaches the .exe to its release.
+# Merging to master does not build; the game's checks run there instead (checks.yml).
 
 on:
   push:
-    branches: [master]
     tags: ["v*"]
   pull_request:
     paths:
@@ -25,8 +24,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
-  pull-requests: read
 
 env:
   GODOT_VERSION: "4.8"
@@ -39,15 +36,7 @@ defaults:
     shell: bash
 
 jobs:
-  already-built:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    uses: ./.github/workflows/already-built.yml
-    with:
-      workflow: windows-build.yml
-
   build:
-    needs: already-built
-    if: ${{ !cancelled() && needs.already-built.outputs.built != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:

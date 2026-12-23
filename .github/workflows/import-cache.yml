@@ -1,8 +1,8 @@
 name: Import cache
 
 # Keeps the shared cache of imported (compressed) textures up to date. Pull requests and release tags
-# can only read caches made on master, and merges usually skip the builds, so this is the one job that
-# always runs there. It uses Linux because those runners are quick to get; the result is the same
+# can only read caches made on master, and merges do not build, so this job makes them
+# there. It uses Linux because those runners are quick to get; the result is the same
 # for the Windows, macOS and iPad builds.
 
 on:

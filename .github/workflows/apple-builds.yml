@@ -1,14 +1,13 @@
 name: Apple builds (macOS + iPad)
 
 # Builds the macOS installer (.dmg) and the iPad app (.ipa) on a GitHub macOS runner.
-# - Pull requests that touch the packaging, pushes to master that no pull request run has already
-#   built successfully, and every manual run: files appear under the run's "Artifacts".
+# - Pull requests that touch the packaging, and every manual run: files appear under the run's "Artifacts".
 # - Pushing a tag like v0.1.0: the files are also attached to a GitHub Release.
+# Merging to master does not build; the game's checks run there instead (checks.yml).
 # Builds are unsigned (ad-hoc) unless the APPLE_TEAM_ID secret is set; see docs/APPLE.md.
 
 on:
   push:
-    branches: [master]
     tags: ["v*"]
   pull_request:
     paths:
@@ -19,36 +18,27 @@ on:
 
 permissions:
   contents: write
-  actions: read
-  pull-requests: read
 
 env:
   GODOT_VERSION: "4.8"
   GODOT_RELEASE: "4.8-stable"
 
 jobs:
-  already-built:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    uses: ./.github/workflows/already-built.yml
-    with:
-      workflow: apple-builds.yml
-
   build:
-    needs: already-built
-    if: ${{ !cancelled() && needs.already-built.outputs.built != 'true' }}
-    # macOS runners are scarce: a newer build of the same branch or pull request replaces the older one
-    # instead of queueing behind it. Release tags are never cancelled. Set on the job, so that a merge
-    # that needs no build does not cancel one that does.
+    # GitHub often has no free Apple Silicon runner ("job was not acquired by Runner", cancelled after
+    # 15 minutes), so this uses the Intel ones, which queue separately. The files work on both kinds of Mac.
+    # A newer build of the same branch or pull request replaces the older one
+    # instead of queueing behind it. Release tags are never cancelled.
     concurrency:
       group: apple-builds-${{ github.ref }}
       cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
       # Godot 4.8's iOS template links against iOS 26 SDK symbols (Metal tensors, CA dynamic range),
-      # so the newest Xcode on the runner (26.x, preinstalled on macos-15 next to the default 16.x) is required.
+      # so the newest Xcode on the runner (26.x) is required.
       - name: Select newest Xcode
         run: |
           xc=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
@@ -63,7 +53,7 @@ jobs:
           path: |
             ~/godot/Godot.app
             ~/Library/Application Support/Godot/export_templates/${{ env.GODOT_VERSION }}.stable
-          key: godot-${{ env.GODOT_RELEASE }}-macos-arm64-ios
+          key: godot-${{ env.GODOT_RELEASE }}-macos-x86_64-ios
 
       - name: Download Godot ${{ env.GODOT_RELEASE }}
         if: steps.godot-cache.outputs.cache-hit != 'true'
@@ -71,8 +61,8 @@ jobs:
           set -euo pipefail
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE}"
           mkdir -p ~/godot && cd ~/godot
-          # Since 4.8 the editor ships per architecture (no universal zip); runners are Apple Silicon.
-          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_RELEASE}_macos.arm64.zip"
+          # Since 4.8 the editor ships per architecture (no universal zip); this runner is Intel.
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_RELEASE}_macos.x86_64.zip"
           unzip -q godot.zip && rm godot.zip
           curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz"
           tdir="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
