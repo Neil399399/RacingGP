@@ -278,6 +278,7 @@ const ZH := {
 	# Toasts
 	"Camera: %s": "視角：%s",
 	"Drivetrain: %s": "驅動：%s",
+	"Drivetrain: %s (lap invalidated)": "驅動：%s（本圈不計）",
 	"Gearbox: %s": "變速箱：%s",
 	"Braking line: %s": "煞車參考線：%s",
 	"Car reset (lap invalidated)": "車輛已重置（本圈不計）",

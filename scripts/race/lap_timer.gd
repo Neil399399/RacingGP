@@ -22,6 +22,7 @@ var lap_valid := true
 var sector_times := [0.0, 0.0, 0.0]   ## 本圈
 var last_sectors := [0.0, 0.0, 0.0]   ## 上一圈
 var best_sectors := [INF, INF, INF]
+var sector_is_best := [false, false, false]   ## 本圈各分段完成時是否刷新最佳
 var last_lap := INF
 var best_lap := INF
 
@@ -50,12 +51,18 @@ func setup(p_track: Track, p_car: Node3D) -> void:
 
 
 ## 讀取存檔最快圈：Delta 從第一圈起就和紀錄比，紫色分段 = 破個人紀錄分段。
+## 比賽中換組合時也會呼叫，所以先清掉舊組合的最快圈、最快分段與 Delta 軌跡。
 func load_records(track_id: String, combo: String) -> void:
 	record_track_id = track_id
 	record_combo = combo
 	var rec: Dictionary = LapRecords.get_record(track_id, combo)
 	track_record = LapRecords.get_track_record(track_id)
 	record_lap = rec.get("time", INF)
+	best_lap = INF
+	best_sectors = [INF, INF, INF]
+	sector_is_best = [false, false, false]
+	_best_trace = PackedFloat32Array()
+	delta_to_best = NAN
 	if rec.is_empty():
 		return
 	var secs: Array = rec.get("sectors", [])
@@ -128,6 +135,7 @@ func _start_lap() -> void:
 	current_sector = 0
 	lap_valid = true
 	sector_times = [0.0, 0.0, 0.0]
+	sector_is_best = [false, false, false]
 	_trace.fill(-1.0)
 	delta_to_best = NAN
 	timing_started.emit()
@@ -138,6 +146,7 @@ func _finish_sector(i: int) -> void:
 	sector_times[i] = t
 	_sector_start = lap_time
 	var is_best: bool = lap_valid and t < best_sectors[i]
+	sector_is_best[i] = is_best
 	if is_best:
 		best_sectors[i] = t
 	current_sector = i + 1

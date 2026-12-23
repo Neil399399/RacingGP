@@ -23,11 +23,12 @@ static func combo_key(car_id: String, tyre_id: String, drivetrain: int) -> Strin
 	return "%s|%s|%s" % [car_id, tyre_id, "awd" if drivetrain == CarSetup.Drivetrain.AWD else "rwd"]
 
 
-## Combination of the current GameState choice.
-func current_combo() -> String:
+## Combination of the current GameState car and tyre. The drivetrain can be
+## switched mid-race, so the race passes the one the car is really using.
+func current_combo(drivetrain: int = GameState.drivetrain) -> String:
 	var car := GameState.get_selected_car()
 	var tyre := GameState.get_selected_tyre()
-	return combo_key(car.id if car else "", tyre.id if tyre else "", GameState.drivetrain)
+	return combo_key(car.id if car else "", tyre.id if tyre else "", drivetrain)
 
 
 ## Record for one combination; {} if there is none.
