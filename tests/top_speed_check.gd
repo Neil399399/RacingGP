@@ -5,7 +5,7 @@ extends Check
 ## - 從 300 km/h 全力煞停的距離（只印出，供調校參考）
 ## 用法：godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn
 
-const CARS := ["gp1", "df2", "ld3", "pu4"]
+const GARAGE := "res://resources/cars/garage_catalog.tres"
 const LANE := 60.0
 const RUN_TIME := 45.0
 const BRAKE_FROM_KMH := 300.0
@@ -32,8 +32,8 @@ func _run() -> void:
 		add_child(ground)
 		ground.position = Vector3(200, -2, 400 - k * 1000)
 	for drivetrain in [CarSetup.Drivetrain.RWD, CarSetup.Drivetrain.AWD]:
-		for id in CARS:
-			var setup: CarSetup = load("res://resources/cars/%s.tres" % id).setup.duplicate()
+		for def in (load(GARAGE) as GarageCatalog).cars:
+			var setup := def.setup.duplicate() as CarSetup
 			setup.drivetrain = drivetrain
 			var car: CarController = load("res://scenes/car/f1_car.tscn").instantiate()
 			add_child(car)
@@ -43,7 +43,7 @@ func _run() -> void:
 			var pedals := HeldPedals.new(1.0)
 			car.driver = pedals
 			car.controls_enabled = true
-			_runs.append({"id": id, "car": car, "pedals": pedals, "max": 0.0, "t200": 0.0, "from": 0.0, "stop": 0.0})
+			_runs.append({"id": def.id, "car": car, "pedals": pedals, "max": 0.0, "t200": 0.0, "from": 0.0, "stop": 0.0})
 	await _stopped
 	set_physics_process(false)
 	_judge()

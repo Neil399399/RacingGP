@@ -1,7 +1,7 @@
 # 車模型
 
-四台 2026 賽季車，作者 Dave Love（Sketchfab: Tyler_Dave），授權 CC BY 4.0（可商用，須標示作者，見各資料夾的 `license.txt` 與根目錄 `CREDITS.md`）。
-Red Bull / Ferrari / Mercedes / Audi 名稱與塗裝屬各公司商標，CC 授權不涵蓋，只適合個人原型使用。
+五台 2026 賽季車，作者 Dave Love（Sketchfab: Tyler_Dave），授權 CC BY 4.0（可商用，須標示作者，見各資料夾的 `license.txt` 與根目錄 `CREDITS.md`）。
+Red Bull / Ferrari / Mercedes / Audi / McLaren 名稱與塗裝屬各公司商標，CC 授權不涵蓋，只適合個人原型使用。
 
 | 資料夾 | 車款 | 對應的車款設定 |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ Red Bull / Ferrari / Mercedes / Audi 名稱與塗裝屬各公司商標，CC 授�
 | `2026_ferrari_sf-26` | Ferrari SF-26 | `resources/cars/df2.tres`，高下壓力 |
 | `2026_mercedes_w17` | Mercedes W17 | `resources/cars/ld3.tres`，低風阻 |
 | `2026_audi_r26` | Audi R26 | `resources/cars/pu4.tres`，大馬力 |
+| `2026_mclaren_mcl40` | McLaren MCL40 | `resources/cars/tr5.tres`，高牽引力 |
 
 ## 新增一台車
 

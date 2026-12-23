@@ -1,6 +1,6 @@
 extends Check
 ## Headless 煙霧測試：載入比賽場景，用簡單的自動駕駛跑一圈，輸出速度 / 檔位 / 計時。
-## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass] [車款 gp1|df2|ld3|pu4] [輪胎 soft|medium|hard] [圈數]
+## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass] [車款 gp1|df2|ld3|pu4|tr5] [輪胎 soft|medium|hard] [圈數]
 ## 完成指定圈數（或時間到）就結束。通過條件見 _judge()：時間內跑完、每圈有效、重置不超過上限。
 ## grass 只量草地極速：在 test_circuit 內場的平坦草地上直線全油門，直到離開草地或時間到，極速在 GRASS_KMH 範圍內就通過。
 
