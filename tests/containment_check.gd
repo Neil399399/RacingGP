@@ -1,11 +1,10 @@
-extends Node
+extends Check
 ## 檢查車子不會穿牆、不會飛出地圖：每條賽道沿線每隔一段就用極速（343 km/h）把車往兩側各種角度射出去，
 ## 全油門頂著牆，逐物理步確認：
 ## - 車身中心沒有越過護牆（離開地圖）、沒有掉到地形下面、沒有從高架段掉下去
 ## - 車身四角穿進牆面的深度（畫面上看到的「穿牆」）
 ## 用法：godot --headless --fixed-fps 120 res://tests/containment_check.tscn [-- 賽道 id ...] [guard=off] [spacing=公尺]
 ## guard=off：關掉 TrackBoundsGuard，只測實體護牆本身擋不擋得住。
-## 任何一條失敗就以代碼 1 結束。
 
 const SPEED := 343.0 / 3.6
 const RUN_TIME := 5.0
@@ -17,7 +16,8 @@ const ANGLES := [20.0, 90.0, 45.0, 70.0, 10.0]
 ## 車身四角可穿進牆面的深度上限（公尺）：只容許撞擊瞬間的一點點
 const MAX_DEPTH := 0.6
 
-var _ids: Array[String] = []
+signal _track_done
+
 var _guard := true
 var _spacing := 60.0
 var _track: Track
@@ -25,12 +25,20 @@ var _env: TrackEnvironment
 var _shots: Array[Dictionary] = []
 var _live: Array[Dictionary] = []
 var _time := 0.0
-var _failed := false
 var _stats := {}
 
 
+func _init() -> void:
+	time_limit = 900.0  # 全部賽道一次跑完要好幾分鐘
+
+
 func _ready() -> void:
-	var filter: Array[String] = []
+	set_physics_process(false)
+	super._ready()
+
+
+func _run() -> void:
+	var filter := PackedStringArray()
 	for a in OS.get_cmdline_user_args():
 		if a == "guard=off":
 			_guard = false
@@ -38,27 +46,13 @@ func _ready() -> void:
 			_spacing = float(a.get_slice("=", 1))
 		else:
 			filter.append(a)
-	for t in (load("res://resources/tracks/track_catalog.tres") as TrackCatalog).tracks:
-		var d := t as TrackDefinition
-		if filter.is_empty() or d.id in filter:
-			_ids.append(d.resource_path)
-	set_physics_process(false)
-	_next_track.call_deferred()
+	for def in tracks_to_check(filter):
+		await _crash_around(def)
 
 
-func _next_track() -> void:
-	set_physics_process(false)
-	if _track:
-		_report()
-		_track.queue_free()
-		_track = null
-		await get_tree().physics_frame
-	if _ids.is_empty():
-		print("FAILED" if _failed else "PASSED")
-		get_tree().quit(1 if _failed else 0)
-		return
+func _crash_around(def: TrackDefinition) -> void:
 	_track = (load("res://scenes/track/track.tscn") as PackedScene).instantiate()
-	_track.definition = load(_ids.pop_front())
+	_track.definition = def
 	add_child(_track)
 	_env = _track.environment
 	_stats = {"shots": 0, "escaped": 0, "fell": 0, "deep": 0, "depth": 0.0, "guard": 0, "flipped": 0, "where": []}
@@ -70,10 +64,14 @@ func _next_track() -> void:
 			_shots.append({"at": o, "side": side, "angle": ANGLES[k % ANGLES.size()]})
 			k += 1
 		o += _spacing
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	await physics_frames(2)
 	_fire()
 	set_physics_process(true)
+	await _track_done
+	set_physics_process(false)
+	_report()
+	_track.queue_free()
+	await physics_frames()
 
 
 func _fire() -> void:
@@ -121,7 +119,7 @@ func _physics_process(delta: float) -> void:
 		s.car.queue_free()
 	_live.clear()
 	if _shots.is_empty():
-		_next_track()
+		_track_done.emit()
 	else:
 		_fire()
 
@@ -151,9 +149,7 @@ func _watch(s: Dictionary) -> void:
 
 
 func _report() -> void:
-	var bad: bool = _stats.escaped + _stats.fell + _stats.deep > 0
-	_failed = _failed or bad
-	print("%s %-8s 發射 %d  飛出 %d  掉落 %d  穿牆過深 %d（最深 %.2f m）  邊界保護介入 %d  翻車 %d" % [
-		"✗" if bad else "✓", _track.def.id, _stats.shots, _stats.escaped, _stats.fell, _stats.deep, _stats.depth, _stats.guard, _stats.flipped])
-	if bad:
+	var ok := expect(_stats.shots > 0 and _stats.escaped + _stats.fell + _stats.deep == 0, "%-8s 發射 %d  飛出 %d  掉落 %d  穿牆過深 %d（最深 %.2f m）  邊界保護介入 %d  翻車 %d" % [
+		_track.def.id, _stats.shots, _stats.escaped, _stats.fell, _stats.deep, _stats.depth, _stats.guard, _stats.flipped])
+	if not ok:
 		print("    ", ", ".join(_stats.where.slice(0, 12)))

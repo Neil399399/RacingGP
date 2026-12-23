@@ -1,8 +1,10 @@
-extends Node
+extends Check
 ## Headless 煙霧測試：載入比賽場景，用簡單的自動駕駛跑一圈，輸出速度 / 檔位 / 計時。
 ## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass] [車款 gp1|df2|ld3|pu4] [輪胎 soft|medium|hard] [圈數]
-## 完成指定圈數（或時間到）就結束。結束碼 0 = 通過，條件見 _problems()：時間內跑完、每圈有效、重置不超過上限。
+## 完成指定圈數（或時間到）就結束。通過條件見 _judge()：時間內跑完、每圈有效、重置不超過上限。
 ## grass 只量草地極速：在 test_circuit 內場的平坦草地上直線全油門，直到離開草地或時間到，極速在 GRASS_KMH 範圍內就通過。
+
+signal _drive_over
 
 var race: Node
 var car: CarController
@@ -37,7 +39,7 @@ const GRASS_KMH := {
 }
 
 
-func _ready() -> void:
+func _run() -> void:
 	seed(1)  # 起跑燈的隨機等待也固定，每次結果才會一樣
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
@@ -46,8 +48,6 @@ func _ready() -> void:
 	if track_id == "grass":
 		track_id = "test_circuit"
 		grass_mode = true
-	# 自動駕駛的圈速不要寫進玩家的最快圈紀錄
-	get_node("/root/LapRecords").save_path = "user://smoke_test_lap_records.cfg"
 	GameState.selected_track = load("res://resources/tracks/%s.tres" % track_id)
 	GameState.selected_car = load("res://resources/cars/%s.tres" % (args[3] if args.size() > 3 else "gp1"))
 	GameState.selected_tyre = load("res://resources/tyres/%s.tres" % (args[4] if args.size() > 4 else "medium"))
@@ -80,6 +80,9 @@ func _ready() -> void:
 	timer.sector_completed.connect(func(i, t, best): print("  S%d %.3f" % [i + 1, t]))
 	timer.record_broken.connect(func(t, prev, track_rec): print("  NEW RECORD %s (previous %s, track record %s)" % [LapTimer.format_time(t), LapTimer.format_time(prev), track_rec]))
 	print("%s: length %.1f m (official %.0f), drivetrain %s, car %s, tyre %s (grip ×%.2f)" % [track.def.display_name, track.geometry.length, track.def.official_length_m, car.setup.drivetrain_name(), GameState.selected_car.display_name, car.tyre.display_name, car.tyre_grip_coef()])
+	await _drive_over
+	print("max speed %.1f km/h, best lap %s, resets %d" % [max_speed, LapTimer.format_time(timer.best_lap), resets])
+	_judge()
 
 
 func _process(delta: float) -> void:
@@ -108,43 +111,29 @@ func _process(delta: float) -> void:
 		_finish()
 
 
-## 印出結果並以結束碼回報。延到這一幀最後才判斷，讓子類別接的 lap_completed 先跑完。
 func _finish() -> void:
-	if _finished:
-		return
-	_finished = true
-	_conclude.call_deferred()
+	if not _finished:
+		_finished = true
+		_drive_over.emit()
 
 
-func _conclude() -> void:
-	print("max speed %.1f km/h, best lap %s, resets %d" % [max_speed, LapTimer.format_time(timer.best_lap), resets])
-	var problems := _problems()
-	for p in problems:
-		print("  FAIL: ", p)
-	print("RESULT: ", "PASS" if problems.is_empty() else "FAIL")
-	get_tree().quit(0 if problems.is_empty() else 1)
-
-
-## 沒通過的條件，空的 = 通過。
-func _problems() -> PackedStringArray:
-	var out := PackedStringArray()
+## 開完之後的通過條件；子類別換成自己的。
+func _judge() -> void:
 	if grass_mode:
-		print("grass top speed %.1f km/h" % _grass_kmh)
 		var ok: Array = GRASS_KMH[GameState.drivetrain]
-		if _grass_kmh < ok[0] or _grass_kmh > ok[1]:
-			out.append("grass top speed %.0f km/h, expected %.0f-%.0f" % [_grass_kmh, ok[0], ok[1]])
-		return out
-	_check_laps_finished(out)
-	if invalid_laps > 0:
-		out.append("%d invalid lap(s)" % invalid_laps)
-	if resets > MAX_RESETS_PER_LAP * max_laps:
-		out.append("got stuck and was reset %d times, at most %d allowed" % [resets, MAX_RESETS_PER_LAP * max_laps])
-	return out
+		expect(_grass_kmh >= ok[0] and _grass_kmh <= ok[1], "grass top speed %.1f km/h, expected %.0f-%.0f" % [_grass_kmh, ok[0], ok[1]])
+		return
+	_expect_laps_finished()
+	expect(invalid_laps == 0, "every lap is valid (%d invalid)" % invalid_laps)
+	_expect_few_resets()
 
 
-func _check_laps_finished(out: PackedStringArray) -> void:
-	if laps_done < max_laps:
-		out.append("finished %d of %d lap(s) in %.0f s" % [laps_done, max_laps, duration])
+func _expect_laps_finished() -> void:
+	expect(laps_done >= max_laps, "finished %d of %d lap(s) in %.0f s" % [laps_done, max_laps, elapsed])
+
+
+func _expect_few_resets() -> void:
+	expect(resets <= MAX_RESETS_PER_LAP * max_laps, "got stuck and was reset %d time(s), at most %d allowed" % [resets, MAX_RESETS_PER_LAP * max_laps])
 
 
 ## 卡住（撞牆 / 打轉）超過 4 秒。起跑燈倒數時車子本來就不動，不算。

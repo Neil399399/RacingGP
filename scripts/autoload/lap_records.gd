@@ -9,11 +9,8 @@ extends Node
 
 signal record_set(track_id: String, combo: String, record: Dictionary)
 
-const SAVE_PATH := "user://lap_records.cfg"
+const SAVE_FILE := "lap_records.cfg"
 const VERSION := 1
-
-## Tests point this somewhere else so they never touch the player's records.
-var save_path := SAVE_PATH
 
 var _cfg: ConfigFile
 var _loaded_path := ""
@@ -94,9 +91,10 @@ func submit(track_id: String, combo: String, lap_time: float, sectors: Array, tr
 	cfg.set_value(track_id, combo, rec)
 	cfg.set_value(track_id, "trace:" + combo, trace)
 	cfg.set_value("meta", "version", VERSION)
-	var err := cfg.save(save_path)
+	var path := SaveFolder.file(SAVE_FILE)
+	var err := cfg.save(path)
 	if err != OK:
-		push_warning("Could not save lap records to %s (%s)" % [save_path, error_string(err)])
+		push_warning("Could not save lap records to %s (%s)" % [path, error_string(err)])
 	result.combo = true
 	result.track = track_best.is_empty() or lap_time < track_best.time
 	record_set.emit(track_id, combo, rec)
@@ -110,7 +108,7 @@ func clear(track_id := "") -> void:
 		cfg.clear()
 	elif cfg.has_section(track_id):
 		cfg.erase_section(track_id)
-	cfg.save(save_path)
+	cfg.save(SaveFolder.file(SAVE_FILE))
 
 
 ## "GP-1 · S · RWD" for a record (car name from the garage when available).
@@ -131,11 +129,12 @@ static func describe(rec: Dictionary) -> String:
 
 
 func _config() -> ConfigFile:
-	if _cfg == null or _loaded_path != save_path:
+	var path := SaveFolder.file(SAVE_FILE)
+	if _cfg == null or _loaded_path != path:
 		_cfg = ConfigFile.new()
-		_loaded_path = save_path
-		if FileAccess.file_exists(save_path):
-			var err := _cfg.load(save_path)
+		_loaded_path = path
+		if FileAccess.file_exists(path):
+			var err := _cfg.load(path)
 			if err != OK:
-				push_warning("Could not read lap records %s (%s)" % [save_path, error_string(err)])
+				push_warning("Could not read lap records %s (%s)" % [path, error_string(err)])
 	return _cfg

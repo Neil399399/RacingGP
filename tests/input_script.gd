@@ -56,7 +56,7 @@ static func speed_kmh(tick: int) -> float:
 
 ## 接上假的手把和方向盤，套用固定的校正。
 static func plug_in(scenario: String) -> void:
-	InputSetup.gamepad_bindings = GamepadBindings.new(InputSetup._default_gamepad_bindings(), "user://input_script_bindings.cfg")
+	InputSetup.gamepad_bindings = GamepadBindings.new(InputSetup._default_gamepad_bindings())
 	if scenario == "gamepad_button_throttle":
 		InputSetup.gamepad_bindings.assign(&"accelerate", "b0")
 	var p := WheelProfile.new()

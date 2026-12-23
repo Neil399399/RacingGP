@@ -2,7 +2,7 @@ class_name RaceSettings
 extends RefCounted
 ## 一場比賽的設定（賽前的比賽設定畫面），存在 user://settings.cfg 的 [race]。
 
-const SAVE_PATH := "user://settings.cfg"
+const SAVE_FILE := "settings.cfg"
 
 enum Level { EASY, MEDIUM, HARD, EXPERT }
 enum Grid { POLE, MIDDLE, BACK, RANDOM }
@@ -35,12 +35,12 @@ static func practice() -> RaceSettings:
 	return s
 
 
-static func load_saved(path := SAVE_PATH) -> RaceSettings:
+static func load_saved() -> RaceSettings:
 	var s := RaceSettings.new()
 	if max_opponents() < MAX_OPPONENTS:
 		s.opponents = 5
 	var cfg := ConfigFile.new()
-	if cfg.load(path) == OK:
+	if cfg.load(SaveFolder.file(SAVE_FILE)) == OK:
 		s.opponents = int(cfg.get_value("race", "opponents", s.opponents))
 		s.laps = int(cfg.get_value("race", "laps", s.laps))
 		s.level = int(cfg.get_value("race", "level", s.level))
@@ -54,15 +54,15 @@ static func load_saved(path := SAVE_PATH) -> RaceSettings:
 	return s
 
 
-func save(path := SAVE_PATH) -> void:
+func save() -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(path)
+	cfg.load(SaveFolder.file(SAVE_FILE))
 	cfg.set_value("race", "opponents", opponents)
 	cfg.set_value("race", "laps", laps)
 	cfg.set_value("race", "level", level)
 	cfg.set_value("race", "grid", grid)
 	cfg.set_value("race", "contact", contact)
-	cfg.save(path)
+	cfg.save(SaveFolder.file(SAVE_FILE))
 
 
 ## 有名次的比賽（有對手或有圈數限制）；否則是練習。

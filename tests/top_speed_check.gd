@@ -1,4 +1,4 @@
-extends Node3D
+extends Check
 ## 量測每台車在平直柏油上的極速（全油門、中性胎、RWD / AWD），並檢查：
 ## - 剛體沒有額外的線性阻尼（Godot 預設 0.1 會變成隱藏的風阻，極速少約 80 km/h）
 ## - RWD 極速落在真實 F1 的範圍，且標示「極速最高」的 LD-3（W17）確實最快
@@ -12,12 +12,14 @@ const BRAKE_FROM_KMH := 300.0
 const MIN_KMH := 300.0
 const MAX_KMH := 350.0
 
+signal _stopped
+
 var _runs: Array[Dictionary] = []
 var _time := 0.0
 var _braking := false
 
 
-func _ready() -> void:
+func _run() -> void:
 	# Jolt 的單一平面有範圍限制，用 1 km 的方塊接成長直線
 	for k in 9:
 		var ground := StaticBody3D.new()
@@ -42,6 +44,9 @@ func _ready() -> void:
 			car.driver = pedals
 			car.controls_enabled = true
 			_runs.append({"id": id, "car": car, "pedals": pedals, "max": 0.0, "t200": 0.0, "from": 0.0, "stop": 0.0})
+	await _stopped
+	set_physics_process(false)
+	_judge()
 
 
 func _physics_process(delta: float) -> void:
@@ -62,29 +67,18 @@ func _physics_process(delta: float) -> void:
 		for r in _runs:
 			r.pedals.throttle = 0.0
 			r.pedals.brake = 1.0
-	elif _braking and _runs.all(func(r): return r.stop > 0.0):
-		_finish()
-	elif _time > RUN_TIME + 20.0:
-		print("FAIL: cars did not stop")
-		get_tree().quit(1)
+	elif _braking and _runs.all(func(r): return r.stop > 0.0) or _time > RUN_TIME + 20.0:
+		_stopped.emit()
 
 
-func _finish() -> void:
-	var ok := true
+func _judge() -> void:
 	var rwd := {}
 	for r in _runs:
 		var car: CarController = r.car
-		print("%s %s  top %.1f km/h  0-200 %.2f s  brake 300-0 %.0f m" % [r.id, car.setup.drivetrain_name(), r.max, r.t200, r.stop])
-		if car.linear_damp_mode != RigidBody3D.DAMP_MODE_REPLACE or car.linear_damp != 0.0:
-			ok = false
-			print("  FAIL: linear damping adds hidden drag")
+		var label := "%s %s" % [r.id, car.setup.drivetrain_name()]
+		expect(r.stop > 0.0, "%s: top %.1f km/h  0-200 %.2f s  brake 300-0 %.0f m" % [label, r.max, r.t200, r.stop])
+		expect(car.linear_damp_mode == RigidBody3D.DAMP_MODE_REPLACE and car.linear_damp == 0.0, "%s: no hidden drag from linear damping" % label)
 		if car.setup.drivetrain == CarSetup.Drivetrain.RWD:
 			rwd[r.id] = r.max
-			if r.max < MIN_KMH or r.max > MAX_KMH:
-				ok = false
-				print("  FAIL: outside %d-%d km/h" % [MIN_KMH, MAX_KMH])
-	if rwd["ld3"] < rwd.values().max():
-		ok = false
-		print("FAIL: ld3 should have the highest top speed")
-	print("TOP SPEED CHECK ", "PASS" if ok else "FAIL")
-	get_tree().quit(0 if ok else 1)
+			expect(r.max >= MIN_KMH and r.max <= MAX_KMH, "%s: top speed within %d-%d km/h" % [label, MIN_KMH, MAX_KMH])
+	expect(rwd["ld3"] >= rwd.values().max(), "ld3 has the highest top speed")
