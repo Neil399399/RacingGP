@@ -257,8 +257,10 @@ scripts/
   core/      loading.gd       threaded loading + material / particle warmup
   vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
              car_model_loader.gd (splits the wheels out of a 3D model), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
+             bounds_guard.gd   keeps a car inside the circuit if a wall ever fails to stop it
              engine_audio.gd   engine, turbo and gearshift sounds
   track/     track.gd         Path3D centreline, generated road / run-off meshes, kerbs, start line, grid, progress queries, corner detection
+             track_bounds.gd   where the barriers stand and what counts as outside, shared by walls and bounds_guard.gd
              speed_line.gd     braking line coloured by current speed
              track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
              trackside_kit.gd  meshes and materials for the trackside objects
@@ -290,12 +292,13 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
   - **AWD**: drive split 40/60 across all four wheels → stable on exit, grip on grass / run-off ×1.45, but more drivetrain loss and a lower top speed.
 - Traction control (0–10, default 5) limits driven-wheel demand against the tyre's friction circle: the more lateral grip a tyre is already using mid-corner, the less power it gets, so full throttle on exit no longer snaps the rear. Set it to OFF in the electronics panel for raw RWD behaviour.
 - Keyboard throttle is digital, so it ramps to full over ~0.3 s (`keyboard_throttle_ramp_time` in `resources/input/input_settings.tres`) and releases in ~0.1 s; triggers and pedals stay linear.
+- Hitting walls: the collision shape matches the visible car (about 1.9 × 5.5 m). Tyres only grip surfaces flatter than about 70° and downforce fades when the car tips over, so a car cannot drive up a wall.
 - Surface detection: the collider's `surface` metadata (asphalt / kerb / runoff / grass) sets grip, rolling resistance and a speed cap (about 140 km/h on grass).
 - Downforce and drag scale with v²; front / rear downforce split is adjustable.
 - `drag_coef` and rolling resistance are the only things that limit top speed: the car body replaces Godot's default linear damping (0.1) with 0, otherwise it acts as hidden extra drag and costs about 80 km/h.
 - All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` (Red Bull RB22) and one setup per car.
 
-**Track**: `track.gd` is a `@tool` script, so the track is visible in the editor. The Path3D curve is built from `control_points` with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left), and you can drag the curve points in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. The road and run-off are generated meshes with matching collision that follow the elevation and banking.
+**Track**: `track.gd` is a `@tool` script, so the track is visible in the editor. The Path3D curve is built from `control_points` with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left), and you can drag the curve points in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. The road and run-off are generated meshes with matching collision that follow the elevation and banking. The barriers have no gaps, and their collision is taller than what you see (12 m), because cars take off over crests at full speed. Where Suzuka crosses over itself, the upper road has its own barriers.
 
 **Performance / latency**
 - 120 Hz physics with physics interpolation. The camera reads the interpolated transform in `_process`, so it stays smooth on high refresh rate displays.
@@ -315,6 +318,7 @@ godot --headless -s res://tests/tyre_skin_check.gd   # every car wears the chose
 godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out: top speed, 0-200, braking distance
 godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
 godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
+godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962   # fires cars at the barriers at 343 km/h all around the circuit; none may get out (no id = all circuits, guard=off = walls only)
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
