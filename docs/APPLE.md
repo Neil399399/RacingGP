@@ -70,7 +70,9 @@ On a desktop you can try the touch layout with `-- --touch` and *Emulate Touch F
 **SPLIT SCREEN (TEST)** on the home menu puts 2 to 4 players on one screen, one gamepad each. Pair the
 gamepads in **Settings → Bluetooth** first. After the circuit comes the players page: everybody presses
 **A** (× on PlayStation) to join, picks a car (left / right) and tyres (up / down) and presses A again when
-ready; the race starts when all are ready. *Start now* skips the wait. A car without a player is driven by
+ready; the race starts when all are ready. **LB / RB** on any gamepad, or the arrows at the top right, set
+the number of laps (3 unless changed). The results appear once every player has finished; AI cars still on
+track are listed as such. *Start now* skips the wait. A car without a player is driven by
 the AI, so the frame rate can be checked with fewer gamepads too.
 The buttons along the top change the number of screens and the quality during the race; the frame
 rate is at the top left. It works the same on Windows and macOS.

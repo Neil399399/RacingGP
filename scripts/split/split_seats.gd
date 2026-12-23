@@ -1,7 +1,7 @@
 class_name SplitSeats
 extends Control
-## 分割畫面的玩家入座頁：每人用自己的手把加入、選車、選輪胎、準備，全部準備好就倒數開始。
-## 手把：A 加入 / 準備，←→ 選車，↑↓ 輪胎，B 取消準備 / 退出（沒有人入座時回選賽道）。
+## 分割畫面的玩家入座頁：每人用自己的手把加入、選車、選輪胎、準備，全部準備好就倒數開始。圈數大家共用，任何一支手把都能改。
+## 手把：A 加入 / 準備，←→ 選車，↑↓ 輪胎，LB / RB 圈數，B 取消準備 / 退出（沒有人入座時回選賽道）。
 
 const SCENE := "res://scenes/menu/split_seats.tscn"
 const TRACK_SELECT_SCENE := "res://scenes/menu/track_select.tscn"
@@ -26,6 +26,8 @@ var back_button := Button.new()
 
 var _title := UiStyle.label("", UiStyle.display(), 48)
 var _track := UiStyle.label("", UiStyle.body(), 22, UiStyle.TEXT_DIM)
+var _laps := UiStyle.label("", UiStyle.display(), 28)
+var _lap_buttons: Array[Button] = []
 var _status := UiStyle.label("", UiStyle.display(), 30)
 var _stick_down := {}  # [手把, 軸] -> true
 var _garage := GameState.get_garage()
@@ -68,6 +70,10 @@ func _input(event: InputEvent) -> void:
 			_confirm(button.device)
 		elif button.button_index == JOY_BUTTON_B:
 			_cancel(button.device)
+		elif button.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			_change_laps(-1)
+		elif button.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			_change_laps(1)
 		elif DPAD.has(button.button_index):
 			_choose(button.device, DPAD[button.button_index])
 
@@ -137,6 +143,13 @@ func _choose(device: int, dir: Vector2i) -> void:
 	_refresh()
 
 
+## 正在倒數時改圈數會重新倒數，看得到改成幾圈。
+func _change_laps(step: int) -> void:
+	var choices := RaceSettings.LAP_CHOICES
+	GameState.split_laps = choices[wrapi(choices.find(GameState.split_laps) + step, 0, choices.size())]
+	_refresh()
+
+
 ## 手把斷線就空出位置，免得其他人一直等不到這個人準備。
 func _on_joypads_changed() -> void:
 	var pads := InputSetup.gamepads()
@@ -190,6 +203,20 @@ func _build_ui() -> void:
 	_title.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.add_child(_title)
 	head.add_child(_track)
+	head.add_theme_constant_override(&"separation", 14)
+	_laps.custom_minimum_size = Vector2(230, 0)
+	_laps.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for step: int in [-1, 1]:
+		var b := Button.new()
+		b.focus_mode = FOCUS_NONE
+		b.custom_minimum_size = Vector2(96, 52)
+		UiStyle.make_secondary(b)
+		b.add_theme_font_size_override(&"font_size", 20)
+		b.pressed.connect(_change_laps.bind(step))
+		head.add_child(b)
+		if step < 0:
+			head.add_child(_laps)
+		_lap_buttons.append(b)
 	box.add_child(head)
 
 	var grid := GridContainer.new()
@@ -233,6 +260,10 @@ func _refresh() -> void:
 		cards[i].refresh()
 	_title.text = I18n.t("PLAYERS")
 	_track.text = GameState.get_selected_track().display_name
+	var laps := GameState.split_laps
+	_laps.text = I18n.f("%d LAPS", laps) if laps > 0 else I18n.t("UNLIMITED LAPS")
+	_lap_buttons[0].text = "◀ " + GamepadBindings.code_label("b%d" % JOY_BUTTON_LEFT_SHOULDER, InputSetup.last_joy_device)
+	_lap_buttons[1].text = GamepadBindings.code_label("b%d" % JOY_BUTTON_RIGHT_SHOULDER, InputSetup.last_joy_device) + " ▶"
 	back_button.text = I18n.t("◀  BACK")
 	start_button.text = I18n.t("START NOW  ▶")
 	_show_status()

@@ -8,6 +8,8 @@ extends Node3D
 const SCENE := "res://scenes/split_race.tscn"
 const MAIN_MENU_SCENE := "res://scenes/menu/main_menu.tscn"
 const CARS := 4
+## 最後一位玩家完賽後幾秒顯示成績表
+const RESULTS_DELAY := 2.5
 const BAR_HEIGHT := 60.0
 const GAP := 4.0
 
@@ -26,6 +28,7 @@ var msaa_index := 1
 var shadows := true
 var distance_index := 0
 var started := false
+var results := SplitResults.new()
 
 ## 開賽時接著、但沒有入座的手把；不會搶別人斷線的位置，重新連線才算加入
 var _idle_pads := []
@@ -37,6 +40,7 @@ var _center := UiStyle.label("", UiStyle.display(), 96)
 var _buttons := {}
 var _frame_times := PackedFloat32Array()
 var _stats_time := 0.0
+var _done_time := 0.0
 
 
 func _ready() -> void:
@@ -68,13 +72,14 @@ func _exit_tree() -> void:
 func _setup_cars() -> void:
 	var settings := RaceSettings.new()
 	settings.opponents = CARS
-	settings.laps = 0
+	settings.laps = GameState.split_laps
 	director = RaceDirector.new()
 	director.name = "RaceDirector"
 	director.process_mode = Node.PROCESS_MODE_PAUSABLE
 	director.lineup = _lineup()
 	add_child(director)
 	director.setup(track, null, settings, -1, self)
+	director.entry_finished.connect(_on_entry_finished)
 	for e in director.entries:
 		(e.car.get_node(^"RivalAudio") as RivalAudio).always = true
 
@@ -110,6 +115,43 @@ func _lineup() -> Array[SplitPlayer]:
 			p.tyre = GameState.get_selected_tyre()
 		out.append(p)
 	return out
+
+
+# ---------------------------------------------------------------- 完賽
+
+func _on_entry_finished(e: RaceEntry) -> void:
+	seats[director.entries.find(e)].retire()
+
+
+## 拿著手把的人都完賽就結束，不等 AI；沒有人在玩時等四台車都跑完。
+func _everybody_done() -> bool:
+	if not director.leader_finished:
+		return false
+	var playing := seats.filter(func(s: SplitSeat) -> bool: return s.pad() >= 0)
+	if playing.is_empty():
+		playing = seats
+	return playing.all(func(s: SplitSeat) -> bool: return s.entry.finished)
+
+
+## 同樣的人、車和圈數再跑一場。
+func restart() -> void:
+	# 手把可能中途重新連線（編號會變），也可能有人比賽中才接上手把
+	var players := GameState.split_players
+	for i in players.size():
+		if seats[i].last_pad < 0:
+			continue
+		if players[i] == null:
+			players[i] = SplitPlayer.new()
+			players[i].car = seats[i].entry.car_def
+			players[i].tyre = seats[i].entry.tyre
+		players[i].device = seats[i].last_pad
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func go_to_players() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(SplitSeats.SCENE)
 
 
 # ---------------------------------------------------------------- 手把
@@ -205,6 +247,11 @@ func _build_ui() -> void:
 	_center.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.7))
 	_center.add_theme_constant_override(&"outline_size", 14)
 	_ui.add_child(_center)
+	results.offset_top = BAR_HEIGHT
+	results.again_requested.connect(restart)
+	results.players_requested.connect(go_to_players)
+	results.main_menu_requested.connect(go_to_main_menu)
+	_ui.add_child(results)
 
 
 ## 兩人上下、三四人田字形；三人時右下角空著。
@@ -266,6 +313,8 @@ func _next_distance() -> void:
 
 
 func _toggle_pause() -> void:
+	if results.visible:
+		return
 	get_tree().paused = not get_tree().paused
 	_update_buttons()
 
@@ -284,8 +333,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- 幀率
 
-## 最近 2 秒的平均幀率與最慢的一幀，每 0.5 秒更新。
 func _process(delta: float) -> void:
+	if not results.visible and not get_tree().paused:
+		_done_time = _done_time + delta if _everybody_done() else 0.0
+		if _done_time > RESULTS_DELAY:
+			results.open(director, seats)
+	_measure(delta)
+
+
+## 最近 2 秒的平均幀率與最慢的一幀，每 0.5 秒更新。
+func _measure(delta: float) -> void:
 	_frame_times.append(delta)
 	_stats_time += delta
 	if _stats_time < 0.5:

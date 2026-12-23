@@ -66,6 +66,11 @@ func _run() -> void:
 	_press(2, JOY_BUTTON_DPAD_DOWN)
 	expect(p2.tyre == garage.tyres[wrapi(tyre + 1, 0, garage.tyres.size())] and p2.tyre != p1.tyre, "up / down changes the tyres")
 
+	expect(GameState.split_laps == 3, "three laps unless changed")
+	_press(7, JOY_BUTTON_RIGHT_SHOULDER)
+	expect(GameState.split_laps == 5, "any gamepad can change the laps")
+	_press(7, JOY_BUTTON_LEFT_SHOULDER)
+
 	_press(4, A)
 	expect(p1.ready and seats.countdown < 0.0, "one of two ready: no start yet")
 	_press(4, JOY_BUTTON_DPAD_RIGHT)
@@ -111,5 +116,33 @@ func _check_race(garage: GarageCatalog) -> void:
 	expect(race.seats[1].pad() == -1, "an idle gamepad does not take over a lost seat")
 	InputSetup._on_joy_connection_changed(2, true)
 	expect(race.seats[1].pad() == 2, "reconnecting does")
-	race.go_to_main_menu()
+	expect(race.director.settings.laps == 3, "the race runs the chosen laps")
+	await _check_results(race)
+
+
+## 不真的開三圈：直接把過線次數改掉，讓車完賽。
+func _check_results(race: SplitRace) -> void:
+	race.begin()
+	while not race.director.running:
+		await frames()
+	var e := race.director.entries
+	e[1].line_count = 3
+	await wait(SplitRace.RESULTS_DELAY + 0.5)
+	expect(e[1].finished and e[1].car.driver is AiDriver, "a finished car is driven on by the AI")
+	expect(not race.results.visible, "the results wait for the other player")
+	e[0].line_count = 3
+	await wait(SplitRace.RESULTS_DELAY + 0.5)
+	expect(race.results.visible and not e[2].finished, "they do not wait for the AI cars")
+	expect(race.director.order[0] == e[1] and race.director.order[1] == e[0], "first over the line wins")
+	expect(race.results._title.text == "P2 WINS", "the winner is named by player")
+	_press(4, A)
+	expect(get_tree().current_scene == race and race.results.buttons[0].disabled, "A is ignored at first")
+	await wait(SplitResults.LOCK_TIME)
+	_press(4, A)
+	await wait(0.5)
+	var again := get_tree().current_scene as SplitRace
+	expect(again != null and again != race and not again.results.visible, "RACE AGAIN starts a new race")
+	expect(again.seats[0].pad() == 4 and again.seats[1].pad() == 2 and again.director.entries[1].car_def == GameState.split_players[1].car, "with the same players and cars")
+	again.go_to_players()
 	await wait(0.3)
+	expect(get_tree().current_scene is SplitSeats, "CHANGE CARS goes to the players page")

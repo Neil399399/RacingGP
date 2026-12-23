@@ -158,7 +158,7 @@ func _draw_table() -> void:
 		table.draw_string(body, Vector2(390, by), e.car_def.display_name, HORIZONTAL_ALIGNMENT_LEFT, 260, 16, dim)
 		table.draw_circle(Vector2(700, y + ROW * 0.5 - 1.0), 11.0, Color(0.07, 0.07, 0.08))
 		table.draw_string(UiStyle.display(), Vector2(680, by), e.tyre.letter, HORIZONTAL_ALIGNMENT_CENTER, 40, 16, e.tyre.color)
-		table.draw_string(mono, Vector2(760, by), _result_text(i), HORIZONTAL_ALIGNMENT_RIGHT, 200, 17, col if e.finished else dim)
+		table.draw_string(mono, Vector2(760, by), result_text(director, i), HORIZONTAL_ALIGNMENT_RIGHT, 200, 17, col if e.finished else dim)
 		var best_col := UiStyle.PURPLE if e.best_lap == fastest and not me else col
 		table.draw_string(mono, Vector2(980, by), UiStyle.fmt_time(e.best_lap), HORIZONTAL_ALIGNMENT_RIGHT, 180, 17, best_col)
 		var points := Career.points_for(i)
@@ -167,7 +167,8 @@ func _draw_table() -> void:
 		y += ROW
 
 
-func _result_text(i: int) -> String:
+## 第 i 名的成績：冠軍是總時間，其他人是差距。分割畫面的成績表也用。
+static func result_text(director: RaceDirector, i: int) -> String:
 	var e := director.order[i]
 	if not e.finished:
 		return I18n.t("ON TRACK")

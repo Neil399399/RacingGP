@@ -59,13 +59,30 @@ func give_to(device: int) -> void:
 	lost = device < 0
 	if device < 0:
 		driver = null
+		if entry.finished:
+			return
 		entry.ai = _ai
 		entry.car.driver = _ai
 		return
 	last_pad = device
 	driver = PadDriver.new(device)
+	if entry.finished:
+		return
 	entry.ai = null
 	entry.car.driver = driver
+
+
+## 完賽：車子交給 AI 慢慢繞場，手把留著等下一場。
+func retire() -> void:
+	_ai.pace = 0.8
+	_ai.power = 0.7
+	entry.ai = _ai
+	entry.car.driver = _ai
+
+
+## 名稱：有人開過就是玩家，不管後來手把有沒有斷線。
+func player_name() -> String:
+	return "P%d" % number if last_pad >= 0 else "P%d · AI" % number
 
 
 ## 藏起來的格子不能繼續畫 3D，否則減少畫面數不會變快。
@@ -81,7 +98,7 @@ func _process(_delta: float) -> void:
 	if px.x > 1 and px.y > 1 and view.size != px:
 		view.size = px
 	_overlay.queue_redraw()
-	if driver == null or get_tree().paused:
+	if driver == null or entry.finished or get_tree().paused:
 		return
 	var down := driver.is_down(&"reset_car")
 	if down and not _reset_down and director.running:
@@ -111,7 +128,7 @@ func _draw_overlay() -> void:
 	# 右上：名次與圈數
 	UiStyle.draw_round_rect(o, Rect2(w - 156, 16, 140, 70), UiStyle.PANEL, 14)
 	o.draw_string(UiStyle.display(), Vector2(w - 156, 54), "P%d/%d" % [entry.position, director.entries.size()], HORIZONTAL_ALIGNMENT_CENTER, 140, 32, UiStyle.TEXT)
-	o.draw_string(UiStyle.mono(), Vector2(w - 156, 77), I18n.f("LAP %d", entry.current_lap()), HORIZONTAL_ALIGNMENT_CENTER, 140, 15, UiStyle.TEXT_DIM)
+	o.draw_string(UiStyle.mono(), Vector2(w - 156, 77), _lap_text(), HORIZONTAL_ALIGNMENT_CENTER, 140, 15, UiStyle.TEXT_DIM)
 	# 下方：檔位、車速，以及轉向 / 油門 / 煞車（看得出哪支手把在控制哪一格）
 	var car := entry.car
 	var box := Rect2(w * 0.5 - 170, h - 92, 340, 76)
@@ -122,6 +139,29 @@ func _draw_overlay() -> void:
 	_draw_bar(at, 0.5 + minf(car.command.steer, 0.0) * 0.5, 0.5 + maxf(car.command.steer, 0.0) * 0.5, UiStyle.TEXT)
 	_draw_bar(at + Vector2(0, 19), 0.0, car.command.throttle, UiStyle.GOOD)
 	_draw_bar(at + Vector2(0, 38), 0.0, car.command.brake, UiStyle.RED)
+	_draw_message()
+
+
+func _lap_text() -> String:
+	var laps := director.settings.laps
+	if laps <= 0:
+		return I18n.f("LAP %d", entry.current_lap())
+	return I18n.f("LAP %d/%d", [mini(entry.current_lap(), laps), laps])
+
+
+## 畫面中間的大字：完賽名次、最後一圈（剛開始的 3 秒）。
+func _draw_message() -> void:
+	var laps := director.settings.laps
+	var text := ""
+	if entry.finished:
+		text = I18n.f("FINISH · P%d", entry.position)
+	elif laps > 1 and entry.laps_done == laps - 1 and director.time - entry.lap_start < 3.0:
+		text = I18n.t("FINAL LAP")
+	if text.is_empty():
+		return
+	var at := Vector2(0, _overlay.size.y * 0.4)
+	_overlay.draw_string_outline(UiStyle.display(), at, text, HORIZONTAL_ALIGNMENT_CENTER, _overlay.size.x, 64, 12, Color(0, 0, 0, 0.7))
+	_overlay.draw_string(UiStyle.display(), at, text, HORIZONTAL_ALIGNMENT_CENTER, _overlay.size.x, 64, SplitPlayer.COLORS[number - 1])
 
 
 func _draw_bar(at: Vector2, from: float, to: float, color: Color) -> void:
