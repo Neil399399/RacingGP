@@ -22,6 +22,11 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 
 資料非官方，與 Formula One 相關公司無關。
 
+## 起終點位置
+
+桿位座標（`tools/convert_f1_circuits.py` 的 `POLES`）由 [TracingInsights](https://github.com/TracingInsights)
+2025 / 2026 年的車輛定位資料（Apache-2.0）換算而來。專案只存換算後的座標，沒有收錄原始資料。
+
 ## 高度資料
 
 `elevation` 欄位由 `tools/add_track_elevation.py` 從

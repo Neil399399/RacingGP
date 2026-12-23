@@ -154,7 +154,8 @@ rotating 3D model with its sectors and height differences, and the loading scree
 
 - Centrelines come from [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, see `resources/tracks/LICENSE-f1-circuits.md`), converted to metres at real scale. Lengths are within 1% of the official figures.
 - To regenerate: `python3 tools/convert_f1_circuits.py f1-circuits.geojson` (style, night race and road width are set at the top of the script).
-- The start/finish line is estimated at 60% of the longest straight, so it may not match the real position. Adjust `start_offset` (metres) in the `.tres` file.
+- The start line and driving direction match the real races: pole position is where the pole car stood on the 2025 / 2026 grid (car positions from [TracingInsights](https://github.com/TracingInsights), Apache-2.0), good to about 10 m. The positions are in `POLES` in `tools/convert_f1_circuits.py`; after changing one, add 1 to `START_REVISION` and run both tools, because the height profile starts at the line.
+  - Some circuits time the lap at a separate finish line 100–300 m before the start line (Monza, Suzuka, Austin). The game uses the start line for both.
 - Elevation: every circuit has a height profile sampled every 10 m along the centreline (`elevation` in the `.tres`),
   taken from public DEM data (AWS Terrain Tiles), filtered to remove buildings / tree canopy and limited to a 20% grade.
   For example Spa ≈ 105 m, Austria 63 m, Monaco 48 m, Suzuka 43 m, Interlagos 43 m, Monza 17 m.

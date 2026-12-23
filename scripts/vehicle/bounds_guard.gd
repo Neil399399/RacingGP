@@ -18,7 +18,7 @@ const BODY_CENTER := Vector3(0.0, 0.4, 0.0)
 ## 車身外框的半寬與半長、四角的高度（車身本地座標，從 BODY_CENTER 算起）；車角插進牆裡超過 CORNER_DEPTH 公尺就推回來
 const BODY_HALF := Vector2(1.0, 2.8)
 const CORNER_HEIGHT := 0.3
-const CORNER_DEPTH := 0.3
+const CORNER_DEPTH := 0.2
 ## 車身傾斜超過這個程度（車頂方向的 y）時，四角的平面位置沒有意義
 const UPRIGHT := 0.8
 ## 低於地面 / 高架路面多少公尺算掉下去
