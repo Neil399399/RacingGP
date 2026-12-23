@@ -1,7 +1,7 @@
 #[compute]
 #version 450
 // 攝影機動態模糊：由深度還原每個像素上一幀在畫面上的位置，沿移動方向取樣平均。
-// 落在車身方盒內的像素改用車子自己的移動量，所以跟著攝影機走的車身保持清晰；
+// 落在車身方盒內的像素改用車子自己的移動量，所以跟著攝影機走的車身（與附近的對手車）保持清晰；
 // 背景取樣時略過車身像素，車子的顏色不會被抹到路面上。
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
@@ -14,7 +14,9 @@ layout(set = 0, binding = 3, std140) uniform Params {
 	mat4 to_car;          // 目前 NDC → 車身局部座標（齊次）
 	vec4 box_min;
 	vec4 box_max;
-	vec4 config;          // x = 模糊量, y = 取樣數, z = 最大長度（佔畫面高度）
+	vec4 config;          // x = 模糊量, y = 取樣數, z = 最大長度（佔畫面高度）, w = 對手車數
+	mat4 to_prev_rival[5];
+	mat4 to_rival[5];
 } p;
 layout(push_constant, std430) uniform Push {
 	ivec2 size;
@@ -28,10 +30,24 @@ vec4 ndc_at(vec2 uv) {
 	return vec4(uv * 2.0 - 1.0, d, 1.0);
 }
 
-bool in_car(vec4 ndc) {
-	vec4 l = p.to_car * ndc;
+bool in_box(mat4 to_local, vec4 ndc) {
+	vec4 l = to_local * ndc;
 	vec3 v = l.xyz / l.w;
 	return all(greaterThan(v, p.box_min.xyz)) && all(lessThan(v, p.box_max.xyz));
+}
+
+// 這個像素屬於：-1 = 場景，0 = 玩家的車，1~5 = 對手車
+int owner_of(vec4 ndc) {
+	if (in_box(p.to_car, ndc)) {
+		return 0;
+	}
+	int n = int(p.config.w);
+	for (int i = 0; i < n; i++) {
+		if (in_box(p.to_rival[i], ndc)) {
+			return i + 1;
+		}
+	}
+	return -1;
 }
 
 void main() {
@@ -46,8 +62,8 @@ void main() {
 		return;
 	}
 	vec4 ndc = ndc_at(uv);
-	bool car = in_car(ndc);
-	vec4 prev = (car ? p.to_prev_car : p.to_prev_world) * ndc;
+	int id = owner_of(ndc);
+	vec4 prev = (id < 0 ? p.to_prev_world : (id == 0 ? p.to_prev_car : p.to_prev_rival[id - 1])) * ndc;
 	if (prev.w <= 0.0) {
 		imageStore(dest, px, center);
 		return;
@@ -71,7 +87,7 @@ void main() {
 		if (any(lessThan(s, vec2(0.0))) || any(greaterThan(s, vec2(1.0)))) {
 			continue;
 		}
-		if (in_car(ndc_at(s)) != car) {
+		if (owner_of(ndc_at(s)) != id) {
 			continue;
 		}
 		sum += textureLod(color_tex, s, 0.0).rgb;

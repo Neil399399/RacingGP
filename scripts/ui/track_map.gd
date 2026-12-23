@@ -19,6 +19,7 @@ var _min := Vector2.ZERO
 var _scale := 1.0
 var _offset := Vector2.ZERO
 var _car_pos := Vector2.INF
+var _others := PackedVector2Array()
 
 
 ## points：俯視座標（公尺），從起終點開始依行駛方向排列。
@@ -31,6 +32,12 @@ func set_points(points: PackedVector2Array) -> void:
 ## 車輛位置（俯視公尺座標，x / z）。
 func set_car(pos: Vector2) -> void:
 	_car_pos = pos
+	queue_redraw()
+
+
+## 其他車的位置（俯視公尺座標）。
+func set_others(positions: PackedVector2Array) -> void:
+	_others = positions
 	queue_redraw()
 
 
@@ -84,6 +91,10 @@ func _draw() -> void:
 		var dir := (_scaled[1] - p0).normalized()
 		var nrm := Vector2(-dir.y, dir.x) * (line_width * 1.8 + 4.0)
 		draw_line(p0 - nrm, p0 + nrm, UiStyle.TEXT, 3.0, true)
+	for p in _others:
+		var o := _to_map(p)
+		draw_circle(o, line_width + 1.5, UiStyle.BG)
+		draw_circle(o, line_width, UiStyle.TEXT)
 	if _car_pos != Vector2.INF:
 		var c := _to_map(_car_pos)
 		draw_circle(c, line_width + 5.0, UiStyle.BG)

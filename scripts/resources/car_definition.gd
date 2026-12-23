@@ -14,6 +14,8 @@ extends Resource
 @export_file("*.glb", "*.gltf", "*.tscn", "*.scn") var model_path := ""
 ## 模型車頭沒朝 -Z 時的修正角度
 @export var model_yaw_degrees := 0.0
+## 對手車用的精簡車模（tools/bake_rival_cars.gd 產生）；沒有時對手車也用完整車模
+@export_file("*.res") var rival_path := ""
 ## 模型作者標示（CC BY 授權要求）
 @export var model_credit := ""
 

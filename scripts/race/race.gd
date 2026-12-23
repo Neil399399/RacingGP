@@ -15,8 +15,12 @@ extends Node3D
 
 const MAIN_MENU_SCENE := "res://scenes/menu/main_menu.tscn"
 const SETUP_SCENE := "res://scenes/menu/car_select.tscn"
+const RACE_SETUP_SCENE := "res://scenes/menu/race_setup.tscn"
 
 var started := false
+## 名次、圈數與 AI 對手；單人練習時為 null
+var director: RaceDirector
+var settings: RaceSettings
 var _motion_blur: MotionBlur
 var _slow_time := 0.0
 var _slow_frames := 0
@@ -32,9 +36,12 @@ func _ready() -> void:
 	car.freeze = true
 	car.controls_enabled = false
 	_apply_garage_choice()
+	settings = GameState.race_settings
 	_apply_lighting(track.def)
 	_apply_graphics()
 	Graphics.changed.connect(_apply_graphics.unbind(1))
+	if settings.is_race():
+		_setup_race()
 	_place_on_grid()
 	timer.setup(track, car)
 	var guard := car.get_node(^"BoundsGuard") as BoundsGuard
@@ -42,6 +49,10 @@ func _ready() -> void:
 	guard.contained.connect(_on_car_contained)
 	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo())
 	hud.bind(car, timer, camera)
+	if director:
+		hud.bind_race(director)
+		director.final_lap.connect(func(): hud.toast(I18n.t("FINAL LAP")))
+		director.entry_finished.connect(_on_entry_finished)
 	_connect_pause_menu()
 	if TouchControls.wanted():
 		var touch := TouchControls.new()
@@ -77,7 +88,27 @@ func _process(delta: float) -> void:
 	if _motion_blur:
 		_motion_blur.car_transform = car.get_global_transform_interpolated()
 		_motion_blur.frame_delta = delta
+		_motion_blur.rival_transforms = _nearby_rivals()
 	_watch_frame_rate(delta)
+
+
+## 攝影機附近的對手車（動態模糊要知道它們的移動量），最多 MotionBlur.MAX_RIVALS 台，近的優先。
+func _nearby_rivals() -> Dictionary:
+	var out := {}
+	if director == null:
+		return out
+	var from := camera.global_position
+	var near: Array = []
+	for e in director.entries:
+		if not e.is_player:
+			var d := e.car.global_position.distance_squared_to(from)
+			if d < 90.0 * 90.0:
+				near.append([d, e.car])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for n: Array in near.slice(0, MotionBlur.MAX_RIVALS):
+		var c := n[1] as CarController
+		out[c.get_instance_id()] = c.get_global_transform_interpolated()
+	return out
 
 
 func _notification(what: int) -> void:
@@ -142,9 +173,20 @@ static func track_temperature(def: TrackDefinition) -> float:
 	return 35.0
 
 
+## 有對手或限制圈數：建立對手車並排上發車格。
+func _setup_race() -> void:
+	grid_position = settings.player_slot()
+	director = RaceDirector.new()
+	director.name = "RaceDirector"
+	add_child(director)
+	director.process_mode = Node.PROCESS_MODE_PAUSABLE
+	director.setup(track, car, settings, grid_position, self)
+
+
 func _place_on_grid() -> void:
-	var slot := track.grid_slot(grid_position)
-	car.teleport(track.transform_at_progress(slot.x, slot.y, 0.05))
+	if director == null:
+		var slot := track.grid_slot(grid_position)
+		car.teleport(track.transform_at_progress(slot.x, slot.y, 0.05))
 	camera.snap()
 
 
@@ -157,6 +199,8 @@ func begin() -> void:
 	car.freeze = false
 	car.launch_hold = true
 	car.controls_enabled = true
+	if director:
+		director.arm()
 	hud.set_start_lights(0)
 	if InputSetup.has_wheel() and not InputSetup.wheel_profile.calibrated:
 		hud.toast(I18n.t("Wheel detected · press F3 to calibrate pedals"))
@@ -167,6 +211,8 @@ func begin() -> void:
 	await get_tree().create_timer(randf_range(0.4, 1.6), false).timeout
 	hud.set_start_lights(-1)
 	car.launch_hold = false
+	if director:
+		director.start()
 	hud.show_center(I18n.t("GO!"), 0.8, UiStyle.ACCENT)
 
 
@@ -227,9 +273,28 @@ func _align_sun(sun: DirectionalLight3D, sky_mat: ShaderMaterial, sun_uv: Vector
 	sky_mat.set_shader_parameter(&"rotation", rot)
 
 
+## 玩家完賽：停止計時、車子交給 AI 繞場，稍後顯示成績表。
+func _on_entry_finished(e: RaceEntry) -> void:
+	if not e.is_player:
+		return
+	hud.show_center(I18n.f("FINISH · P%d", e.position), 2.5, UiStyle.ACCENT)
+	await get_tree().create_timer(0.1, false).timeout  # 讓 LapTimer 先記下最後一圈
+	timer.process_mode = Node.PROCESS_MODE_DISABLED
+	director.take_over_player()
+	await get_tree().create_timer(2.0, false).timeout
+	hud.show_results(director)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if InputSetup.is_controller_setup_open():
 		return  # 控制器設定開著時（它會暫停遊戲）不處理比賽按鍵
+	if director and director.player.finished:
+		# 成績表自己處理選單鍵；這裡只留重新開始與換視角
+		if event.is_action_pressed(&"restart_race"):
+			restart()
+		elif event.is_action_pressed(&"toggle_camera") and not _is_menu_key(event):
+			camera.toggle_mode()
+		return
 	if event.is_action_pressed(&"pause"):
 		set_paused(not get_tree().paused)
 		get_viewport().set_input_as_handled()
@@ -296,6 +361,9 @@ func _connect_pause_menu() -> void:
 	menu.reset_car_requested.connect(_reset_car_from_menu)
 	menu.setup_requested.connect(go_to_setup)
 	menu.main_menu_requested.connect(go_to_main_menu)
+	hud.results.again_requested.connect(restart)
+	hud.results.settings_requested.connect(go_to_race_setup)
+	hud.results.main_menu_requested.connect(go_to_main_menu)
 
 
 ## 重新開始：重新載入比賽場景（資源與著色器都已快取，很快），
@@ -310,6 +378,11 @@ func go_to_setup() -> void:
 	get_tree().change_scene_to_file(SETUP_SCENE)
 
 
+func go_to_race_setup() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(RACE_SETUP_SCENE)
+
+
 func go_to_main_menu() -> void:
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
@@ -321,7 +394,10 @@ func _reset_car_from_menu() -> void:
 
 
 func _reset_car() -> void:
-	car.teleport(track.reset_transform_near(car.global_position))
+	if director:
+		director.rescue(director.player)  # 避開其他車
+	else:
+		car.teleport(track.reset_transform_near(car.global_position))
 	camera.snap()
 	timer.invalidate_lap()
 	hud.toast(I18n.t("Car reset (lap invalidated)"))

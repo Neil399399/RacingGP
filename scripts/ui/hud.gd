@@ -16,6 +16,8 @@ var elec: HudElecPanel
 var hints: HudKeyHints
 var tyres: HudTyreCard
 var lights: HudStartLights
+var standings: HudStandingsCard   ## 有對手時才顯示
+var results: RaceResults
 var status_label: Label
 var center_label: Label
 var toast_panel: PanelContainer
@@ -65,6 +67,9 @@ func _ready() -> void:
 
 	tyres = HudTyreCard.new()
 	_place(tyres, Vector2(28, -52 - 28 - 16 - HudTyreCard.H), Control.PRESET_BOTTOM_LEFT)
+
+	standings = HudStandingsCard.new()
+	_place(standings, Vector2(28, 28 + HudTimingCard.H + 16), Control.PRESET_TOP_LEFT)
 
 	lights = HudStartLights.new()
 	lights.visible = false
@@ -119,6 +124,9 @@ func _build_pause() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "PauseMenu"
 	add_child(pause_menu)  # 不放在 root 底下：按 H 隱藏 HUD 時暫停選單仍要能顯示
+	results = RaceResults.new()
+	results.name = "RaceResults"
+	add_child(results)
 
 
 func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void:
@@ -136,6 +144,20 @@ func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void
 	_setup_wheel_screen()
 	timer.lap_completed.connect(_on_lap_completed)
 	timer.record_broken.connect(_on_record_broken)
+
+
+## 有名次的比賽：計時卡顯示圈數 / 名次、地圖標出對手、顯示名次表。
+func bind_race(director: RaceDirector) -> void:
+	timing.director = director
+	map_card.director = director
+	if director.entries.size() > 1:
+		standings.setup(director)
+
+
+## 完賽：收起駕駛介面，顯示成績表。
+func show_results(director: RaceDirector) -> void:
+	root.visible = false
+	results.open(director)
 
 
 ## 把檔位與車速畫到車模的方向盤螢幕上。
@@ -205,6 +227,9 @@ func set_touch_layout(on: bool) -> void:
 	tyres.offset_top = y
 	tyres.offset_right = 28.0 + tyres.custom_minimum_size.x
 	tyres.offset_bottom = y + tyres.custom_minimum_size.y
+	# 名次表：觸控時排在輪胎卡下方、少顯示幾列，不擋到轉向搖桿
+	standings.max_rows = 5 if on else 11
+	standings.position.y = 28.0 + HudTimingCard.H + 16.0 + (HudTyreCard.H + 16.0 if on else 0.0)
 
 
 func toggle_visible() -> void:

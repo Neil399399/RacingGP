@@ -1,0 +1,82 @@
+class_name RaceSettings
+extends RefCounted
+## 一場比賽的設定（賽前的比賽設定畫面），存在 user://settings.cfg 的 [race]。
+
+const SAVE_PATH := "user://settings.cfg"
+
+enum Level { EASY, MEDIUM, HARD, EXPERT }
+enum Grid { POLE, MIDDLE, BACK, RANDOM }
+
+const LEVEL_NAMES: Array[String] = ["ROOKIE", "AMATEUR", "PRO", "ELITE"]
+const GRID_NAMES: Array[String] = ["POLE POSITION", "MIDFIELD", "BACK OF THE GRID", "RANDOM"]
+## 0 = 不限圈數（練習）
+const LAP_CHOICES: Array[int] = [0, 1, 2, 3, 5, 8, 10, 15, 20, 30, 50]
+const MAX_OPPONENTS := 19
+## iPad 效能較低，同場車數較少
+const MAX_OPPONENTS_MOBILE := 9
+
+var opponents := 9
+var laps := 3
+var level: int = Level.MEDIUM
+var grid: int = Grid.MIDDLE
+## 車子之間會不會碰撞；關閉時會互相穿過
+var contact := true
+
+
+static func max_opponents() -> int:
+	return MAX_OPPONENTS_MOBILE if OS.has_feature("mobile") else MAX_OPPONENTS
+
+
+## 沒有對手、不限圈數：和原本的單人練習相同。
+static func practice() -> RaceSettings:
+	var s := RaceSettings.new()
+	s.opponents = 0
+	s.laps = 0
+	return s
+
+
+static func load_saved(path := SAVE_PATH) -> RaceSettings:
+	var s := RaceSettings.new()
+	if max_opponents() < MAX_OPPONENTS:
+		s.opponents = 5
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		s.opponents = int(cfg.get_value("race", "opponents", s.opponents))
+		s.laps = int(cfg.get_value("race", "laps", s.laps))
+		s.level = int(cfg.get_value("race", "level", s.level))
+		s.grid = int(cfg.get_value("race", "grid", s.grid))
+		s.contact = bool(cfg.get_value("race", "contact", s.contact))
+	s.opponents = clampi(s.opponents, 0, max_opponents())
+	if not s.laps in LAP_CHOICES:
+		s.laps = 3
+	s.level = clampi(s.level, 0, Level.size() - 1)
+	s.grid = clampi(s.grid, 0, Grid.size() - 1)
+	return s
+
+
+func save(path := SAVE_PATH) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("race", "opponents", opponents)
+	cfg.set_value("race", "laps", laps)
+	cfg.set_value("race", "level", level)
+	cfg.set_value("race", "grid", grid)
+	cfg.set_value("race", "contact", contact)
+	cfg.save(path)
+
+
+## 有名次的比賽（有對手或有圈數限制）；否則是練習。
+func is_race() -> bool:
+	return opponents > 0 or laps > 0
+
+
+## 玩家的發車格（0 = 桿位）。
+func player_slot() -> int:
+	match grid:
+		Grid.POLE:
+			return 0
+		Grid.BACK:
+			return opponents
+		Grid.RANDOM:
+			return randi_range(0, opponents)
+	return opponents / 2

@@ -195,7 +195,7 @@ func _on_device_changed(kind: StringName) -> void:
 
 
 func _process(_delta: float) -> void:
-	var p := get_tree().paused
+	var p := get_tree().paused or (hud != null and hud.results.visible)
 	if p != _paused:
 		_paused = p
 		_release_all()
