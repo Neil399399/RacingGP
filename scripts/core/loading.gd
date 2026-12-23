@@ -33,6 +33,8 @@ var _shown := 0.0
 
 func _ready() -> void:
 	def = GameState.get_selected_track()
+	if GameState.split_screen:
+		target_scene = SplitRace.SCENE
 	_build_ui()
 	var err := ResourceLoader.load_threaded_request(target_scene, "", true)
 	if err != OK:

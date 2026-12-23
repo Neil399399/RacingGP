@@ -11,6 +11,8 @@ var selected_tyre: TyreCompound
 var drivetrain: CarSetup.Drivetrain = CarSetup.Drivetrain.RWD
 ## 比賽設定畫面按下開始時設定；沒經過選單（F6、測試）時是單人練習
 var race_settings := RaceSettings.practice()
+## 首頁選了分割畫面：選完賽道直接進 split_race.tscn
+var split_screen := false
 
 
 func get_catalog() -> TrackCatalog:

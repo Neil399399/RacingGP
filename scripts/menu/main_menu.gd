@@ -8,6 +8,7 @@ const TRACK_SELECT_SCENE := "res://scenes/menu/track_select.tscn"
 ## [id, 英文文字（I18n 鍵）, 鍵盤快捷鍵提示]
 const ITEMS := [
 	[&"start", "START RACE", ""],
+	[&"split", "SPLIT SCREEN (TEST)", ""],
 	[&"controllers", "CONTROLLERS", "F3"],
 	[&"language", "中文 / EN", "F2"],
 	[&"quit", "QUIT GAME", ""],
@@ -88,7 +89,8 @@ func _update_text() -> void:
 
 func _on_pressed(id: StringName) -> void:
 	match id:
-		&"start":
+		&"start", &"split":
+			GameState.split_screen = id == &"split"
 			get_tree().change_scene_to_file(TRACK_SELECT_SCENE)
 		&"controllers":
 			InputSetup.open_controller_setup()

@@ -41,6 +41,7 @@ var _stuck := {}   # RaceEntry -> 秒
 
 
 ## 建立參賽名單並把所有車排上發車格。parent：AI 車要加到哪個節點底下。
+## player_car 為 null 時全部都是 AI 車（分割畫面再把車交給拿著手把的人），共 settings.opponents 台。
 func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, player_slot: int, parent: Node) -> void:
 	track = p_track
 	settings = p_settings
@@ -57,9 +58,9 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 	paces.sort()
 	paces.reverse()
 	var ai_index := 0
-	for slot in settings.opponents + 1:
+	for slot in settings.opponents + (1 if player_car else 0):
 		var e := RaceEntry.new()
-		if slot == player_slot:
+		if player_car and slot == player_slot:
 			e.is_player = true
 			e.car = player_car
 			e.car_def = GameState.get_selected_car()

@@ -65,6 +65,14 @@ Menus are tapped directly. A Bluetooth controller (Xbox, PlayStation, MFi) also 
 hides while a controller is in use and comes back as soon as you touch the screen.
 On a desktop you can try the touch layout with `-- --touch` and *Emulate Touch From Mouse*.
 
+## Split screen (trial)
+
+**SPLIT SCREEN (TEST)** on the home menu puts 2 to 4 players on one screen, one gamepad each. Pair the
+gamepads in **Settings → Bluetooth** first; seats fill in the order the gamepads connect, and a car
+without a gamepad is driven by the AI, so the frame rate can be checked with fewer gamepads too.
+The buttons along the top change the number of screens and the quality during the race; the frame
+rate is at the top left. It works the same on Windows and macOS.
+
 ## Rendering
 
 The Mac uses the same Forward+ renderer as Windows (Metal). The iPad uses Godot's Mobile renderer

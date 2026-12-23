@@ -36,7 +36,7 @@ func _run() -> void:
 	expect(home != null and _focused_id() == &"start", "START RACE has focus")
 
 	var mm := InputEventMouseMotion.new()
-	mm.position = home.buttons[2].get_global_rect().get_center()
+	mm.position = home.buttons[3].get_global_rect().get_center()
 	mm.global_position = mm.position
 	mm.relative = Vector2(5, 0)
 	get_viewport().push_input(mm, true)
@@ -44,6 +44,8 @@ func _run() -> void:
 	expect(_focused_id() == &"language", "moving the mouse over a button selects it")
 	home.buttons[0].grab_focus()
 
+	await _key(KEY_DOWN)
+	expect(_focused_id() == &"split", "down moves to SPLIT SCREEN")
 	await _key(KEY_DOWN)
 	expect(_focused_id() == &"controllers", "down moves to CONTROLLERS")
 	await _key(KEY_ENTER)

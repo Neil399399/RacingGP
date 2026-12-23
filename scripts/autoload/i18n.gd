@@ -14,6 +14,20 @@ const ZH := {
 	# Home menu
 	"START RACE": "開始比賽",
 	"QUIT GAME": "離開遊戲",
+	"SPLIT SCREEN (TEST)": "分割畫面（試驗版）",
+	# Split screen
+	"SCREENS  %d": "畫面  %d",
+	"3D SCALE  %d%%": "3D 解析度  %d%%",
+	"SMOOTHING  %s": "反鋸齒  %s",
+	"SHADOWS  %s": "陰影  %s",
+	"VIEW  %d M": "視野  %d 公尺",
+	"PAUSE": "暫停",
+	"MENU": "選單",
+	"CONNECT A GAMEPAD · AI DRIVING": "請接上手把 · AI 代開",
+	"GAMEPAD LOST · AI DRIVING": "手把斷線 · AI 代開",
+	"%d FPS   %.1f MS   SLOWEST %.0f MS": "%d FPS   %.1f 毫秒   最慢 %.0f 毫秒",
+	"LAP %d": "第 %d 圈",
+	"GAMEPADS  %d": "手把  %d",
 	"↑↓ SELECT · ENTER CONFIRM": "↑↓ 選擇 · ENTER 確定",
 	"D-PAD SELECT · A CONFIRM": "十字鍵選擇 · A 確定",
 	# Track select
