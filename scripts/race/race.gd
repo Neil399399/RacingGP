@@ -47,7 +47,7 @@ func _ready() -> void:
 	var guard := car.get_node(^"BoundsGuard") as BoundsGuard
 	guard.setup(track)
 	guard.contained.connect(_on_car_contained)
-	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo())
+	_load_lap_records()
 	hud.bind(car, timer, camera)
 	if director:
 		hud.bind_race(director)
@@ -321,8 +321,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera.toggle_mode()
 		hud.toast(I18n.f("Camera: %s", I18n.t(camera.mode_name())))
 	elif event.is_action_pressed(&"toggle_drivetrain"):
-		car.toggle_drivetrain()
-		hud.toast(I18n.f("Drivetrain: %s", car.setup.drivetrain_name()))
+		_switch_drivetrain()
 	elif event.is_action_pressed(&"toggle_gearbox"):
 		car.toggle_gearbox()
 		hud.toast(I18n.f("Gearbox: %s", I18n.t("AUTO" if car.auto_gearbox else "MANUAL")))
@@ -401,6 +400,22 @@ func _reset_car() -> void:
 	camera.snap()
 	timer.invalidate_lap()
 	hud.toast(I18n.t("Car reset (lap invalidated)"))
+
+
+## 每個「車款＋輪胎＋驅動方式」各有紀錄，計時器要用車子目前的驅動方式。
+func _load_lap_records() -> void:
+	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo(car.setup.drivetrain))
+
+
+## 比賽中換驅動方式：這一圈混了兩種驅動方式，不計；之後的圈算在新組合。
+func _switch_drivetrain() -> void:
+	car.toggle_drivetrain()
+	_load_lap_records()
+	if timer.state == LapTimer.State.RUNNING:
+		timer.invalidate_lap()
+		hud.toast(I18n.f("Drivetrain: %s (lap invalidated)", car.setup.drivetrain_name()))
+	else:
+		hud.toast(I18n.f("Drivetrain: %s", car.setup.drivetrain_name()))
 
 
 ## 車子掉出賽道、被 BoundsGuard 放回來（只是被擋在牆邊時不用處理）。

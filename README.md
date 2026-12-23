@@ -248,6 +248,7 @@ fastest of those is the circuit's track record.
 - Track select shows the circuit's track record and the setup it was set with.
 - Pre-race setup shows your best for the chosen car / tyre / drivetrain, and the track record if another setup holds it.
 - In the HUD, PB is the saved record for this setup and RECORD the track record. The delta bar races against your saved record lap from the first lap, and purple sectors mean a sector faster than your record.
+- Switching RWD / AWD during a race voids the current lap. Later laps count for the new combination, and PB, purple sectors and the delta switch to its record.
 - Invalid laps (track limits, car reset) are never saved. Delete the file to clear all records.
 
 ## Driving HUD
@@ -345,6 +346,7 @@ godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it
 godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962   # fires cars at the barriers at 343 km/h all around the circuit; none may get out (no id = all circuits, guard=off = walls only)
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
+godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
 godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
