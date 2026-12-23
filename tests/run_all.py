@@ -60,6 +60,7 @@ OPTIONS = {
     "drivetrain_records_check": (FIXED, {"": []}),
     "engine_audio_check": (FIXED, {"": []}),
     "race_setup_check": (FIXED, {"": []}),
+    "career_check": (FIXED, {"": []}),
     "top_speed_check": (FIXED, {"": []}),
     # The headless renderer does not keep object positions
     "trackside_check": (RENDERER, {"": []}),

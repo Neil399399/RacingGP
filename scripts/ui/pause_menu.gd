@@ -30,6 +30,8 @@ var title: Label
 var info: Label
 var hint: Label
 var buttons: Array[Button] = []
+## 「回賽前設定」那一項的文字；生涯賽事改成回生涯頁
+var setup_text := "CHANGE CAR / TYRES"
 
 
 func _init() -> void:
@@ -93,7 +95,8 @@ func _update_text() -> void:
 		var key: String = it[2]
 		if joy:
 			key = InputSetup.gamepad_label(PAD_ACTIONS[it[0]]) if PAD_ACTIONS.has(it[0]) else ""
-		buttons[i].text = I18n.f(it[1], I18n.t(Graphics.quality_name())) if it[0] == &"graphics" else I18n.t(it[1])
+		var text_key: String = setup_text if it[0] == &"setup_requested" else it[1]
+		buttons[i].text = I18n.f(text_key, I18n.t(Graphics.quality_name())) if it[0] == &"graphics" else I18n.t(text_key)
 		(buttons[i] as MenuItemButton).key_label.text = key
 	if joy:
 		hint.text = I18n.f("D-PAD SELECT · A CONFIRM · B / %s RESUME", InputSetup.gamepad_label(&"pause"))

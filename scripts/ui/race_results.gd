@@ -5,10 +5,15 @@ extends ColorRect
 
 signal again_requested
 signal settings_requested
+signal career_requested
 signal main_menu_requested
 
 const ROW := 35.0
 const TABLE_W := 1180.0
+## 生涯賽事在右邊多一欄積分
+const POINTS_W := 130.0
+## 按鈕文字，順序同 buttons
+const BUTTON_TEXTS: Array[String] = ["RACE AGAIN", "RACE SETTINGS", "CONTINUE", "MAIN MENU"]
 
 var director: RaceDirector
 var title: Label
@@ -52,19 +57,13 @@ func _ready() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override(&"separation", 16)
 	box.add_child(row)
-	for it: Array in [[again_requested, true], [settings_requested, false], [main_menu_requested, false]]:
+	for it: Array in [[again_requested, true], [settings_requested, false], [career_requested, true], [main_menu_requested, false]]:
 		var b := MenuItemButton.new(it[1])
 		b.custom_minimum_size = Vector2(340, 60)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.pressed.connect((it[0] as Signal).emit)
 		row.add_child(b)
 		buttons.append(b)
-	for i in buttons.size():
-		var b := buttons[i]
-		b.focus_neighbor_left = b.get_path_to(buttons[wrapi(i - 1, 0, buttons.size())])
-		b.focus_neighbor_right = b.get_path_to(buttons[wrapi(i + 1, 0, buttons.size())])
-		b.focus_neighbor_top = b.get_path_to(b)
-		b.focus_neighbor_bottom = b.get_path_to(b)
 	hint = UiStyle.label("", UiStyle.mono_wide(), 13, UiStyle.TEXT_FAINT)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
@@ -74,10 +73,34 @@ func _ready() -> void:
 
 func open(p_director: RaceDirector) -> void:
 	director = p_director
-	table.custom_minimum_size = Vector2(TABLE_W, 44.0 + ROW * director.entries.size())
+	table.custom_minimum_size = Vector2(_table_width(), 44.0 + ROW * director.entries.size())
+	# 生涯的一站只比一次，成績已經算進積分
+	var in_career := director.settings.career != null
+	buttons[0].visible = not in_career
+	buttons[1].visible = not in_career
+	buttons[2].visible = in_career
+	_link_focus()
 	visible = true
 	_update_text()
-	buttons[0].grab_focus.call_deferred()
+	_shown_buttons()[0].grab_focus.call_deferred()
+
+
+func _shown_buttons() -> Array[Button]:
+	return buttons.filter(func(b: Button) -> bool: return b.visible)
+
+
+func _table_width() -> float:
+	return TABLE_W + (POINTS_W if director.settings.career else 0.0)
+
+
+func _link_focus() -> void:
+	var shown := _shown_buttons()
+	for i in shown.size():
+		var b := shown[i]
+		b.focus_neighbor_left = b.get_path_to(shown[wrapi(i - 1, 0, shown.size())])
+		b.focus_neighbor_right = b.get_path_to(shown[wrapi(i + 1, 0, shown.size())])
+		b.focus_neighbor_top = b.get_path_to(b)
+		b.focus_neighbor_bottom = b.get_path_to(b)
 
 
 func _update_text() -> void:
@@ -86,9 +109,8 @@ func _update_text() -> void:
 	title.text = I18n.f("YOU FINISHED P%d", director.player.position) if director.entries.size() > 1 else I18n.t("RACE FINISHED")
 	info.text = "%s   ·   %s   ·   %s" % [director.track.def.display_name.to_upper(), I18n.f("%d LAPS", director.settings.laps),
 		I18n.t(RaceSettings.LEVEL_NAMES[director.settings.level])]
-	var labels := ["RACE AGAIN", "RACE SETTINGS", "MAIN MENU"]
 	for i in buttons.size():
-		buttons[i].text = I18n.t(labels[i])
+		buttons[i].text = I18n.t(BUTTON_TEXTS[i])
 	hint.text = I18n.t("D-PAD SELECT · A CONFIRM" if InputSetup.is_using_joypad() else "←→ SELECT · ENTER CONFIRM · CLICK OR TAP")
 	table.queue_redraw()
 
@@ -104,7 +126,7 @@ func _process(delta: float) -> void:
 		return
 	var f := get_viewport().gui_get_focus_owner()
 	if f == null or not is_ancestor_of(f):
-		buttons[0].grab_focus()
+		_shown_buttons()[0].grab_focus()
 
 
 func _draw_table() -> void:
@@ -115,6 +137,9 @@ func _draw_table() -> void:
 	var body := UiStyle.body()
 	var cols := [[20, 50, "POS", HORIZONTAL_ALIGNMENT_RIGHT], [110, 260, "DRIVER", HORIZONTAL_ALIGNMENT_LEFT], [390, 260, "CAR", HORIZONTAL_ALIGNMENT_LEFT],
 		[660, 80, "TYRES", HORIZONTAL_ALIGNMENT_CENTER], [760, 200, "TIME", HORIZONTAL_ALIGNMENT_RIGHT], [980, 180, "BEST LAP", HORIZONTAL_ALIGNMENT_RIGHT]]
+	var in_career := director.settings.career != null
+	if in_career:
+		cols.append([TABLE_W, POINTS_W - 20.0, "PTS", HORIZONTAL_ALIGNMENT_RIGHT])
 	for c: Array in cols:
 		table.draw_string(wide, Vector2(c[0], 28), I18n.t(c[2]), c[3], c[1], 13, UiStyle.TEXT_DIM)
 	var fastest := INF
@@ -124,7 +149,7 @@ func _draw_table() -> void:
 	for i in director.order.size():
 		var e := director.order[i]
 		var me := e.is_player
-		UiStyle.draw_round_rect(table, Rect2(0, y + 1, TABLE_W, ROW - 3), UiStyle.ACCENT if me else Color(1, 1, 1, 0.07 if i % 2 == 0 else 0.03), 8)
+		UiStyle.draw_round_rect(table, Rect2(0, y + 1, _table_width(), ROW - 3), UiStyle.ACCENT if me else Color(1, 1, 1, 0.07 if i % 2 == 0 else 0.03), 8)
 		var col := UiStyle.ON_ACCENT if me else UiStyle.TEXT
 		var dim := col if me else UiStyle.TEXT_DIM
 		var by := y + 24.0
@@ -136,6 +161,9 @@ func _draw_table() -> void:
 		table.draw_string(mono, Vector2(760, by), _result_text(i), HORIZONTAL_ALIGNMENT_RIGHT, 200, 17, col if e.finished else dim)
 		var best_col := UiStyle.PURPLE if e.best_lap == fastest and not me else col
 		table.draw_string(mono, Vector2(980, by), UiStyle.fmt_time(e.best_lap), HORIZONTAL_ALIGNMENT_RIGHT, 180, 17, best_col)
+		var points := Career.points_for(i)
+		if in_career and points > 0:
+			table.draw_string(mono, Vector2(TABLE_W, by), "+%d" % points, HORIZONTAL_ALIGNMENT_RIGHT, POINTS_W - 20.0, 17, col)
 		y += ROW
 
 

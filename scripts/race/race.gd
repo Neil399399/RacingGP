@@ -22,6 +22,8 @@ var started := false
 var director: RaceDirector
 var settings: RaceSettings
 var player_driver := PlayerDriver.new()
+## 這場是生涯賽季的第幾站（0 起算）
+var _career_round := 0
 var _motion_blur: MotionBlur
 var _slow_time := 0.0
 var _slow_frames := 0
@@ -186,6 +188,8 @@ func _setup_race() -> void:
 	director.name = "RaceDirector"
 	add_child(director)
 	director.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if settings.career:
+		_career_round = settings.career.round_index()
 	director.setup(track, car, settings, grid_position, self)
 
 
@@ -281,6 +285,7 @@ func _align_sun(sun: DirectionalLight3D, sky_mat: ShaderMaterial, sun_uv: Vector
 
 ## 玩家完賽：停止計時、車子交給 AI 繞場，稍後顯示成績表。
 func _on_entry_finished(e: RaceEntry) -> void:
+	_save_career_result()
 	if not e.is_player:
 		return
 	hud.show_center(I18n.f("FINISH · P%d", e.position), 2.5, UiStyle.ACCENT)
@@ -291,12 +296,19 @@ func _on_entry_finished(e: RaceEntry) -> void:
 	hud.show_results(director)
 
 
+## 生涯：玩家完賽就存成績，之後中斷也不會遺失。還在跑的車先照目前名次算，
+## 有車完賽或離開比賽時再更新一次，存下來的會和成績表最後顯示的一樣。
+func _save_career_result() -> void:
+	if settings.career and director.player.finished:
+		settings.career.record(_career_round, director.order.map(func(e: RaceEntry) -> int: return e.career_driver))
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if InputSetup.is_controller_setup_open():
 		return  # 控制器設定開著時（它會暫停遊戲）不處理比賽按鍵
 	if director and director.player.finished:
 		# 成績表自己處理選單鍵；這裡只留重新開始與換視角
-		if event.is_action_pressed(&"restart_race"):
+		if event.is_action_pressed(&"restart_race") and settings.career == null:
 			restart()
 		elif event.is_action_pressed(&"toggle_camera") and not _is_menu_key(event):
 			camera.toggle_mode()
@@ -368,10 +380,15 @@ func _connect_pause_menu() -> void:
 	menu.resume_requested.connect(set_paused.bind(false))
 	menu.restart_requested.connect(restart)
 	menu.reset_car_requested.connect(_reset_car_from_menu)
-	menu.setup_requested.connect(go_to_setup)
+	if settings.career:
+		menu.setup_text = "BACK TO CAREER"
+		menu.setup_requested.connect(go_to_career)
+	else:
+		menu.setup_requested.connect(go_to_setup)
 	menu.main_menu_requested.connect(go_to_main_menu)
 	hud.results.again_requested.connect(restart)
 	hud.results.settings_requested.connect(go_to_race_setup)
+	hud.results.career_requested.connect(go_to_career)
 	hud.results.main_menu_requested.connect(go_to_main_menu)
 
 
@@ -392,7 +409,14 @@ func go_to_race_setup() -> void:
 	get_tree().change_scene_to_file(RACE_SETUP_SCENE)
 
 
+func go_to_career() -> void:
+	_save_career_result()
+	get_tree().paused = false
+	get_tree().change_scene_to_file(Career.HUB_SCENE)
+
+
 func go_to_main_menu() -> void:
+	_save_career_result()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 
