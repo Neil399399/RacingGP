@@ -195,7 +195,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 
 - iPad uses the Mobile renderer, which always runs at Low (with 4× MSAA) and hides the menu item.
 - `scripts/race/motion_blur.gd` + `resources/shaders/motion_blur.glsl` rebuild each pixel's movement from depth. Pixels inside a car's bounding box (yours and up to 5 nearby AI cars) use that car's own movement, so cars stay sharp while the track streaks past.
-- `resources/shaders/road_surface.gdshader` paints the edge lines, and rubber along a racing line that `track.gd` estimates from the track shape (darker in braking zones and corners).
+- `resources/shaders/road_surface.gdshader` paints the edge lines, and rubber along a racing line that `track_geometry.gd` estimates from the track shape (darker in braking zones and corners).
 - `tests/visual_shots.tscn` takes comparison screenshots; usage is at the top of the script.
 
 ## Controls
@@ -281,7 +281,8 @@ scripts/
              car_model_loader.gd (puts a car_model on the race car), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
              bounds_guard.gd   keeps a car inside the circuit if a wall ever fails to stop it
              engine_audio.gd   engine, turbo and gearshift sounds
-  track/     track.gd         Path3D centreline, generated road / run-off meshes, kerbs, start line, grid, progress queries, corner detection
+  track/     track_geometry.gd  pure calculation from a TrackDefinition, no scene needed: length, position / direction / banking at any distance, curvature, turns, sectors, racing line, nearest position
+             track.gd         generated road / run-off meshes, kerbs, start line, grid
              track_bounds.gd   where the barriers stand and what counts as outside, shared by walls and bounds_guard.gd
              speed_line.gd     braking line coloured by current speed
              track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
@@ -322,7 +323,7 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 - `drag_coef` and rolling resistance are the only things that limit top speed: the car body replaces Godot's default linear damping (0.1) with 0, otherwise it acts as hidden extra drag and costs about 80 km/h.
 - All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` (Red Bull RB22) and one setup per car.
 
-**Track**: `track.gd` is a `@tool` script, so the track is visible in the editor. The Path3D curve is built from `control_points` with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left), and you can drag the curve points in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. The road and run-off are generated meshes with matching collision that follow the elevation and banking. The barriers have no gaps, and their collision is taller than what you see (12 m), because cars take off over crests at full speed. Where Suzuka crosses over itself, the upper road has its own barriers.
+**Track**: `TrackGeometry` answers every question about a circuit's shape from its `TrackDefinition` alone. The race, the AI, the HUD, the 3D circuit model and the tests all ask it (`track.geometry` in a race), so nothing else should work out curvature, turns or sectors again. To find where a car is, pass its last known distance to `progress_near()`: searching the whole lap can land on another section that runs close by (Baku) or crosses over (Suzuka). The centreline is smoothed with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left). `track.gd` turns the geometry into a scene; it is a `@tool` script, so the track is visible in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. The road and run-off are generated meshes with matching collision that follow the elevation and banking. The barriers have no gaps, and their collision is taller than what you see (12 m), because cars take off over crests at full speed. Where Suzuka crosses over itself, the upper road has its own barriers.
 
 **Performance / latency**
 - 120 Hz physics with physics interpolation. The camera reads the interpolated transform in `_process`, so it stays smooth on high refresh rate displays.
@@ -357,6 +358,8 @@ godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd
 godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
 godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962   # fires cars at the barriers at 343 km/h all around the circuit; none may get out (no id = all circuits, guard=off = walls only)
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
+godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
+godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings

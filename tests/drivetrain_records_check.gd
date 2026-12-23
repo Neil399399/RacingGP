@@ -43,7 +43,7 @@ func _check(ok: bool, what: String) -> void:
 
 func _run() -> void:
 	# 後驅跑一圈當基準
-	_p = _race.track.length - 30.0
+	_p = _race.track.geometry.length - 30.0
 	await _drive_to(0.05, 4.0)
 	await _drive_to(0.05, 4.0, true)
 	var rwd_time := _saved(_rwd)
@@ -102,11 +102,11 @@ func _press_x() -> void:
 ## 每個物理步前進 step 公尺，開到賽道的 frac 處；next_lap = 先通過終點線。
 ## 會拿來比 Delta 的圈，step 要小於 LapTimer.TRACE_STEP，軌跡才沒有空格。
 func _drive_to(frac: float, step: float, next_lap := false) -> void:
-	var length := _race.track.length
+	var length := _race.track.geometry.length
 	var target := floorf(_p / length) * length + frac * length
 	if next_lap or target <= _p:
 		target += length
 	while _p < target:
 		_p += step
-		_race.car.global_transform = _race.track.transform_at_progress(fposmod(_p, length), 0.0, 0.3)
+		_race.car.global_transform = _race.track.geometry.transform_at_progress(fposmod(_p, length), 0.0, 0.3)
 		await get_tree().physics_frame

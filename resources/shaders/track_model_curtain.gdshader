@@ -5,11 +5,13 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_add, depth_draw_nev
 uniform vec4 sector_1 : source_color;
 uniform vec4 sector_2 : source_color;
 uniform vec4 sector_3 : source_color;
+// Where sectors 2 and 3 begin, as a fraction of the lap (TrackGeometry.SECTOR_SPLITS)
+uniform vec2 sector_splits = vec2(0.33333, 0.66667);
 uniform float progress = 1.0;
 uniform float step_height = 0.15;
 
 void fragment() {
-	vec3 col = UV.x < 1.0 / 3.0 ? sector_1.rgb : (UV.x < 2.0 / 3.0 ? sector_2.rgb : sector_3.rgb);
+	vec3 col = UV.x < sector_splits.x ? sector_1.rgb : (UV.x < sector_splits.y ? sector_2.rgb : sector_3.rgb);
 	if (progress < 1.0 && UV.x > progress) {
 		col = vec3(0.1, 0.16, 0.3);
 	}

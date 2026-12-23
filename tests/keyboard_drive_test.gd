@@ -32,7 +32,7 @@ func _process(delta: float) -> void:
 		if slip > 30.0 and not _spinning:
 			_spinning = true
 			spins += 1
-			print("  SPIN #%d at prog %.0f  %d km/h  gear %d  steer %.2f thr %.0f brk %.0f  temps %s" % [spins, track.get_progress(car.global_position), car.speed_kmh, car.gear, car.input.steer, car.input.throttle, car.input.brake, _fmt(car.tyre_temps(), 1.0, "%.0f")])
+			print("  SPIN #%d at prog %.0f  %d km/h  gear %d  steer %.2f thr %.0f brk %.0f  temps %s" % [spins, _ap_progress, car.speed_kmh, car.gear, car.input.steer, car.input.throttle, car.input.brake, _fmt(car.tyre_temps(), 1.0, "%.0f")])
 		elif slip < 10.0:
 			_spinning = false
 
@@ -49,14 +49,14 @@ func _problems() -> PackedStringArray:
 
 
 func _autopilot() -> void:
-	var p := track.get_progress_near(car.global_position, _ap_progress)
+	var p := track.geometry.progress_near(car.global_position, _ap_progress)
 	_ap_progress = p
 	if _is_stuck():
 		resets += 1
 		print("  RESET at prog %.0f" % p)
-		car.teleport(track.reset_transform_near(car.global_position))
+		car.teleport(track.geometry.transform_at_progress(p, 0.0, 0.4))
 	var look := clampf(car.speed_kmh * 0.12, 8.0, 30.0)
-	var aim := track.transform_at_progress(p + look).origin
+	var aim := track.geometry.transform_at_progress(p + look).origin
 	var local := car.global_transform.affine_inverse() * aim
 	# 人會預判：車頭已經在轉了就先放開（減去偏航角速度），不然會一直左右蛇行
 	var want := clampf(atan2(local.x, -local.z) * 3.0 + car.angular_velocity.dot(car.global_basis.y) * 0.6, -1.0, 1.0)
@@ -69,10 +69,8 @@ func _autopilot() -> void:
 	_press(&"steer_left", 1.0 if _steer_dir < 0.0 else 0.0)
 	var max_curv := 0.0
 	for d in [20.0, 50.0, 80.0, 120.0, 160.0]:
-		var a: Vector3 = -track.transform_at_progress(p + d).basis.z
-		var b: Vector3 = -track.transform_at_progress(p + d + 10.0).basis.z
 		var reach: float = d / maxf(car.speed_kmh / 3.6, 1.0)
-		max_curv = maxf(max_curv, a.angle_to(b) / 10.0 / clampf(reach, 0.6, 3.0))
+		max_curv = maxf(max_curv, absf(track.geometry.curvature_at(p + d + 5.0, 5.0)) / clampf(reach, 0.6, 3.0))
 	var target_kmh := clampf(sqrt(1.5 * 9.81 / maxf(max_curv, 0.0001)) * 3.6, 60.0, 360.0)
 	if car.speed_kmh > target_kmh + 5.0:
 		_press(&"accelerate", 0.0)

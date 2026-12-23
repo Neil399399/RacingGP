@@ -186,7 +186,7 @@ func _setup_race() -> void:
 func _place_on_grid() -> void:
 	if director == null:
 		var slot := track.grid_slot(grid_position)
-		car.teleport(track.transform_at_progress(slot.x, slot.y, 0.05))
+		car.teleport(track.geometry.transform_at_progress(slot.x, slot.y, 0.05))
 	camera.snap()
 
 
@@ -396,7 +396,8 @@ func _reset_car() -> void:
 	if director:
 		director.rescue(director.player)  # 避開其他車
 	else:
-		car.teleport(track.reset_transform_near(car.global_position))
+		# 計時器一路跟著車，知道車在哪一段；只看位置找最近的賽道，會落到旁邊的對向路段（巴庫）
+		car.teleport(track.geometry.transform_at_progress(timer.progress, 0.0, 0.4))
 	camera.snap()
 	timer.invalidate_lap()
 	hud.toast(I18n.t("Car reset (lap invalidated)"))

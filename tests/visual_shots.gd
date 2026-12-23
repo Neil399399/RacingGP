@@ -30,7 +30,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(a[0])
 	for i in range(3, a.size()):
 		var s := a[i].split(":")
-		_progress = float(s[1]) * race.track.length
+		_progress = float(s[1]) * race.track.geometry.length
 		_speed = float(s[2]) / 3.6
 		race.car.speed_kmh = float(s[2])
 		race.car.forward_speed = _speed
@@ -57,4 +57,4 @@ func _physics_process(delta: float) -> void:
 
 
 func _place() -> void:
-	race.car.global_transform = race.track.transform_at_progress(_progress, 0.0, 0.05)
+	race.car.global_transform = race.track.geometry.transform_at_progress(_progress, 0.0, 0.05)

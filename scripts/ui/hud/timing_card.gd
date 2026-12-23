@@ -62,7 +62,6 @@ func _draw() -> void:
 	# 分段方塊
 	var gap := 10.0
 	var tw := (W - 52.0 - gap * 2.0) / 3.0
-	var L := timer.track.length if timer.track else 1.0
 	for i in 3:
 		var r := Rect2(26 + i * (tw + gap), 152, tw, 58)
 		UiStyle.draw_round_rect(self, r, UiStyle.PANEL_INNER, 10)
@@ -76,7 +75,7 @@ func _draw() -> void:
 			label_col = c
 			draw_string(mono, r.position + Vector2(r.size.x - 10 - (r.size.x - 40), 44), "%.3f" % timer.sector_times[i], HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 40, 17, c)
 		elif running and i == timer.current_sector:
-			var frac := clampf((timer.progress - L * i / 3.0) / (L / 3.0), 0.0, 1.0)
+			var frac := timer.track.geometry.sector_fraction(i, timer.progress)
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)), UiStyle.TEXT)
 			label_col = UiStyle.TEXT
 			draw_string(mono, r.position + Vector2(r.size.x - 10 - (r.size.x - 40), 44), "%.1f" % timer.current_sector_time(), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 40, 17, UiStyle.TEXT_DIM)

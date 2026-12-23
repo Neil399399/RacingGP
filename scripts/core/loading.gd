@@ -129,9 +129,6 @@ func _warmup_and_start() -> void:
 
 	warm.queue_free()
 	_scene = scene
-	var track := scene.get_node_or_null(^"Track") as Track
-	if track:
-		footer.text = I18n.f("%s, %.2f km, %d turns", [def.display_name, track.length / 1000.0, track.corners.size()])
 	_target = 100.0
 	while _shown < 100.0:  # 等賽道整圈填滿才算完成
 		await get_tree().process_frame
@@ -257,7 +254,7 @@ func _build_ui() -> void:
 	footer.offset_right = 1200
 	bg.add_child(footer)
 	if def:
-		footer.text = I18n.f("%s, %.2f km", [def.display_name, def.official_length_m / 1000.0])
+		footer.text = I18n.f("%s, %.2f km, %d turns", [def.display_name, map.geometry.length / 1000.0, map.geometry.corners.size()])
 
 
 ## 2 x 5 的進度燈（依載入進度亮起）。

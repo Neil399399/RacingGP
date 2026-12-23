@@ -35,6 +35,7 @@ const GROUND_MATS := {
 }
 
 var track: Track
+var geo: TrackGeometry
 var def: TrackDefinition
 var rng := RandomNumberGenerator.new()
 
@@ -58,6 +59,7 @@ var _home_ad := -1           ## 本賽道地名的廣告牌編號，-1 = 沒有
 
 func build(p_track: Track, p_def: TrackDefinition) -> void:
 	track = p_track
+	geo = track.geometry
 	def = p_def
 	rng.seed = def.env_seed
 	# 護牆 / 看台 / 維修區：顏色來自頂點色，表面細節來自混凝土 PBR 貼圖
@@ -77,9 +79,9 @@ func build(p_track: Track, p_def: TrackDefinition) -> void:
 		_build_hills()
 	match def.style:
 		TrackDefinition.Style.PARK:
-			_build_trees(false, int(track.length / 1.1))
+			_build_trees(false, int(geo.length / 1.1))
 		TrackDefinition.Style.DESERT:
-			_build_trees(true, int(track.length / 20.0))
+			_build_trees(true, int(geo.length / 20.0))
 		TrackDefinition.Style.CITY:
 			_build_city()
 	if def.night:
@@ -89,7 +91,7 @@ func build(p_track: Track, p_def: TrackDefinition) -> void:
 # ---------------------------------------------------------------- 距離查詢
 
 func _index_centerline() -> void:
-	_samples = track.centerline_2d(3.0)
+	_samples = geo.centerline_2d(3.0)
 	var mn := Vector2(INF, INF)
 	var mx := Vector2(-INF, -INF)
 	for p in _samples:
@@ -122,17 +124,11 @@ func dist_to_track(p: Vector2, limit := 120.0) -> float:
 
 ## 在進度 progress 處的位置 / 前方 / 右方（俯視 2D）、路面中心高度、側傾造成的橫向坡度。
 func _frame2(progress: float) -> Array:
-	var t := track.transform_at_progress(progress)
+	var t := geo.transform_at_progress(progress)
 	var fwd := -t.basis.z
 	var r := t.basis.x
 	var slope := r.y / maxf(Vector2(r.x, r.z).length(), 0.01)
 	return [Vector2(t.origin.x, t.origin.z), Vector2(fwd.x, fwd.z).normalized(), Vector2(r.x, r.z).normalized(), t.origin.y, slope]
-
-
-func _turn_rate(progress: float) -> float:
-	var a: Vector2 = _frame2(progress - 15.0)[1]
-	var b: Vector2 = _frame2(progress + 15.0)[1]
-	return a.angle_to(b) / 30.0  # 帶正負號：>0 右轉（俯視 +Y 為南）
 
 
 # ---------------------------------------------------------------- 地面
@@ -202,11 +198,11 @@ func ground_height(p: Vector2) -> float:
 ## 2. 細網格：賽道附近（到護牆外一點）直接用最近中心線的高度（略低於路面），
 ##    再往外平滑過渡到粗網格。
 func _build_heightmap() -> void:
-	var cl := track.centerline_banked(3.0)
+	var cl := geo.centerline_banked(3.0)
 	var pts: PackedVector3Array = cl[0]
 	var rights: PackedVector2Array = cl[1]
 	var slopes: PackedFloat32Array = cl[2]
-	var edge := track.surface_edge
+	var edge := geo.surface_edge
 	_mean_h = 0.0
 	for p in pts:
 		_mean_h += p.y
@@ -250,11 +246,11 @@ func _build_heightmap() -> void:
 				val[k] += 1.85 * (avg - val[k])
 
 	# --- 賽道附近：最近中心線點的高度（以「蓋章」方式求近似距離場）
-	var band := maxf(track.wall_offset + 2.0, track.road_half_width + track.runoff_width + 16.0)
+	var band := maxf(geo.wall_offset + 2.0, geo.road_half_width + geo.runoff_width + 16.0)
 	var blend := band + 40.0
 	# 路面 / 緩衝區周圍一格內若有「另一段」賽道（髮夾彎、立體交叉），取兩段中較低的高度，
 	# 地形才不會從較低那段的路面冒出來。同一段前後的點不算（否則坡道旁的地形會被壓低成溝）。
-	var zone := track.surface_edge + TERRAIN_STEP * 1.5
+	var zone := geo.surface_edge + TERRAIN_STEP * 1.5
 	var zone2 := zone * zone
 	var n := _hm_w * _hm_d
 	var near_d := PackedFloat32Array()
@@ -408,8 +404,8 @@ enum Barrier { ARMCO, TECPRO, BOARDS }
 func _build_walls() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := ceili(track.length / 1.5)
-	var step := track.length / n
+	var n := ceili(geo.length / 1.5)
+	var step := geo.length / n
 	for side in [-1.0, 1.0]:
 		var prev := _wall_point(0.0, side)
 		for i in range(1, n + 1):
@@ -445,8 +441,8 @@ func _wall_point(o: float, side: float, extra := 0.0, thick := 0.5) -> Dictionar
 	var f: Array = _frame2(o)
 	var off := track.bounds.wall_offset_at(o) + extra
 	var inner: Vector2 = f[0] + f[2] * side * off
-	var y: float = f[3] + clampf(side * off, -track.surface_edge, track.surface_edge) * f[4]
-	if off > track.surface_edge + 0.5:
+	var y: float = f[3] + clampf(side * off, -geo.surface_edge, geo.surface_edge) * f[4]
+	if off > geo.surface_edge + 0.5:
 		# 牆在路面 / 緩衝區之外就立在地形上：兩段高度不同的賽道相鄰時，牆底才不會懸空讓車鑽過去
 		y = ground_height(inner) + TERRAIN_UNDER_ROAD
 	return {
@@ -499,7 +495,7 @@ func _wall_segment(st: SurfaceTool, a: Dictionary, b: Dictionary) -> void:
 
 ## progress 是否在 center ± half 公尺內（環狀）。
 func _within(progress: float, center: float, half: float) -> bool:
-	var d := absf(fposmod(progress - center + track.length * 0.5, track.length) - track.length * 0.5)
+	var d := absf(fposmod(progress - center + geo.length * 0.5, geo.length) - geo.length * 0.5)
 	return d <= half
 
 
@@ -518,16 +514,14 @@ func _barrier_kind(o: float, side: float) -> Barrier:
 ## 彎道外側區段：Vector3(開始進度, 結束進度, 外側 ±1)，出彎側多留一段。
 func _find_corner_zones() -> void:
 	_corner_zones.clear()
-	for c in track.corners:
-		var turn := _turn_rate((c.x + c.y) * 0.5)
-		if turn != 0.0:
-			_corner_zones.append(Vector3(c.x - 10.0, c.y + 40.0, -signf(turn)))
+	for c in geo.corners:
+		_corner_zones.append(Vector3(c.start - 10.0, c.end + 40.0, -c.side))
 
 
 func _build_barriers() -> void:
 	var step := 2.0
 	var h := _wall_height()
-	var n := ceili(track.length / step)
+	var n := ceili(geo.length / step)
 	var concrete := Color(0.74, 0.74, 0.72)
 	var fence_posts: Array[Transform3D] = []
 	var armco_posts: Array[Transform3D] = []
@@ -547,7 +541,7 @@ func _build_barriers() -> void:
 	for side: float in [-1.0, 1.0]:
 		var prev := _wall_point(0.0, side)
 		for i in range(1, n + 1):
-			var o := minf(i * step, track.length)
+			var o := minf(i * step, geo.length)
 			var cur := _wall_point(o, side)
 			var span := _wall_span(prev, cur, side)
 			prev = cur
@@ -707,7 +701,7 @@ func _choose_stand_sites() -> void:
 	# 彎道看台：找曲率最大的幾個彎，放在彎外側
 	for c in _top_corners(7, 250.0):
 		spots.append(Vector2(c.x, -signf(c.y)))
-	var base_off := track.wall_offset + 6.0
+	var base_off := geo.wall_offset + 6.0
 	var half := TracksideKit.STAND_LENGTH * 0.5
 	var depth := TracksideKit.STAND_DEPTH
 	for s in spots:
@@ -718,7 +712,7 @@ func _choose_stand_sites() -> void:
 		var ok := _is_free(pos + back * depth * 0.5, 8.0)
 		for corner: Vector2 in [Vector2(-half, 0), Vector2(half, 0), Vector2(-half, depth), Vector2(half, depth), Vector2(0, depth)]:
 			var q: Vector2 = pos + f[1] * corner.x + back * corner.y
-			ok = ok and dist_to_track(q, track.wall_offset + 3.0) > track.wall_offset + 1.0
+			ok = ok and dist_to_track(q, geo.wall_offset + 3.0) > geo.wall_offset + 1.0
 		if not ok:
 			continue
 		var ground := -INF
@@ -747,7 +741,7 @@ func _cut_terrain(t: Transform3D, area: Rect2) -> void:
 			if _hm[k] <= t.origin.y:
 				continue
 			var p := Vector2(_hm_origin.x + i * TERRAIN_STEP, _hm_origin.y + j * TERRAIN_STEP)
-			if dist_to_track(p, track.wall_offset + 3.0) < track.wall_offset + 2.0:
+			if dist_to_track(p, geo.wall_offset + 3.0) < geo.wall_offset + 2.0:
 				continue
 			var l := inv * Vector3(p.x, t.origin.y, p.y)
 			var dx := maxf(maxf(area.position.x - l.x, l.x - area.end.x), 0.0)
@@ -828,8 +822,8 @@ func _build_pit_building() -> void:
 	var glass := SurfaceTool.new()
 	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	glass.set_smooth_group(-1)
-	var building_off := track.wall_offset + 16.0
-	var lane_off := track.wall_offset + 6.0
+	var building_off := geo.wall_offset + 16.0
+	var lane_off := geo.wall_offset + 6.0
 	var white := Color(0.88, 0.89, 0.9)
 	var teams := [Color(0.05, 0.1, 0.35), Color(0.75, 0.04, 0.05), Color(0.02, 0.55, 0.5), Color(0.55, 0.56, 0.58),
 		Color(0.95, 0.42, 0.02), Color(0.02, 0.3, 0.2), Color(0.1, 0.4, 0.85), Color(0.9, 0.35, 0.6)]
@@ -885,7 +879,7 @@ func _build_paddock_row(st: SurfaceTool, glass: SurfaceTool, f: Array, side: flo
 	var b := _facing(Vector3.ZERO, Vector3(-f[2].x, 0, -f[2].y) * side).basis
 	for row in 2:
 		var p: Vector2 = f[0] + f[2] * side * (building_off + (19.0 if row == 0 else 42.0))
-		if dist_to_track(p, track.wall_offset + 14.0) < track.wall_offset + 12.0:
+		if dist_to_track(p, geo.wall_offset + 14.0) < geo.wall_offset + 12.0:
 			continue
 		var o := Vector3(p.x, _footing(p, 7.0), p.y)
 		if row == 0:
@@ -921,8 +915,8 @@ func _top_corners(count: int, min_gap: float) -> Array[Vector2]:
 	var cand: Array[Vector2] = []
 	var step := 10.0
 	var o := 0.0
-	while o < track.length:
-		cand.append(Vector2(o, _turn_rate(o)))
+	while o < geo.length:
+		cand.append(Vector2(o, geo.curvature_at(o, 15.0)))
 		o += step
 	cand.sort_custom(func(a, b): return absf(a.y) > absf(b.y))
 	var out: Array[Vector2] = []
@@ -930,7 +924,7 @@ func _top_corners(count: int, min_gap: float) -> Array[Vector2]:
 		var ok := true
 		for p in out:
 			var d := absf(c.x - p.x)
-			if minf(d, track.length - d) < min_gap:
+			if minf(d, geo.length - d) < min_gap:
 				ok = false
 				break
 		if ok:
@@ -952,32 +946,29 @@ func _build_trackside_signs() -> void:
 	ads.set_smooth_group(-1)
 	var grey := Color(0.4, 0.42, 0.44)
 	var any := false
-	for i in track.corners.size():
-		var c := track.corners[i]
-		var turn := _turn_rate((c.x + c.y) * 0.5)
-		if turn == 0.0:
-			continue
-		var outer := -signf(turn)
-		var prev_end := track.corners[i - 1].y - (track.length if i == 0 else 0.0)
+	for i in geo.corners.size():
+		var c := geo.corners[i]
+		var outer := -c.side
+		var prev_end := geo.corners[i - 1].end - (geo.length if i == 0 else 0.0)
 		# 前面有夠長的直線才需要距離牌；放在彎外側的牆頂，面向來車
-		if c.x - prev_end > 220.0:
+		if c.start - prev_end > 220.0:
 			for k in 3:
-				var w := _wall_point(c.x - (150.0 - k * 50.0), outer, 0.2, 0.0)
+				var w := _wall_point(c.start - (150.0 - k * 50.0), outer, 0.2, 0.0)
 				if not w.ok:
 					continue
-				var f: Array = _frame2(c.x - (150.0 - k * 50.0))
+				var f: Array = _frame2(c.start - (150.0 - k * 50.0))
 				var t := _facing(Vector3(w.inner.x, w.y, w.inner.y), Vector3(-f[1].x, 0, -f[1].y))
 				TracksideKit.box_basis(st, t * Vector3(0, 1.2, 0.08), Vector3(0.1, 2.4, 0.08), t.basis, grey)
 				TracksideKit.box_basis(st, t * Vector3(0, 2.2, 0.03), Vector3(1.3, 1.3, 0.06), t.basis, grey)
 				_sign_quad(ads, t, Vector3(0, 2.2, -0.01), Vector2(1.24, 1.24), TracksideKit.sign_uv(k))
 				any = true
-		var mid := (c.x + c.y) * 0.5
+		var mid := c.middle()
 		var size := Vector2(12.8, 1.6)
 		for k in 2:
 			var prog := mid + (k - 0.5) * 15.0
 			var f: Array = _frame2(prog)
-			var p: Vector2 = f[0] + f[2] * outer * (track.wall_offset + 4.0)
-			if def.style == TrackDefinition.Style.CITY or not _is_free(p, 7.0) or dist_to_track(p, track.wall_offset + 5.0) < track.wall_offset + 3.0:
+			var p: Vector2 = f[0] + f[2] * outer * (geo.wall_offset + 4.0)
+			if def.style == TrackDefinition.Style.CITY or not _is_free(p, 7.0) or dist_to_track(p, geo.wall_offset + 5.0) < geo.wall_offset + 3.0:
 				continue
 			var t := _facing(Vector3(p.x, ground_height(p), p.y), Vector3(-f[2].x, 0, -f[2].y) * outer)
 			for x: float in [-5.0, 0.0, 5.0]:
@@ -987,9 +978,9 @@ func _build_trackside_signs() -> void:
 			_occupy(p, 5.0)
 			any = true
 		# 賽會崗亭：彎道入口外側
-		var fm: Array = _frame2(c.x - 15.0)
-		var q: Vector2 = fm[0] + fm[2] * outer * (track.wall_offset + 2.6)
-		if def.style != TrackDefinition.Style.CITY and _is_free(q, 2.0) and dist_to_track(q, track.wall_offset + 4.0) > track.wall_offset + 1.5:
+		var fm: Array = _frame2(c.start - 15.0)
+		var q: Vector2 = fm[0] + fm[2] * outer * (geo.wall_offset + 2.6)
+		if def.style != TrackDefinition.Style.CITY and _is_free(q, 2.0) and dist_to_track(q, geo.wall_offset + 4.0) > geo.wall_offset + 1.5:
 			var t := _facing(Vector3(q.x, ground_height(q), q.y), Vector3(-fm[2].x, 0, -fm[2].y) * outer)
 			var orange := Color(0.95, 0.35, 0.02)
 			TracksideKit.box_basis(st, t * Vector3(0, 0.3, 0), Vector3(2.4, 1.6, 2.0), t.basis, orange)
@@ -1019,14 +1010,14 @@ func _sign_quad(st: SurfaceTool, t: Transform3D, c: Vector3, size: Vector2, uv: 
 ## 橫跨賽道的廣告橋：放在最長的兩段直線中間（起終點有門架，避開）。
 func _build_ad_bridges(st: SurfaceTool, ads: SurfaceTool) -> bool:
 	var gaps: Array[Vector2] = []  # (長度, 中點)
-	for i in track.corners.size():
-		var a := track.corners[i - 1].y - (track.length if i == 0 else 0.0)
-		var b := track.corners[i].x
+	for i in geo.corners.size():
+		var a := geo.corners[i - 1].end - (geo.length if i == 0 else 0.0)
+		var b := geo.corners[i].start
 		if not _within((a + b) * 0.5, 0.0, 250.0):
 			gaps.append(Vector2(b - a, (a + b) * 0.5))
 	gaps.sort_custom(func(p, q): return p.x > q.x)
 	var built := 0
-	var reach := track.wall_offset + 1.2
+	var reach := geo.wall_offset + 1.2
 	for g in gaps:
 		if built >= 2 or g.x < 180.0:
 			break
@@ -1071,7 +1062,7 @@ func _build_flags() -> void:
 	var side := -_pit_side()
 	for k in 22:
 		var f: Array = _frame2(-150.0 + k * 13.0)
-		var off := track.wall_offset + 3.2
+		var off := geo.wall_offset + 3.2
 		var p: Vector2 = f[0] + f[2] * side * off
 		if dist_to_track(p, off + 2.0) < off - 0.5:
 			continue
@@ -1094,7 +1085,7 @@ func _build_trees(palm: bool, count: int) -> void:
 	var bark := TracksideKit.bark_material()
 	var leaves := TracksideKit.leaf_material()
 	var core := TracksideKit.plain_material()
-	var min_off := track.wall_offset + 7.0
+	var min_off := geo.wall_offset + 7.0
 	var kinds := {}  # Plant -> Array[Transform3D]
 	var clump := FastNoiseLite.new()
 	clump.seed = def.env_seed
@@ -1104,7 +1095,7 @@ func _build_trees(palm: bool, count: int) -> void:
 	var tries := count * 4
 	while placed < count and tries > 0:
 		tries -= 1
-		var f: Array = _frame2(rng.randf() * track.length)
+		var f: Array = _frame2(rng.randf() * geo.length)
 		var side := -1.0 if rng.randf() < 0.5 else 1.0
 		var off := min_off + pow(rng.randf(), 1.5) * 150.0
 		var pos: Vector2 = f[0] + f[2] * side * off
@@ -1131,10 +1122,10 @@ func _build_trees(palm: bool, count: int) -> void:
 		_multimesh_chunks("TreesFar%d" % kind, TracksideKit.tree_far_mesh(kind, core, leaves, def.env_seed + kind), kinds[kind], [], false, TREE_CHUNK, TREE_LOD, 0.0)
 	# 護牆外的灌木
 	var shrubs: Array[Transform3D] = []
-	for k in int(track.length / (18.0 if palm else 6.0)):
-		var f: Array = _frame2(rng.randf() * track.length)
-		var pos: Vector2 = f[0] + f[2] * (-1.0 if rng.randf() < 0.5 else 1.0) * (track.wall_offset + rng.randf_range(2.5, 30.0))
-		if _is_free(pos, 1.0) and dist_to_track(pos, track.wall_offset + 3.0) > track.wall_offset + 2.0:
+	for k in int(geo.length / (18.0 if palm else 6.0)):
+		var f: Array = _frame2(rng.randf() * geo.length)
+		var pos: Vector2 = f[0] + f[2] * (-1.0 if rng.randf() < 0.5 else 1.0) * (geo.wall_offset + rng.randf_range(2.5, 30.0))
+		if _is_free(pos, 1.0) and dist_to_track(pos, geo.wall_offset + 3.0) > geo.wall_offset + 2.0:
 			shrubs.append(_plant(pos, rng.randf_range(0.7, 1.7)))
 	_multimesh_chunks("Shrubs", TracksideKit.tree_mesh(TracksideKit.Plant.SHRUB, bark, leaves, 5), shrubs, [], false, TREE_CHUNK, 0.0, 260.0)
 
@@ -1192,9 +1183,9 @@ func _build_city() -> void:
 	var colors: Array[Color] = []
 	# 外牆色：米白、砂岩、灰、磚紅、淡黃
 	var walls := [Color(0.72, 0.69, 0.62), Color(0.62, 0.5, 0.38), Color(0.5, 0.52, 0.54), Color(0.45, 0.24, 0.18), Color(0.74, 0.62, 0.4)]
-	var base_off := track.wall_offset + 4.0
+	var base_off := geo.wall_offset + 4.0
 	var o := 0.0
-	while o < track.length:
+	while o < geo.length:
 		for side in [-1.0, 1.0]:
 			for row in 2:
 				var w := rng.randf_range(10.0, 26.0)
@@ -1240,10 +1231,10 @@ func _build_lights() -> void:
 	head.material = glow
 	var poles: Array[Transform3D] = []
 	var heads: Array[Transform3D] = []
-	var off := track.wall_offset + 1.0
+	var off := geo.wall_offset + 1.0
 	var o := 0.0
 	var side := 1.0
-	while o < track.length:
+	while o < geo.length:
 		var f: Array = _frame2(o)
 		var pos: Vector2 = f[0] + f[2] * side * off
 		if dist_to_track(pos, off + 2.0) >= off - 0.5:
