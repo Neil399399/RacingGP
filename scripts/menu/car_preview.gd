@@ -12,6 +12,9 @@ extends SubViewportContainer
 ## 展示台旋轉速度（度 / 秒）
 @export var spin_speed_degrees := 24.0
 
+## > 0：鏡頭拉近到這個寬度（公尺）剛好填滿，車子不受展示框高矮影響；0 = 固定視角
+@export var fit_width := 0.0
+
 const RESUME_DELAY := 2.5
 
 var viewport: SubViewport
@@ -117,6 +120,16 @@ func _build_stage() -> void:
 	camera.position = Vector3(0, 3.2, 10.0)
 	viewport.add_child(camera)
 	camera.look_at(Vector3(0, 0.5, 0))
+	resized.connect(_fit_camera)
+	_fit_camera()
+
+
+func _fit_camera() -> void:
+	if fit_width <= 0.0 or size.x < 1.0 or size.y < 1.0:
+		return
+	# 車頭朝鏡頭時最高，至少看得到 2.95 公尺，框很扁時車鼻和尾翼才不會被切掉
+	var height := maxf(fit_width * size.y / size.x, 2.95)
+	camera.fov = rad_to_deg(2.0 * atan(height * 0.5 / camera.position.length()))
 
 
 ## 顯示這台車。沒有外部模型時顯示提示文字。
