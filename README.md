@@ -12,13 +12,14 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 
 - **Race up to 19 AI drivers** over a set number of laps, or practise alone
 - **Career mode:** a championship of 8 or 22 races against the same rivals, with F1 points
+- **Split screen (test version):** 2 to 4 players on one device, one gamepad each
 - **24 real circuits** of the 2026 calendar at real scale, with elevation and banking, plus a test circuit
-- **Four 2026 cars** and three tyre compounds with temperature and wear, in RWD or AWD
+- **Five 2026 cars** with pace gaps modelled on the real season, and three tyre compounds with temperature and wear, in RWD or AWD
 - **Keyboard, gamepad, steering wheel and iPad touch** controls, with remappable gamepad buttons
 - **Chase, cockpit and T-cam** views, a live braking line, sector times and saved lap records
 - **English and Traditional Chinese**
 
-It is a prototype: there is no multiplayer, and races have no pit stops or flags yet.
+It is a prototype: there is no online multiplayer, and races have no pit stops or flags yet.
 
 ## Download
 
@@ -43,7 +44,7 @@ The builds are not signed by a paid developer account, so Windows and macOS show
 
 ## Home menu and background video
 
-The game opens on a home menu (start race, career, controllers, language, quit). Its background is a looping video:
+The game opens on a home menu (start race, career, split screen, controllers, language, quit). Its background is a looping video:
 put an **Ogg Theora** file at `assets/video/menu_background.ogv` and it is picked up automatically, no code
 changes needed. Until that file exists, the menu crossfades between in-game stills from `assets/menu/`.
 
@@ -106,6 +107,15 @@ Home menu → **Career** runs a drivers' championship. The season is saved in `u
 - **Points:** 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 for the top ten. Level on points, the driver with more wins is ahead, then more second places, and so on.
 - **Saving:** a result counts as soon as you cross the line, and the race cannot be repeated. Restarting or leaving before that does not count.
 - `scripts/career/career.gd` holds the season and its rules; points are always worked out from the finishing orders.
+
+## Split screen (test version)
+
+Home menu → **Split screen (test)** puts 2 to 4 players in one race on the same screen. It is a trial to find out how well an iPad runs four views.
+
+- **Joining:** after picking a circuit, each player presses A on their own gamepad, chooses a car (←→) and tyres (↑↓), and presses A again when ready. LB / RB changes the number of laps for everyone. The race starts 3 seconds after everyone is ready.
+- **Racing:** there are always four cars, and AI drives any without a player. If a gamepad disconnects, AI takes over until it is back. Pause stops the race for everyone; reset only affects your own car.
+- **Performance:** buttons at the top change the number of views, 3D resolution, anti-aliasing, shadows and view distance during the race, and the frame rate is shown.
+- Lap times from split screen are not saved as personal records.
 
 ## Cars & tyres
 
@@ -299,7 +309,7 @@ scripts/
              car_model.gd      turns a glTF into a car: fits it, splits the wheels out, skins the tyres; shared by the race and the setup turntable
              car_materials.gd  the material names a car model needs
              car_model_loader.gd (puts a car_model on the race car), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
-             bounds_guard.gd   keeps a car inside the circuit if a wall ever fails to stop it
+             bounds_guard.gd   keeps a car inside the circuit if a wall ever fails to stop it, and its corners out of the wall
              engine_audio.gd   engine, turbo and gearshift sounds
   track/     track_geometry.gd  pure calculation from a TrackDefinition, no scene needed: length, position / direction / banking at any distance, curvature, turns, sectors, racing line, nearest position
              track.gd         generated road / run-off meshes, kerbs, start line, grid
@@ -315,8 +325,9 @@ scripts/
              stepper_row.gd (a setting with ◀ ▶), player_name_row.gd, career_calendar.gd, career_standings.gd
              pause_menu.gd, controller_setup.gd (F3), gamepad_bindings_panel.gd, touch_controls.gd (iPad)
   menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd, race_setup.gd, career_setup.gd (new season), career_hub.gd (next race and standings)
+  split/     split_seats.gd (players join and pick cars), split_race.gd (the race and its views), split_seat.gd, pad_driver.gd
   resources/ custom Resource classes: car_definition.gd, car_setup.gd, tyre_compound.gd, race_settings.gd, rival_model.gd, track_definition.gd, input_settings.gd, gamepad_bindings.gd, wheel_profile.gd …
-resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/, shaders/
+resources/   tracks/*.tres (circuits), cars/ (cars, their setups and the garage catalog), input/input_settings.tres, materials/, shaders/
 assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds)
 tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py, bake_rival_cars.gd (lighter car models for AI drivers)
 ui/          hud.tscn, fonts/
@@ -346,7 +357,7 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 - Surface detection: the collider's `surface` metadata (asphalt / kerb / runoff / grass) sets grip, rolling resistance and a speed cap (about 140 km/h on grass).
 - Downforce and drag scale with v²; front / rear downforce split is adjustable.
 - `drag_coef` and rolling resistance are the only things that limit top speed: the car body replaces Godot's default linear damping (0.1) with 0, otherwise it acts as hidden extra drag and costs about 80 km/h.
-- All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` (Red Bull RB22) and one setup per car.
+- All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` for the Red Bull RB22 and `<car id>_setup.tres` for the others. After changing one, run `tests/car_pace_check.tscn` to see how the gaps between the cars moved.
 
 **Track**: `TrackGeometry` answers every question about a circuit's shape from its `TrackDefinition` alone. The race, the AI, the HUD, the 3D circuit model and the tests all ask it (`track.geometry` in a race), so nothing else should work out curvature, turns or sectors again. To find where a car is, pass its last known distance to `progress_near()`: searching the whole lap can land on another section that runs close by (Baku) or crosses over (Suzuka). The centreline is smoothed with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left). `track.gd` turns the geometry into a scene; it is a `@tool` script, so the track is visible in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. The road and run-off are generated meshes with matching collision that follow the elevation and banking. The barriers have no gaps, and their collision is taller than what you see (12 m), because cars take off over crests at full speed. Where Suzuka crosses over itself, the upper road has its own barriers.
 
@@ -379,6 +390,7 @@ godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 60 rwd grass    
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
 godot --headless res://tests/tyre_skin_check.tscn   # every car wears the chosen compound's sidewall texture
 godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out: top speed, 0-200, braking distance
+godot --headless --fixed-fps 120 res://tests/car_pace_check.tscn   # the same AI driver laps in every car; the gaps must stay close to the real 2026 season (optional: circuit ids, comma separated)
 godot --headless --fixed-fps 120 res://tests/ai_race_test.tscn -- it-1922 9 2 1   # full AI race: circuit, AI drivers, laps, difficulty 0-3 (optional: time limit, seed)
 godot --headless res://tests/race_setup_check.tscn   # race settings: every option, saving, menu flow, grid, finish and results
 godot --headless --fixed-fps 120 res://tests/career_check.tscn   # career: points, tie-breaks, saving, new season, a race and its result, champion
