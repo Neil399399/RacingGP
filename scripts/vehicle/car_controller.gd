@@ -75,8 +75,11 @@ const TYRE_COOL_H1 := 0.9
 ## 後胎較寬（F1 約 405 mm 對前胎 305 mm）：熱容與散熱面積都較大
 const TYRE_REAR_SIZE := 1.35
 ## 磨耗：每焦耳滑動能量的磨耗量（1.0 = 完全磨光）。
-## 依自動駕駛校準：中性胎約每公里 0.6%，約 115 km 後進入衰退斷崖。
-const TYRE_WEAR_PER_J := 8.0e-8
+## 依自動駕駛校準（RWD、中性胎的後輪）：蒙札與鈴鹿約每公里 0.6%，約 115 km 後進入衰退斷崖。
+## 改動車速、抓地力或胎溫後要重新校準，見 tests/tyre_wear_check。
+const TYRE_WEAR_PER_J := 4.0e-8
+## 過熱多少 °C（超出工作範圍的部分）時磨耗加倍；加倍就是上限
+const TYRE_HOT_WEAR_RANGE := 20.0
 
 var tyre_smoke: Array[GPUParticles3D] = []
 var _wheels: Array[Wheel] = []
@@ -563,7 +566,7 @@ func _update_tyre_thermal(w: Wheel, slip_power: float, roll_power: float, speed:
 	var size := 1.0 if w.is_front else TYRE_REAR_SIZE
 	var cool := (TYRE_COOL_H0 + TYRE_COOL_H1 * speed) * size * (w.temp_c - ambient_temp_c)
 	w.temp_c += (heat - cool) / (TYRE_HEAT_CAPACITY * size) * delta
-	var hot := minf(2.0, maxf(0.0, w.temp_c - (tyre.optimal_temp_c + tyre.temp_window_c)) / 10.0)
+	var hot := clampf((w.temp_c - (tyre.optimal_temp_c + tyre.temp_window_c)) / TYRE_HOT_WEAR_RANGE, 0.0, 1.0)
 	var cold := maxf(0.0, (tyre.optimal_temp_c - tyre.temp_window_c) - w.temp_c) / 40.0
 	w.wear = minf(1.0, w.wear + slip_power * delta * TYRE_WEAR_PER_J * tyre.wear_rate * (1.0 + hot + cold))
 	w.grip_factor = tyre_grip_factor(w.temp_c, w.wear)
