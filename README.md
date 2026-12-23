@@ -331,10 +331,21 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 
 ## Headless tests
 
+Run all of them, 4 at a time (about 12 minutes; needs Python 3, and `xvfb-run` on a Linux machine without a display):
+
 ```bash
 godot --headless --import
+python3 tests/run_all.py --godot path/to/godot              # everything
+python3 tests/run_all.py --godot path/to/godot pause_menu   # only the runs whose name contains this
+```
+
+Every check exits with a code other than 0 when something is wrong. `run_all.py` gives each run an empty `user://` folder, so your settings, wheel calibration and lap records stay untouched. GitHub runs the same script on every pull request that changes more than documents (`.github/workflows/checks.yml`). A new `tests/*_check.gd` or `*_test.gd` is picked up automatically.
+
+One at a time:
+
+```bash
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922   # circuit id; exits after one lap
-godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 30 rwd grass      # top speed on grass
+godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 60 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
 godot --headless -s res://tests/tyre_skin_check.gd   # every car wears the chosen compound's sidewall texture
 godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out: top speed, 0-200, braking distance
@@ -363,7 +374,7 @@ This one needs a real renderer, because the headless one does not keep object po
 xvfb-run godot --rendering-driver opengl3 --rendering-method gl_compatibility res://tests/trackside_check.tscn   # nothing placed on the road
 ```
 
-On 4.8 the autopilot completes a valid timed lap on all 25 circuits.
+On 4.8 the autopilot completes a valid timed lap on all 25 circuits; `smoke_test` fails when it does not.
 
 ## Credits
 

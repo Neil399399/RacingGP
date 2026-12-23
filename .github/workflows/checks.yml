@@ -1,0 +1,86 @@
+name: Checks
+
+# Runs every check in tests/ (see tests/run_all.py), split over a few Linux runners.
+# - Pull requests: always, except when only documents change.
+# - Pushes to master: only when no pull request run has already passed for them.
+# - Release tags: again, like the builds.
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+env:
+  GODOT_RELEASE: "4.8-stable"
+
+jobs:
+  already-built:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/already-built.yml
+    with:
+      workflow: checks.yml
+
+  checks:
+    needs: already-built
+    if: ${{ !cancelled() && needs.already-built.outputs.built != 'true' }}
+    # A newer push to the same pull request replaces the older run. Set on the job, so that a merge
+    # that needs no checks does not cancel one that does.
+    concurrency:
+      group: checks-${{ github.ref }}-${{ matrix.shard }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install a virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri
+
+      - name: Download Godot ${{ env.GODOT_RELEASE }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_RELEASE}_linux.x86_64" >> "$GITHUB_ENV"
+
+      # The shared copy comes from import-cache.yml on master.
+      - name: Restore imported assets
+        id: import-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot/imported
+          key: imported-${{ env.GODOT_RELEASE }}-${{ hashFiles('assets/**', 'resources/**', 'ui/**', 'icon.svg', '**/*.import', 'project.godot') }}
+          restore-keys: imported-${{ env.GODOT_RELEASE }}-
+          enableCrossOsArchive: true
+
+      - name: Import project
+        run: '"$GODOT" --headless --import'
+
+      # Lets the next push to this pull request skip the import. The runners make the same files, so one saves.
+      - name: Save imported assets
+        if: matrix.shard == 1 && steps.import-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .godot/imported
+          key: ${{ steps.import-cache.outputs.cache-primary-key }}
+          enableCrossOsArchive: true
+
+      - name: Run checks
+        run: python3 tests/run_all.py --shard "${{ matrix.shard }}/${{ strategy.job-total }}"
