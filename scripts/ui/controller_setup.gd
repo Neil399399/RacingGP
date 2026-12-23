@@ -49,6 +49,7 @@ var _candidate_val := 0.0
 var _stable_t := 0.0
 var _pedal_idx := 0
 var _button_idx := 0
+var _previous_focus: Control  ## 打開前有焦點的控制項
 
 
 func _ready() -> void:
@@ -61,11 +62,15 @@ func _ready() -> void:
 	I18n.changed.connect(_on_lang_changed)
 	InputSetup.joypads_changed.connect(_refresh_texts)
 	InputSetup.device_changed.connect(_on_device_changed)
+	_previous_focus = get_viewport().gui_get_focus_owner()
 	_calibrate_button.grab_focus()
 
 
 func close() -> void:
 	get_tree().paused = _was_paused
+	# 還給原本的畫面，不然關掉後沒有東西有焦點，手把和方向鍵都選不動
+	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
+		_previous_focus.grab_focus()
 	queue_free()
 
 
