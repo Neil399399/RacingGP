@@ -55,6 +55,7 @@ const ZH := {
 	"High downforce: quick in corners, slower on straights": "高下壓力：過彎快、直線較慢",
 	"Low drag: highest top speed, nervous in fast corners": "低風阻：極速最高、高速彎較不穩",
 	"Strongest power unit: brutal exits, easy to spin": "動力最強：出彎猛烈、容易甩尾",
+	"Planted rear: best traction, forgiving on the limit": "車尾最穩：牽引力最好、極限邊緣容易救",
 	# Race settings
 	"RACE SETTINGS": "比賽設定",
 	"OPPONENTS": "AI 車手",

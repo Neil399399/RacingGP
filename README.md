@@ -104,6 +104,7 @@ Before every race the pre-race setup screen lets you pick a car and a tyre compo
 | Ferrari SF-26 | 306 / 291 km/h | High downforce: quicker in corners, slower on straights |
 | Mercedes W17 | 343 / 327 km/h | Low drag: highest top speed, less grip in fast corners |
 | Audi R26 | 339 / 324 km/h | Most power: strongest exits, easiest to spin |
+| McLaren MCL40 | 317 / 302 km/h | Planted rear: best rear-wheel-drive traction, forgiving on the limit |
 
 The performance differences are game balance, not data from the real teams. Top speeds are measured in game on medium tyres. The 3D models are by Dave Love (CC BY 4.0, see [Credits](#credits)); [assets/cars/README.md](assets/cars/README.md) explains how to add another car.
 
@@ -399,7 +400,7 @@ Full list with links: [CREDITS.md](CREDITS.md) and [assets/CREDITS-environment.m
 
 | What | Source | Licence |
 | --- | --- | --- |
-| Car models (RB22, SF-26, W17, R26) | Dave Love, Sketchfab | CC BY 4.0 |
+| Car models (RB22, SF-26, W17, R26, MCL40) | Dave Love, Sketchfab | CC BY 4.0 |
 | Tyre sidewall textures | zordew, Sketchfab | CC BY 4.0 |
 | Circuit centrelines | bacinger/f1-circuits | MIT |
 | Elevation data | AWS Terrain Tiles | Public DEM data |
