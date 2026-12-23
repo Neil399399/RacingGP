@@ -13,6 +13,8 @@ var drivetrain: CarSetup.Drivetrain = CarSetup.Drivetrain.RWD
 var race_settings := RaceSettings.practice()
 ## 首頁選了分割畫面：選完賽道直接進 split_race.tscn
 var split_screen := false
+## 分割畫面入座的人，順序 = P1 ~ P4；空位是 null。空陣列 = 沒經過入座頁
+var split_players: Array[SplitPlayer] = []
 
 
 func get_catalog() -> TrackCatalog:

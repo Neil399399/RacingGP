@@ -91,6 +91,7 @@ func _on_pressed(id: StringName) -> void:
 	match id:
 		&"start", &"split":
 			GameState.split_screen = id == &"split"
+			GameState.split_players.clear()
 			get_tree().change_scene_to_file(TRACK_SELECT_SCENE)
 		&"controllers":
 			InputSetup.open_controller_setup()

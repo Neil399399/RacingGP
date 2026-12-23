@@ -2,6 +2,7 @@ class_name SplitRace
 extends Node3D
 ## 分割畫面試驗版：四台車、2 到 4 個畫面、一人一支手把。
 ## 目的是在 iPad 上看四個畫面跑不跑得動，所以畫質可以在比賽中直接切換，並顯示幀率。
+## 誰坐哪一格、開什麼車由玩家入座頁（SplitSeats）決定，放在 GameState.split_players。
 ## 車子、名次與 AI 都沿用 RaceDirector；沒有人開的車由 AI 開，不接手把也能測效能。
 
 const SCENE := "res://scenes/split_race.tscn"
@@ -26,6 +27,9 @@ var shadows := true
 var distance_index := 0
 var started := false
 
+## 開賽時接著、但沒有入座的手把；不會搶別人斷線的位置，重新連線才算加入
+var _idle_pads := []
+
 var _ui := CanvasLayer.new()
 var _grid := Control.new()
 var _stats := UiStyle.label("", UiStyle.mono(), 18)
@@ -48,6 +52,7 @@ func _ready() -> void:
 		track.speed_line.visible = false  # 只能依一台車的車速變色
 	_setup_cars()
 	_build_ui()
+	_seat_players()
 	_assign_pads()
 	_apply_options()
 	InputSetup.joypads_changed.connect(_assign_pads)
@@ -67,6 +72,7 @@ func _setup_cars() -> void:
 	director = RaceDirector.new()
 	director.name = "RaceDirector"
 	director.process_mode = Node.PROCESS_MODE_PAUSABLE
+	director.lineup = _lineup()
 	add_child(director)
 	director.setup(track, null, settings, -1, self)
 	for e in director.entries:
@@ -88,24 +94,62 @@ func begin() -> void:
 	_center.text = ""
 
 
+## 每格的車：入座的人用自己選的，空位給 AI 開還沒有人選的車。
+func _lineup() -> Array[SplitPlayer]:
+	var out: Array[SplitPlayer] = []
+	var players := GameState.split_players
+	if players.is_empty():
+		return out
+	var garage := GameState.get_garage()
+	var spare := garage.cars.filter(func(c: CarDefinition) -> bool:
+		return not players.any(func(p: SplitPlayer) -> bool: return p != null and p.car == c))
+	for p in players:
+		if p == null:
+			p = SplitPlayer.new()
+			p.car = spare.pop_front() if not spare.is_empty() else garage.cars.pick_random()
+			p.tyre = GameState.get_selected_tyre()
+		out.append(p)
+	return out
+
+
 # ---------------------------------------------------------------- 手把
+
+## 依入座頁的結果發手把，畫面數 = 最後一位玩家的位置（至少 2 個）。
+func _seat_players() -> void:
+	var players := GameState.split_players
+	if players.is_empty():
+		return
+	var last := 0
+	for i in players.size():
+		if players[i]:
+			seats[i].give_to(players[i].device)
+			last = i + 1
+	if last == 0:
+		return
+	screens = maxi(last, 2)
+	_idle_pads = InputSetup.gamepads().filter(func(d: int) -> bool:
+		return not players.any(func(p: SplitPlayer) -> bool: return p != null and p.device == d))
+
 
 ## 一人一支：已經在開的手把不動，新接上的手把給第一個空位。
 func _assign_pads() -> void:
 	var pads := InputSetup.gamepads()
+	_idle_pads = _idle_pads.filter(func(d: int) -> bool: return d in pads)
 	for i in seats.size():
 		if seats[i].pad() >= 0 and (not seats[i].pad() in pads or i >= screens):
 			seats[i].give_to(-1)
 	var used := seats.map(func(s: SplitSeat) -> int: return s.pad())
 	for device: int in pads:
-		if device in used:
+		if device in used or device in _idle_pads:
 			continue
-		# 剛斷線的位置優先，重新連上的人才會回到自己的車
 		var free := seats.slice(0, screens).filter(func(s: SplitSeat) -> bool: return s.pad() < 0)
-		if free.is_empty():
-			return
+		# 原本就坐這裡的優先，再來是剛斷線的位置（重新連線後編號可能不同），最後才是空位
+		var own := free.filter(func(s: SplitSeat) -> bool: return s.last_pad == device)
 		var dropped := free.filter(func(s: SplitSeat) -> bool: return s.lost)
-		(free[0] if dropped.is_empty() else dropped[0]).give_to(device)
+		for choice: Array in [own, dropped, free]:
+			if not choice.is_empty():
+				(choice[0] as SplitSeat).give_to(device)
+				break
 
 
 # ---------------------------------------------------------------- 畫面

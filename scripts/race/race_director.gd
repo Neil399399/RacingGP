@@ -31,6 +31,8 @@ var line: RaceLine
 var entries: Array[RaceEntry] = []   ## 固定順序（發車格順序）
 var order: Array[RaceEntry] = []     ## 依名次排序
 var player: RaceEntry
+## 指定發車格上的 AI 車要用的車款與輪胎（分割畫面用）；沒有指定的隨機
+var lineup: Array[SplitPlayer] = []
 var running := false
 var time := 0.0
 ## 已有人跑完設定的圈數：其他車下一次過線就完賽
@@ -99,6 +101,9 @@ func _pick_tyre(tyres: Array[TyreCompound]) -> TyreCompound:
 
 
 func _spawn(e: RaceEntry, parent: Node) -> CarController:
+	if entries.size() < lineup.size():
+		e.car_def = lineup[entries.size()].car
+		e.tyre = lineup[entries.size()].tyre
 	var car := (load("res://scenes/car/f1_car.tscn") as PackedScene).instantiate() as CarController
 	car.name = "Rival%d" % entries.size()
 	# 對手車不需要玩家那套多層引擎聲與方塊車身

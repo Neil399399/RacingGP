@@ -3,7 +3,6 @@ extends Control
 ## 鍵盤 / 手把：上下選擇，Enter / A 進入賽前設定（選車、輪胎、驅動方式），Esc / B 回首頁。
 
 const HOME_SCENE := "res://scenes/menu/main_menu.tscn"
-const LOADING_SCENE := "res://scenes/loading.tscn"  ## 分割畫面不選車，直接載入
 const CAR_SELECT_SCENE := "res://scenes/menu/car_select.tscn"
 
 @onready var list: ItemList = %TrackList
@@ -144,7 +143,7 @@ func _start() -> void:
 	if sel.is_empty():
 		return
 	GameState.selected_track = _tracks[sel[0]]
-	get_tree().change_scene_to_file(LOADING_SCENE if GameState.split_screen else CAR_SELECT_SCENE)
+	get_tree().change_scene_to_file(SplitSeats.SCENE if GameState.split_screen else CAR_SELECT_SCENE)
 
 
 func _back() -> void:

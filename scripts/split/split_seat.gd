@@ -15,6 +15,8 @@ var camera := RaceCamera.new()
 var driver: PadDriver
 ## 曾經接上過手把（提示要寫「斷線」而不是「請接上」）
 var lost := false
+## 上一支手把的編號，切換畫面數之後才能回到自己的車
+var last_pad := -1
 
 var _ai: AiDriver
 var _picture := TextureRect.new()
@@ -60,6 +62,7 @@ func give_to(device: int) -> void:
 		entry.ai = _ai
 		entry.car.driver = _ai
 		return
+	last_pad = device
 	driver = PadDriver.new(device)
 	entry.ai = null
 	entry.car.driver = driver
@@ -96,13 +99,14 @@ func status() -> String:
 
 func _draw_overlay() -> void:
 	var o := _overlay
+	var color: Color = SplitPlayer.COLORS[number - 1]
 	var w := o.size.x
 	var h := o.size.y
 	# 左上：哪位玩家、哪支手把
 	var text := status()
 	var text_w := minf(UiStyle.body().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, w * 0.5)
 	UiStyle.draw_round_rect(o, Rect2(16, 16, 84 + text_w, 44), UiStyle.PANEL, 14)
-	o.draw_string(UiStyle.display(), Vector2(30, 48), "P%d" % number, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, UiStyle.ACCENT)
+	o.draw_string(UiStyle.display(), Vector2(30, 48), "P%d" % number, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, color)
 	o.draw_string(UiStyle.body(), Vector2(78, 45), text, HORIZONTAL_ALIGNMENT_LEFT, text_w + 1, 18, UiStyle.TEXT if driver else UiStyle.YELLOW)
 	# 右上：名次與圈數
 	UiStyle.draw_round_rect(o, Rect2(w - 156, 16, 140, 70), UiStyle.PANEL, 14)
@@ -112,7 +116,7 @@ func _draw_overlay() -> void:
 	var car := entry.car
 	var box := Rect2(w * 0.5 - 170, h - 92, 340, 76)
 	UiStyle.draw_round_rect(o, box, UiStyle.PANEL, 14)
-	o.draw_string(UiStyle.display(), box.position + Vector2(8, 58), HudDash.gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 50, 52, UiStyle.ACCENT)
+	o.draw_string(UiStyle.display(), box.position + Vector2(8, 58), HudDash.gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 50, 52, color)
 	o.draw_string(UiStyle.mono(), box.position + Vector2(56, 52), str(roundi(car.speed_kmh)), HORIZONTAL_ALIGNMENT_RIGHT, 100, 40, UiStyle.TEXT)
 	var at := box.position + Vector2(174, 14)
 	_draw_bar(at, 0.5 + minf(car.command.steer, 0.0) * 0.5, 0.5 + maxf(car.command.steer, 0.0) * 0.5, UiStyle.TEXT)
