@@ -3,13 +3,10 @@ extends Node3D
 ## 駕駛艙視角用的方向盤：把車模裡的方向盤（含螢幕、按鈕、燈）接到同一個樞紐，
 ## 跟著轉向繞轉向柱旋轉，並依方向盤的位置算出車手眼睛的位置。
 ##
-## 先用材質名稱找出方向盤本體的範圍，再把整個落在範圍內的網格一起接過來。
+## 先用材質名稱（CarMaterials）找出方向盤本體的範圍，再把整個落在範圍內的網格一起接過來。
 ## 有些零件跟車身共用材質、合併在同一個網格裡（例如 R26 的方向盤外殼），這種就
 ## 把整塊落在範圍內的相連面切出來。
 
-## 材質名稱含這些字（不分大小寫）就是方向盤本體
-const WHEEL_KEYWORDS: PackedStringArray = ["steeringwheel", "_sw"]
-const LCD_KEYWORD := "lcd"
 ## 找零件時範圍往外放寬多少公尺（再大會把 SF-26 的擋風片也包進來）
 const BOX_MARGIN := 0.015
 ## 方向盤轉角 / 前輪轉角。前輪最多 28°，對應方向盤約 170°
@@ -42,12 +39,9 @@ static func build(model: Node3D, parent: Node3D) -> CockpitRig:
 		meshes.append(mi)
 		boxes.append(box)
 		var mat := mi.get_active_material(0)
-		var mat_name := mat.resource_name.to_lower() if mat else ""
-		for k in WHEEL_KEYWORDS:
-			if mat_name.contains(k):
-				wheel_box = wheel_box.merge(box) if wheel_box.has_surface() else box
-				break
-		if mat_name.contains(LCD_KEYWORD):
+		if CarMaterials.matches(mat, CarMaterials.STEERING_WHEEL):
+			wheel_box = wheel_box.merge(box) if wheel_box.has_surface() else box
+		if CarMaterials.matches(mat, CarMaterials.LCD):
 			axis += _facing(mi.mesh, xf)
 			screen_box = box if screens.is_empty() else screen_box.merge(box)
 			screens.append(mi)
@@ -116,10 +110,10 @@ func _carve(mi: MeshInstance3D, xf: Transform3D, zone: AABB) -> void:
 		changed = true
 		if not (parts.rest as PackedInt32Array).is_empty():
 			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			rest.add_surface_from_arrays(primitive, CarModelLoader.subset_arrays(arrays, verts, Basis.IDENTITY, parts.rest))
+			rest.add_surface_from_arrays(primitive, CarModel.subset_arrays(arrays, verts, Basis.IDENTITY, parts.rest))
 			rest.surface_set_material(rest.get_surface_count() - 1, mat)
 		if not (parts.wheel as PackedInt32Array).is_empty():
-			carved.add_surface_from_arrays(primitive, CarModelLoader.subset_arrays(arrays, parts.positions, xf.basis.orthonormalized(), parts.wheel))
+			carved.add_surface_from_arrays(primitive, CarModel.subset_arrays(arrays, parts.positions, xf.basis.orthonormalized(), parts.wheel))
 			carved.surface_set_material(carved.get_surface_count() - 1, mat)
 	if not changed:
 		return

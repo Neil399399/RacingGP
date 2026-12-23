@@ -1,15 +1,10 @@
 extends Node
-## Checks the cockpit view: every car model's steering wheel is split out and
+## Checks the cockpit view: every garage car's steering wheel is split out and
 ## turns the right way, the eye point sits behind it, and the camera cycles
 ## through chase, cockpit and T-cam.
 ## Usage: godot --headless res://tests/cockpit_view_check.tscn
 
-const MODELS := [
-	"res://assets/cars/2026_redbull_rb22/scene.gltf",
-	"res://assets/cars/2026_ferrari_sf-26/scene.gltf",
-	"res://assets/cars/2026_mercedes_w17/scene.gltf",
-	"res://assets/cars/2026_audi_r26/scene.gltf",
-]
+const GARAGE := "res://resources/cars/garage_catalog.tres"
 const STEER := 0.2
 
 
@@ -22,15 +17,20 @@ func _ready() -> void:
 	var loader := car.get_node("ExternalModel") as CarModelLoader
 	var mount := car.get_node("CockpitMount") as Node3D
 	var box_eye := mount.position
-	for path in MODELS:
-		var id: String = path.get_base_dir().get_file()
-		loader.load_model(path, 180.0)
+	for def in (load(GARAGE) as GarageCatalog).cars:
+		var id := def.id
+		if def.model_path.is_empty():
+			print("  --   %s: box body, no steering wheel" % id)
+			continue
+		loader.load_model(def.model_path, def.model_yaw_degrees)
 		var rig := loader.cockpit
 		ok = _check(ok, rig != null and rig.get_child_count() >= 5, "%s: steering wheel split out" % id)
 		if rig == null:
 			continue
 		var eye := mount.position - rig.position
 		ok = _check(ok, eye.y > 0.1 and eye.z > 0.3 and absf(mount.position.x) < 0.01, "%s: eye above and behind the wheel, centred" % id)
+		# A model with the wrong model_yaw_degrees has its steering wheel behind the middle
+		ok = _check(ok, rig.position.z < -0.1, "%s: nose points forward (steering wheel at z %.2f m)" % [id, rig.position.z])
 		ok = _check(ok, rig.column_axis.z > 0.9, "%s: column points at the driver" % id)
 		var w := rig.screen_box.size
 		ok = _check(ok, rig.has_screen() and absf(w.x / w.y - float(HudWheelScreen.SIZE.x) / HudWheelScreen.SIZE.y) < 0.1, "%s: wheel screen found (%.0f x %.0f mm)" % [id, w.x * 1000.0, w.y * 1000.0])
