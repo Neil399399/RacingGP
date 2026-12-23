@@ -3,6 +3,7 @@ extends Node
 ## 最後一道防線：實體護牆萬一沒擋住（極速撞擊、翻車、從牆頂飛過去），把車留在賽道內。
 ## 掛在每台車底下（玩家與 AI 車都一樣），由 Race 呼叫 setup(track) 啟用。
 ## - 車身中心越過護牆：移回牆內側，去掉往外的速度，感覺就像撞到牆
+## - 車頭或車尾的角插進牆裡太深（斜著撞牆又打轉時，物理引擎來不及推回來）：移到剛好碰到牆
 ## - 掉到地面以下、從高架掉下去、位置變成無效值：放回最後所在路段的賽道中央
 
 ## reset = true：整台車被放回賽道中央；false：只是被擋在牆邊
@@ -14,6 +15,12 @@ const MARGIN := 1.2
 const FLYING_MARGIN := 3.0
 ## 車身中心（車身本地座標；車的原點在車底，側翻時會貼在牆上）
 const BODY_CENTER := Vector3(0.0, 0.4, 0.0)
+## 車身外框的半寬與半長、四角的高度（車身本地座標，從 BODY_CENTER 算起）；車角插進牆裡超過 CORNER_DEPTH 公尺就推回來
+const BODY_HALF := Vector2(1.0, 2.8)
+const CORNER_HEIGHT := 0.3
+const CORNER_DEPTH := 0.3
+## 車身傾斜超過這個程度（車頂方向的 y）時，四角的平面位置沒有意義
+const UPRIGHT := 0.8
 ## 低於地面 / 高架路面多少公尺算掉下去
 const FALL_DEPTH := 1.0
 const BRIDGE_FALL := 3.0
@@ -59,11 +66,34 @@ func _physics_process(_delta: float) -> void:
 	var flying := p.y - ground > _env.collision_height(_progress) - 1.5
 	var limit := -FLYING_MARGIN if flying else 0.0
 	# 大多數時候離中心線很近，不必查鄰近路段
-	if flat.distance_to(Vector2(center.x, center.z)) < track.bounds.wall_offset_at(_progress) + limit - 0.5:
+	var to_wall := track.bounds.wall_offset_at(_progress) - flat.distance_to(Vector2(center.x, center.z))
+	if to_wall > maxf(BODY_HALF.length(), -limit) + 0.5:
 		return
 	var over := track.bounds.overshoot(flat, _progress)
 	if over > limit:
 		_push_back(flat, over + (FLYING_MARGIN if flying else MARGIN))
+		return
+	var depth := corner_depth(_car, track.bounds, _progress)
+	if depth > CORNER_DEPTH:
+		_car.global_position += _inward(flat) * depth
+
+
+## 車身四角插進牆裡最深多少公尺（<= 0 = 沒有碰到）。
+static func corner_depth(car: CarController, bounds: TrackBounds, progress: float) -> float:
+	var xf := car.global_transform
+	if xf.basis.y.y < UPRIGHT:
+		return 0.0
+	var depth := -INF
+	for x: float in [-BODY_HALF.x, BODY_HALF.x]:
+		for z: float in [-BODY_HALF.y, BODY_HALF.y]:
+			var c := xf * (BODY_CENTER + Vector3(x, CORNER_HEIGHT, z))
+			depth = maxf(depth, bounds.overshoot(Vector2(c.x, c.z), progress))
+	return depth
+
+
+func _inward(flat: Vector2) -> Vector3:
+	var dir := track.bounds.inward(flat, _progress)
+	return Vector3(dir.x, 0.0, dir.y)
 
 
 ## 腳下還有沒有地面。ground_height() 是雙線性內插，和碰撞地形的三角面在陡坡上可差到 1 m，
@@ -75,8 +105,7 @@ static func has_ground_below(car: CarController, from: Vector3) -> bool:
 
 ## 往賽道內移動 distance 公尺，並去掉往外的速度。
 func _push_back(flat: Vector2, distance: float) -> void:
-	var dir := track.bounds.inward(flat, _progress)
-	var inward := Vector3(dir.x, 0.0, dir.y)
+	var inward := _inward(flat)
 	_car.global_position += inward * distance
 	_last = Vector3.INF
 	var out := _car.linear_velocity.dot(inward)

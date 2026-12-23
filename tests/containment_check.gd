@@ -9,8 +9,6 @@ extends Check
 const SPEED := 343.0 / 3.6
 const RUN_TIME := 5.0
 const BATCH := 48
-## 車身外框（一般車款模型約 2.0 × 5.6 m）
-const HALF := Vector2(1.0, 2.8)
 ## 射出方向與賽道的夾角（度）
 const ANGLES := [20.0, 90.0, 45.0, 70.0, 10.0]
 ## 車身四角可穿進牆面的深度上限（公尺）：只容許撞擊瞬間的一點點
@@ -139,13 +137,7 @@ func _watch(s: Dictionary) -> void:
 		s.fell = true
 	if _track.bounds.on_bridge(s.progress) and p.y < _track.geometry.transform_at_progress(s.progress).origin.y - 2.0:
 		s.fell = true
-	var b := car.global_basis
-	if b.y.y < 0.8:
-		return  # 翻車時四角的平面位置沒有意義
-	for x: float in [-HALF.x, HALF.x]:
-		for z: float in [-HALF.y, HALF.y]:
-			var c := p + b * Vector3(x, 0.3, z)
-			s.depth = maxf(s.depth, _track.bounds.overshoot(Vector2(c.x, c.z), s.progress))
+	s.depth = maxf(s.depth, BoundsGuard.corner_depth(car, _track.bounds, s.progress))
 
 
 func _report() -> void:
