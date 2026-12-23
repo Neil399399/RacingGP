@@ -1,13 +1,13 @@
 [gd_resource type="Resource" script_class="CarDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/car_definition.gd" id="1"]
-[ext_resource type="Resource" path="res://resources/cars/traction_setup.tres" id="2"]
+[ext_resource type="Resource" path="res://resources/cars/tr5_setup.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
 id = "tr5"
 display_name = "McLAREN MCL40"
-tagline = "Planted rear: best traction, forgiving on the limit"
+tagline = "Superb in fast corners, but draggy and on a knife edge"
 livery = Color(1.0, 0.5, 0.0, 1)
 setup = ExtResource("2")
 model_yaw_degrees = 180.0

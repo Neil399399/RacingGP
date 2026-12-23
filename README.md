@@ -98,15 +98,15 @@ After picking a car, the race settings screen decides what kind of session follo
 
 Before every race the pre-race setup screen lets you pick a car and a tyre compound (↑↓ car, ←→ tyres, X drivetrain, Esc / B back).
 
-| Car | Top speed RWD / AWD | Character |
-| --- | --- | --- |
-| Red Bull RB22 (default) | 325 / 310 km/h | Balanced reference car |
-| Ferrari SF-26 | 306 / 291 km/h | High downforce: quicker in corners, slower on straights |
-| Mercedes W17 | 343 / 327 km/h | Low drag: highest top speed, less grip in fast corners |
-| Audi R26 | 339 / 324 km/h | Most power: strongest exits, easiest to spin |
-| McLaren MCL40 | 317 / 302 km/h | Planted rear: best rear-wheel-drive traction, forgiving on the limit |
+| Car | Lap time vs W17: real 2026 / in game | Top speed RWD / AWD | Character |
+| --- | --- | --- | --- |
+| Mercedes W17 | fastest / fastest | 329 / 314 km/h | Strong everywhere, forgiving on the limit |
+| McLaren MCL40 | +0.37% / +0.28% | 322 / 307 km/h | Superb in fast corners, but draggy and hard to catch once it slides |
+| Ferrari SF-26 | +0.41% / +0.40% | 320 / 305 km/h | Sharp chassis and the best launch, down on power |
+| Red Bull RB22 (default) | +0.43% / +0.41% | 333 / 318 km/h | Strongest power unit, gives a little away in fast corners |
+| Audi R26 | +1.64% / +1.62% | 322 / 307 km/h | Short on power and downforce |
 
-The performance differences are game balance, not data from the real teams. Top speeds are measured in game on medium tyres. The 3D models are by Dave Love (CC BY 4.0, see [Credits](#credits)); [assets/cars/README.md](assets/cars/README.md) explains how to add another car.
+The order and the gaps follow the real 2026 season: average one-lap pace from [RaceFans](https://www.racefans.net/2026/12/23/the-formula-1-cars-of-2026-ranked-from-slowest-to-fastest/), with the character of each car taken from season reports ([RaceFans](https://www.racefans.net/2026/12/23/the-formula-1-cars-of-2026-ranked-from-slowest-to-fastest/), [Motorsport.com](https://www.motorsport.com/f1/news/were-just-a-step-behind-what-mclaren-is-trying-to-solve-with-its-final-2026-upgrades-10867601/10867601/), [Motor Sport Magazine](https://www.motorsportmagazine.com/archive/article/january-2027/60/mclarens-development-swings-and-ferraris-engine-deficit-shape-the-2026-f1-season/)). Teams do not publish grip, downforce or drag figures, so the `CarSetup` values are not real data: they were tuned until the same AI driver, on medium tyres and eight circuits, came close to those gaps. `tests/car_pace_check.tscn` keeps them in place. Top speeds are measured in game on medium tyres. The 3D models are by Dave Love (CC BY 4.0, see [Credits](#credits)); [assets/cars/README.md](assets/cars/README.md) explains how to add another car.
 
 | Tyre | Grip coefficient | Working range | Wear | Character |
 | --- | --- | --- | --- | --- |

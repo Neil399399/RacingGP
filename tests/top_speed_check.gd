@@ -1,7 +1,7 @@
 extends Check
 ## 量測每台車在平直柏油上的極速（全油門、中性胎、RWD / AWD），並檢查：
 ## - 剛體沒有額外的線性阻尼（Godot 預設 0.1 會變成隱藏的風阻，極速少約 80 km/h）
-## - RWD 極速落在真實 F1 的範圍，且標示「極速最高」的 LD-3（W17）確實最快
+## - RWD 極速落在真實 F1 的範圍，且引擎最強的 RB22（gp1）確實最快
 ## - 從 300 km/h 全力煞停的距離（只印出，供調校參考）
 ## 用法：godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn
 
@@ -81,4 +81,4 @@ func _judge() -> void:
 		if car.setup.drivetrain == CarSetup.Drivetrain.RWD:
 			rwd[r.id] = r.max
 			expect(r.max >= MIN_KMH and r.max <= MAX_KMH, "%s: top speed within %d-%d km/h" % [label, MIN_KMH, MAX_KMH])
-	expect(rwd["ld3"] >= rwd.values().max(), "ld3 has the highest top speed")
+	expect(rwd["gp1"] >= rwd.values().max(), "gp1 has the highest top speed")

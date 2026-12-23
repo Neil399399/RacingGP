@@ -5,11 +5,11 @@ Red Bull / Ferrari / Mercedes / Audi / McLaren 名稱與塗裝屬各公司商標
 
 | 資料夾 | 車款 | 對應的車款設定 |
 | --- | --- | --- |
-| `2026_redbull_rb22` | Red Bull RB22（預設） | `resources/cars/gp1.tres`，平衡型 |
-| `2026_ferrari_sf-26` | Ferrari SF-26 | `resources/cars/df2.tres`，高下壓力 |
-| `2026_mercedes_w17` | Mercedes W17 | `resources/cars/ld3.tres`，低風阻 |
-| `2026_audi_r26` | Audi R26 | `resources/cars/pu4.tres`，大馬力 |
-| `2026_mclaren_mcl40` | McLaren MCL40 | `resources/cars/tr5.tres`，高牽引力 |
+| `2026_redbull_rb22` | Red Bull RB22（預設） | `resources/cars/gp1.tres`，動力最強 |
+| `2026_ferrari_sf-26` | Ferrari SF-26 | `resources/cars/df2.tres`，底盤靈敏、動力不足 |
+| `2026_mercedes_w17` | Mercedes W17 | `resources/cars/ld3.tres`，整體最快 |
+| `2026_audi_r26` | Audi R26 | `resources/cars/pu4.tres`，動力與下壓力落後 |
+| `2026_mclaren_mcl40` | McLaren MCL40 | `resources/cars/tr5.tres`，高速彎強、難駕馭 |
 
 ## 新增一台車
 

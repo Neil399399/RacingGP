@@ -1,13 +1,13 @@
 [gd_resource type="Resource" script_class="CarDefinition" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/car_definition.gd" id="1"]
-[ext_resource type="Resource" path="res://resources/cars/low_drag_setup.tres" id="2"]
+[ext_resource type="Resource" path="res://resources/cars/ld3_setup.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
 id = "ld3"
 display_name = "MERCEDES W17"
-tagline = "Low drag: highest top speed, nervous in fast corners"
+tagline = "Fastest overall: strong everywhere, forgiving on the limit"
 livery = Color(0.0, 0.63, 0.56, 1)
 setup = ExtResource("2")
 model_yaw_degrees = 180.0
