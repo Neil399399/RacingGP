@@ -36,7 +36,7 @@ func _run() -> void:
 	expect(home != null and _focused_id() == &"start", "START RACE has focus")
 
 	var mm := InputEventMouseMotion.new()
-	mm.position = home.buttons[4].get_global_rect().get_center()
+	mm.position = home.buttons[5].get_global_rect().get_center()
 	mm.global_position = mm.position
 	mm.relative = Vector2(5, 0)
 	get_viewport().push_input(mm, true)

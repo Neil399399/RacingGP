@@ -18,6 +18,7 @@ const ITEMS := [
 	[&"reset_car_requested", "RESET CAR", "R"],
 	[&"setup_requested", "CHANGE CAR / TYRES", ""],
 	[&"controllers", "CONTROLLERS", "F3"],
+	[&"volume", "VOLUME", ""],
 	[&"graphics", "GRAPHICS: %s", ""],
 	[&"language", "中文 / EN", "F2"],
 	[&"main_menu_requested", "MAIN MENU", "BACKSPACE"],
@@ -62,7 +63,7 @@ func _ready() -> void:
 	box.add_child(gap)
 
 	for it in ITEMS:
-		var b := MenuItemButton.new(it[0] == &"resume_requested")
+		var b := VolumeButton.new() if it[0] == &"volume" else MenuItemButton.new(it[0] == &"resume_requested")
 		b.set_meta(&"id", it[0])
 		b.pressed.connect(_on_pressed.bind(it[0]))
 		box.add_child(b)
@@ -143,6 +144,8 @@ func _on_pressed(id: StringName) -> void:
 			I18n.toggle()
 		&"graphics":
 			Graphics.cycle()
+		&"volume":
+			Volume.toggle_mute()
 		_:
 			emit_signal(id)
 

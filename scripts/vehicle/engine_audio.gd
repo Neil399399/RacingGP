@@ -79,7 +79,7 @@ func _ready() -> void:
 	_car.gear_changed.connect(_on_gear_changed)
 
 
-## 引擎聲走自己的 bus，方便之後做音量設定；限制器避免多個聲音疊加時破音。
+## 引擎聲走自己的 bus（總音量在 Master，見 volume.gd）；限制器避免多個聲音疊加時破音。
 static func ensure_bus() -> void:
 	if AudioServer.get_bus_index(BUS) >= 0:
 		return

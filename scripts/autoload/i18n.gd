@@ -172,6 +172,7 @@ const ZH := {
 	"Loading failed: %s": "載入失敗：%s",
 	# HUD
 	"PAUSED": "暫停",
+	"VOLUME": "音量",
 	"GRAPHICS: %s": "畫質：%s",
 	"LOW": "低",
 	"BALANCED": "中",
