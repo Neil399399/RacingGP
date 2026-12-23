@@ -12,4 +12,5 @@ livery = Color(0.0, 0.63, 0.56, 1)
 setup = ExtResource("2")
 model_yaw_degrees = 180.0
 model_path = "res://assets/cars/2026_mercedes_w17/scene.gltf"
+rival_path = "res://assets/cars/rivals/ld3.res"
 model_credit = "\"2026 Mercedes W17\" by Dave Love SketchFab (CC BY 4.0)"

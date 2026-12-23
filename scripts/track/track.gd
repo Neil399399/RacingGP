@@ -65,6 +65,9 @@ var _baked_off := PackedFloat64Array()
 var _bank := PackedFloat32Array()
 ## 路面 / 緩衝區（含斜坡）最外緣到中心線的距離
 var surface_edge := 10.0
+## 合法範圍（護牆在哪裡、哪裡算出界）
+var bounds: TrackBounds
+var environment: TrackEnvironment
 
 
 func _ready() -> void:
@@ -330,10 +333,11 @@ func _build_decorations() -> void:
 	_build_speed_line()
 	_build_sector_marker(length / 3.0, "S1", Color(0.95, 0.8, 0.1))
 	_build_sector_marker(length * 2.0 / 3.0, "S2", Color(0.95, 0.8, 0.1))
-	var env := TrackEnvironment.new()
-	env.name = "Environment"
-	_decor.add_child(env)
-	env.build(self, def)
+	bounds = TrackBounds.new(self)
+	environment = TrackEnvironment.new()
+	environment.name = "Environment"
+	_decor.add_child(environment)
+	environment.build(self, def)
 
 
 ## 曲線 offset 處的 [位置, 前方, 右方, 上方]；右 / 上方含坡度與側傾。
@@ -373,7 +377,7 @@ func _build_bank() -> void:
 		var a := _flat_dir(o - 8.0)
 		var b := _flat_dir(o + 8.0)
 		curv[i] = a.angle_to(b) / 16.0
-	curv = _smooth_loop(curv, 8.0)
+	curv = smooth_loop(curv, 8.0)
 	# 街道賽是一般市區道路，不加自動側傾
 	var max_auto := 0.0 if def.style == TrackDefinition.Style.CITY else AUTO_BANK_MAX_DEG
 	var deg := PackedFloat32Array()
@@ -387,7 +391,7 @@ func _build_bank() -> void:
 		any = any or deg[i] != 0.0
 	if not any:
 		return
-	deg = _smooth_loop(deg, 6.0)
+	deg = smooth_loop(deg, 6.0)
 	_bank.resize(n)
 	for i in n:
 		_bank[i] = deg_to_rad(deg[i])
@@ -401,7 +405,7 @@ func _flat_dir(off: float) -> Vector2:
 
 
 ## 環狀高斯平滑（sigma 以樣本數計）。
-static func _smooth_loop(v: PackedFloat32Array, sigma: float) -> PackedFloat32Array:
+static func smooth_loop(v: PackedFloat32Array, sigma: float) -> PackedFloat32Array:
 	var n := v.size()
 	var r := int(sigma * 3.0)
 	var w := PackedFloat32Array()
@@ -508,7 +512,7 @@ func _tri_out(st: SurfaceTool, a: Array, b: Array, c: Array, out: Vector3) -> vo
 		st.add_vertex(v[0])
 
 
-# ---------------------------------------------------------------- 賽車線（只用來畫胎痕）
+# ---------------------------------------------------------------- 賽車線（畫胎痕、AI 車手走線）
 
 ## 每 RACING_LINE_STEP 公尺一個：Vector2(橫向位置, 胎膠濃度 0~1)
 const RACING_LINE_STEP := 8.0
@@ -557,7 +561,7 @@ func _build_racing_line() -> void:
 			var i := posmod(int((o + start_offset) / length * count), count)
 			rubber[i] = maxf(rubber[i], lerpf(0.45, 1.0, k))
 			o += RACING_LINE_STEP * 0.5
-	rubber = _smooth_loop(rubber, 1.5)
+	rubber = smooth_loop(rubber, 1.5)
 	_racing_line = PackedVector2Array()
 	for i in count:
 		_racing_line.append(Vector2(lat[i], rubber[i]))
@@ -571,6 +575,11 @@ func _racing_line_at(off: float) -> Vector2:
 	var x := fposmod(off / length, 1.0) * n
 	var i := int(x)
 	return _racing_line[i % n].lerp(_racing_line[(i + 1) % n], x - i)
+
+
+## 進度 progress 處的賽車線：Vector2(橫向位置, 胎膠濃度)，給 AI 車手用。
+func racing_line_at(progress: float) -> Vector2:
+	return _racing_line_at(progress + start_offset)
 
 
 func _curvature(off: float) -> float:

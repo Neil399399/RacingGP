@@ -12,4 +12,5 @@ livery = Color(0.86, 0.04, 0.05, 1)
 setup = ExtResource("2")
 model_yaw_degrees = 180.0
 model_path = "res://assets/cars/2026_ferrari_sf-26/scene.gltf"
+rival_path = "res://assets/cars/rivals/df2.res"
 model_credit = "\"2026 Ferrari SF-26\" by Dave Love SketchFab (CC BY 4.0)"

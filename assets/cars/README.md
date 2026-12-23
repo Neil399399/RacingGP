@@ -19,3 +19,12 @@ Red Bull / Ferrari / Mercedes / Audi 名稱與塗裝屬各公司商標，CC 授�
 `scripts/vehicle/car_model_loader.gd` 會自動把模型縮放到 5.6 m、貼地，並依材質名稱
 （wheel_hub / sidewall / tread / tyre / disc / rim）把四顆輪子切出來接到懸吊，跟著轉向與滾動。
 物理（碰撞箱、懸吊、輪胎）不受模型影響，各車的操控差異來自 `CarSetup`。
+
+## AI 車手用的簡化模型
+
+`rivals/*.res` 由上面的模型減面、合併而成（約 35 萬 → 5.7 萬個三角形，含 LOD），屬 Dave Love 作品的改作，同樣適用 CC BY 4.0。
+換了車模型或加了新車後重新產生，並在車款的 `rival_path` 指到對應檔案；沒有設定時 AI 會改用完整模型（較吃效能）：
+
+```bash
+godot --headless -s res://tools/bake_rival_cars.gd
+```

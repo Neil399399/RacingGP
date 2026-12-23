@@ -400,24 +400,23 @@ func _ground_ring_mesh(mat: Material) -> ArrayMesh:
 
 enum Barrier { ARMCO, TECPRO, BOARDS }
 
-## 碰撞用的護牆是一整片連續的牆（各風格都一樣）；看得到的護欄另外依路段換外觀：
-## - 街道賽、主直道、看台前：混凝土牆 + 廣告牌 + 防護網
+## 碰撞用的護牆是一整片連續的牆（各風格都一樣），比看得到的護欄高（COLLISION_HEIGHT），車子彈起來也飛不過去；
+## 位置由 TrackBounds 決定。看得到的護欄另外依路段換外觀：
+## - 街道賽、主直道、看台前、高架段：混凝土牆 + 廣告牌 + 防護網
 ## - 彎道外側：紅白防撞塊
 ## - 其他：雙層波形鋼護欄
 func _build_walls() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var h := _wall_height()
-	var thick := 0.5
-	var step := 3.0
-	var off := track.wall_offset
-	var n := int(track.length / step)
+	var n := ceili(track.length / 1.5)
+	var step := track.length / n
 	for side in [-1.0, 1.0]:
-		var prev := {}
-		for i in n + 1:
-			var cur := _wall_point(i * step, side, off, thick)
-			if cur.ok and prev.get("ok", false) and prev.inner.distance_to(cur.inner) < step * 3.0:
-				_wall_segment(st, prev.inner, cur.inner, prev.outer, cur.outer, prev.y, cur.y, h)
+		var prev := _wall_point(0.0, side)
+		for i in range(1, n + 1):
+			var cur := _wall_point(i * step, side)
+			var span := _wall_span(prev, cur, side)
+			if not span.is_empty():
+				_wall_segment(st, span[0], span[1])
 			prev = cur
 	var mesh := st.commit()
 	if mesh.get_surface_count() == 0:
@@ -428,7 +427,8 @@ func _build_walls() -> void:
 	add_child(body)
 	if not Engine.is_editor_hint():
 		var shape := mesh.create_trimesh_shape() as ConcavePolygonShape3D
-		shape.backface_collision = true
+		# 只擋從賽道內往外的車：萬一有車在牆外，才不會被牆擋著回不來
+		shape.backface_collision = false
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
 		body.add_child(cs)
@@ -440,30 +440,61 @@ func _wall_height() -> float:
 
 
 ## 進度 o 處的護牆斷面：內 / 外側位置、牆底高度（路面 / 地形高度，含側傾）、是否可放（沒有蓋到另一段賽道）。
-func _wall_point(o: float, side: float, off: float, thick: float) -> Dictionary:
+## extra：比護牆再往外多少公尺。
+func _wall_point(o: float, side: float, extra := 0.0, thick := 0.5) -> Dictionary:
 	var f: Array = _frame2(o)
+	var off := track.bounds.wall_offset_at(o) + extra
 	var inner: Vector2 = f[0] + f[2] * side * off
+	var y: float = f[3] + clampf(side * off, -track.surface_edge, track.surface_edge) * f[4]
+	if off > track.surface_edge + 0.5:
+		# 牆在路面 / 緩衝區之外就立在地形上：兩段高度不同的賽道相鄰時，牆底才不會懸空讓車鑽過去
+		y = ground_height(inner) + TERRAIN_UNDER_ROAD
 	return {
 		"inner": inner,
 		"outer": f[0] + f[2] * side * (off + thick),
 		"to_track": -f[2] * side,
-		"y": f[3] + clampf(side * off, -track.surface_edge, track.surface_edge) * f[4],
-		"ok": dist_to_track(inner, off + 2.0) >= off - 0.4,
+		"y": y,
+		"o": o,
+		"ok": track.bounds.is_boundary(inner, o),
 	}
 
 
-## 護牆一段（碰撞用）；ya / yb 是兩端的路面高度，牆底往下埋一點避免地形起伏露縫。
-func _wall_segment(st: SurfaceTool, a_in: Vector2, b_in: Vector2, a_out: Vector2, b_out: Vector2, ya: float, yb: float, h: float) -> void:
-	const BURY := 0.8
-	var ai0 := Vector3(a_in.x, ya - BURY, a_in.y)
-	var bi0 := Vector3(b_in.x, yb - BURY, b_in.y)
-	var ao0 := Vector3(a_out.x, ya - BURY, a_out.y)
-	var bo0 := Vector3(b_out.x, yb - BURY, b_out.y)
-	var up := Vector3(0, h + BURY, 0)
-	var inward := ai0 - ao0  # 朝賽道
-	TracksideKit.quad_out(st, ai0, bi0, bi0 + up, ai0 + up, inward)
-	TracksideKit.quad_out(st, ao0, bo0, bo0 + up, ao0 + up, -inward)
-	TracksideKit.quad_out(st, ai0 + up, bi0 + up, bo0 + up, ao0 + up, Vector3.UP)
+## 兩個相鄰斷面之間要放的牆 [起點, 終點]，不用放則為空。只有一端可放時（牆接到另一段賽道的牆），
+## 用二分法找出交界，讓兩段牆真的接在一起、不留缺口。
+func _wall_span(a: Dictionary, b: Dictionary, side: float) -> Array:
+	if a.ok and b.ok:
+		return [a, b]
+	if not a.ok and not b.ok:
+		return []
+	var good := a if a.ok else b
+	var bad := b if a.ok else a
+	for _i in 6:
+		var mid := _wall_point((good.o + bad.o) * 0.5, side)
+		if mid.ok:
+			good = mid
+		else:
+			bad = mid
+	return [a, good] if a.ok else [good, b]
+
+
+## 碰撞牆的高度：高速衝過坡頂會飛起來好幾公尺，所以比看得到的護欄高很多。
+## 立體交叉的下層例外（鈴鹿上下層差約 7 m），牆不能頂到上層路面。
+const COLLISION_HEIGHT := 12.0
+const COLLISION_HEIGHT_UNDER := 5.0
+
+
+## 進度 progress 處碰撞牆比地面高多少。
+func collision_height(progress: float) -> float:
+	return COLLISION_HEIGHT_UNDER if track.bounds.under_bridge(progress) else COLLISION_HEIGHT
+
+
+## 護牆一段（碰撞用，朝賽道的單面牆）；牆底往下埋一點避免地形起伏露縫。
+func _wall_segment(st: SurfaceTool, a: Dictionary, b: Dictionary) -> void:
+	const BURY := 1.5
+	var a0 := Vector3(a.inner.x, a.y - BURY, a.inner.y)
+	var b0 := Vector3(b.inner.x, b.y - BURY, b.inner.y)
+	var up := Vector3(0, collision_height(a.o) + BURY, 0)
+	TracksideKit.quad_out(st, a0, b0, b0 + up, a0 + up, Vector3(a.to_track.x, 0, a.to_track.y))
 
 
 ## progress 是否在 center ± half 公尺內（環狀）。
@@ -473,7 +504,7 @@ func _within(progress: float, center: float, half: float) -> bool:
 
 
 func _barrier_kind(o: float, side: float) -> Barrier:
-	if def.style == TrackDefinition.Style.CITY or _within(o, 0.0, MAIN_STRAIGHT):
+	if def.style == TrackDefinition.Style.CITY or _within(o, 0.0, MAIN_STRAIGHT) or track.bounds.on_bridge(o):
 		return Barrier.BOARDS
 	for s in _stand_spots:
 		if s.y == side and _within(o, s.x, TracksideKit.STAND_LENGTH * 0.5 + 6.0):
@@ -495,9 +526,8 @@ func _find_corner_zones() -> void:
 
 func _build_barriers() -> void:
 	var step := 2.0
-	var off := track.wall_offset
 	var h := _wall_height()
-	var n := int(track.length / step)
+	var n := ceili(track.length / step)
 	var concrete := Color(0.74, 0.74, 0.72)
 	var fence_posts: Array[Transform3D] = []
 	var armco_posts: Array[Transform3D] = []
@@ -515,21 +545,22 @@ func _build_barriers() -> void:
 	var red := Color(0.72, 0.035, 0.035)
 	var white := Color(0.88, 0.88, 0.88)
 	for side: float in [-1.0, 1.0]:
-		var prev := {}
-		for i in n + 1:
-			var o := i * step
-			var cur := _wall_point(o, side, off, 0.5)
-			if not cur.ok or not prev.get("ok", false) or prev.inner.distance_to(cur.inner) > step * 3.0:
-				prev = cur
+		var prev := _wall_point(0.0, side)
+		for i in range(1, n + 1):
+			var o := minf(i * step, track.length)
+			var cur := _wall_point(o, side)
+			var span := _wall_span(prev, cur, side)
+			prev = cur
+			if span.is_empty():
 				continue
+			var from: Dictionary = span[0]
+			var to: Dictionary = span[1]
 			var chunk := int(o / CHUNK) * 2 + (1 if side > 0.0 else 0)
 			# 以一塊廣告牌為單位決定護欄種類，換段時廣告牌才不會被切一半
 			var mid := (floorf((i - 1) * step / AD_PITCH) + 0.5) * AD_PITCH
-			var inward := Vector3(cur.to_track.x, 0, cur.to_track.y)
-			var a := Vector3(prev.inner.x, prev.y, prev.inner.y)
-			var b := Vector3(cur.inner.x, cur.y, cur.inner.y)
-			var ao := Vector3(prev.outer.x, prev.y, prev.outer.y)
-			var bo := Vector3(cur.outer.x, cur.y, cur.outer.y)
+			var inward := Vector3(to.to_track.x, 0, to.to_track.y)
+			var a := Vector3(from.inner.x, from.y, from.inner.y)
+			var b := Vector3(to.inner.x, to.y, to.inner.y)
 			var kind := _barrier_kind(mid, side)
 			match kind:
 				Barrier.BOARDS:
@@ -557,8 +588,10 @@ func _build_barriers() -> void:
 					var lip := top + Vector3(0, 0.55, 0) + inward * 0.5
 					TracksideKit.quad_uv(net, a + base, b + base, b + top, a + top, Rect2(i * 10, 0, 10, 13), inward)
 					TracksideKit.quad_uv(net, a + top, b + top, b + lip, a + lip, Rect2(i * 10, 0, 10, 3.7), inward)
-					if i % 2 == 0:
-						fence_posts.append(_facing(b + base, inward))
+					var foot := b + base
+					# 和另一段賽道的牆相接處略微伸進對方範圍，不立柱子
+					if i % 2 == 0 and track.bounds.overshoot(Vector2(foot.x, foot.z), o) > 0.1:
+						fence_posts.append(_facing(foot, inward))
 				Barrier.TECPRO:
 					var st: SurfaceTool = layer.call("Painted", chunk)
 					# 每塊 2 m，尾端留深色接縫
@@ -585,7 +618,6 @@ func _build_barriers() -> void:
 							_profile(st, a, b, inward, p0.x - 0.1, p0.y + row * 0.44, p1.x - 0.1, p1.y + row * 0.44, -out)
 					if i % 2 == 0:
 						armco_posts.append(_facing(b - inward * 0.18, inward))
-			prev = cur
 	var mats := {
 		"Painted": _vc_mat, "Boards": TracksideKit.ad_material(),
 		"Fence": TracksideKit.fence_material(), "Armco": TracksideKit.metal_material(),
@@ -930,7 +962,7 @@ func _build_trackside_signs() -> void:
 		# 前面有夠長的直線才需要距離牌；放在彎外側的牆頂，面向來車
 		if c.x - prev_end > 220.0:
 			for k in 3:
-				var w := _wall_point(c.x - (150.0 - k * 50.0), outer, track.wall_offset + 0.2, 0.0)
+				var w := _wall_point(c.x - (150.0 - k * 50.0), outer, 0.2, 0.0)
 				if not w.ok:
 					continue
 				var f: Array = _frame2(c.x - (150.0 - k * 50.0))

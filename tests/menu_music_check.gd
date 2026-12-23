@@ -6,6 +6,7 @@ extends Node
 const HOME := "res://scenes/menu/main_menu.tscn"
 const TRACK := "res://scenes/menu/track_select.tscn"
 const CAR := "res://scenes/menu/car_select.tscn"
+const RACE_SETUP := "res://scenes/menu/race_setup.tscn"
 const LOADING := "res://scenes/loading.tscn"
 
 var _fail := 0
@@ -53,7 +54,7 @@ func _run() -> void:
 	_check(MenuMusic.player.playing and MenuMusic.player.stream.resource_path != MenuMusic.BUILT_IN, "player file replaces the built-in theme")
 	print("      length %.1f s" % MenuMusic.player.stream.get_length())
 	var playback := MenuMusic.player.get_stream_playback()
-	for path in [TRACK, CAR, LOADING]:
+	for path in [TRACK, CAR, RACE_SETUP, LOADING]:
 		await _open(path)
 		_check(MenuMusic.player.playing and MenuMusic.player.get_stream_playback() == playback,
 			"keeps playing without a restart: " + path.get_file())
@@ -77,7 +78,12 @@ func _run() -> void:
 	(get_tree().current_scene as Race).restart()
 	await _wait(1.5)
 	_check(not MenuMusic.player.playing, "restarting the race stays silent")
-	(get_tree().current_scene as Race).go_to_main_menu()
+	(get_tree().current_scene as Race).go_to_race_setup()
+	await _wait(0.5)
+	_check(MenuMusic.player.playing, "plays again when leaving the race for race setup")
+	MenuMusic.stop()
+	await _wait(MenuMusic.FADE_OUT + 0.3)
+	get_tree().change_scene_to_file(HOME)
 	await _wait(0.5)
 	_check(MenuMusic.player.playing, "plays again back on the home menu")
 	MenuMusic.stop()

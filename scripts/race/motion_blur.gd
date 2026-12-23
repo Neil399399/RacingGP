@@ -14,10 +14,15 @@ const CUT_DISTANCE := 8.0
 ## 車身方盒（車輛局部座標）；底部略高於路面，車底下的路面照樣模糊
 const CAR_BOX := AABB(Vector3(-1.15, 0.07, -3.1), Vector3(2.3, 1.4, 6.2))
 
+## 最多幾台對手車用自己的移動量計算；其餘的當成靜止場景（夠遠，看不出來）
+const MAX_RIVALS := 5
+
 var samples := 8
 ## 每幀由 Race 更新
 var car_transform := Transform3D.IDENTITY
 var frame_delta := 1.0 / 60.0
+## 附近的對手車：instance id -> Transform3D
+var rival_transforms := {}
 
 var _rd: RenderingDevice
 var _shader := RID()
@@ -26,6 +31,7 @@ var _sampler := RID()
 var _params := RID()
 var _last_cam := Transform3D.IDENTITY
 var _last_car := Transform3D.IDENTITY
+var _last_rivals := {}
 var _last_proj := Projection.IDENTITY
 var _has_last := false
 
@@ -56,7 +62,7 @@ func _setup() -> void:
 	ss.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
 	ss.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
 	_sampler = _rd.sampler_create(ss)
-	_params = _rd.uniform_buffer_create(60 * 4)
+	_params = _rd.uniform_buffer_create((60 + MAX_RIVALS * 32) * 4)
 
 
 func _render_callback(_type: int, render_data: RenderData) -> void:
@@ -70,6 +76,9 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
 	var last_cam := _last_cam
 	var last_car := _last_car
 	var last_proj := _last_proj
+	var rivals := rival_transforms
+	var last_rivals := _last_rivals
+	_last_rivals = rivals
 	var ready := _has_last
 	_last_cam = cam
 	_last_car = car
@@ -92,7 +101,22 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
 	var lo := CAR_BOX.position
 	var hi := CAR_BOX.end
 	data.append_array([lo.x, lo.y, lo.z, 0.0, hi.x, hi.y, hi.z, 0.0])
-	data.append_array([SHUTTER / clampf(frame_delta, 0.002, 0.1), float(samples), MAX_LENGTH, 0.0])
+	# 上一幀也在附近的對手車：和自己的車一樣用車身方盒 + 自己的移動量
+	var to_prev := PackedFloat32Array()
+	var to_local := PackedFloat32Array()
+	var count := 0
+	for id: int in rivals:
+		if count >= MAX_RIVALS or not last_rivals.has(id):
+			continue
+		var view_to_rival := (rivals[id] as Transform3D).affine_inverse() * cam
+		_push(to_prev, last_proj * Projection(view_prev * (last_rivals[id] as Transform3D) * view_to_rival) * inv_proj)
+		_push(to_local, Projection(view_to_rival) * inv_proj)
+		count += 1
+	to_prev.resize(MAX_RIVALS * 16)
+	to_local.resize(MAX_RIVALS * 16)
+	data.append_array([SHUTTER / clampf(frame_delta, 0.002, 0.1), float(samples), MAX_LENGTH, float(count)])
+	data.append_array(to_prev)
+	data.append_array(to_local)
 	_rd.buffer_update(_params, 0, data.size() * 4, data.to_byte_array())
 
 	if buffers.has_texture(CONTEXT, &"blur") and buffers.get_texture_format(CONTEXT, &"blur").width != size.x:

@@ -1,8 +1,8 @@
 extends Control
 ## 賽前設定：每場比賽開始前選車款、輪胎配方與驅動方式。
-## 鍵盤 / 手把：↑↓ 選車，←→ 換輪胎，X 切換驅動，Enter / A 開始，Esc / B 回賽道選單。
+## 鍵盤 / 手把：↑↓ 選車，←→ 換輪胎，X 切換驅動，Enter / A 到比賽設定，Esc / B 回賽道選單。
 
-const LOADING_SCENE := "res://scenes/loading.tscn"
+const NEXT_SCENE := "res://scenes/menu/race_setup.tscn"
 const TRACK_SELECT_SCENE := "res://scenes/menu/track_select.tscn"
 
 var _cars: Array[CarDefinition] = []
@@ -108,8 +108,8 @@ func _apply_language() -> void:
 	drive_option.set_item_text(0, I18n.t("RWD · rear-wheel drive (higher top speed, easier to spin)"))
 	drive_option.set_item_text(1, I18n.t("AWD · all-wheel drive (stable on exit, more grip on grass)"))
 	back_button.text = I18n.t("◀  BACK")
-	start_button.text = I18n.t("START  ▶")
-	hint.text = I18n.t("↑↓ CAR · ←→ TYRES · X DRIVETRAIN · ENTER / A START · ESC / B BACK · F2 LANGUAGE")
+	start_button.text = I18n.t("NEXT  ▶")
+	hint.text = I18n.t("↑↓ CAR · ←→ TYRES · X DRIVETRAIN · ENTER / A NEXT · ESC / B BACK · F2 LANGUAGE")
 	lang_button.text = "EN  ·  中文"
 	for c in tyre_cards:
 		c.queue_redraw()
@@ -124,7 +124,7 @@ func _start() -> void:
 	GameState.selected_car = car
 	GameState.selected_tyre = _tyres[_tyre_index] if not _tyres.is_empty() else null
 	GameState.drivetrain = drive_option.get_selected_id() as CarSetup.Drivetrain
-	get_tree().change_scene_to_file(LOADING_SCENE)
+	get_tree().change_scene_to_file(NEXT_SCENE)
 
 
 func _back() -> void:

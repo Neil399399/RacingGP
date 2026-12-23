@@ -65,9 +65,9 @@ func build(track: Track) -> void:
 func set_car(setup: CarSetup, tyre_grip_coef: float) -> void:
 	if _mat == null:
 		return
-	var mu := setup.tyre_grip * tyre_grip_coef * minf(setup.front_grip_scale, setup.rear_grip_scale)
-	_safe_low = _solve(setup, mu * GRIP_LOW)
-	_safe_high = _solve(setup, mu)
+	var mu := base_mu(setup, tyre_grip_coef)
+	_safe_low = solve(_curvature, _downhill, _bank_sin, STEP, setup, mu * GRIP_LOW)
+	_safe_high = solve(_curvature, _downhill, _bank_sin, STEP, setup, mu)
 	var n := _safe_high.size()
 	var data := PackedFloat32Array()
 	data.resize(n * 2)
@@ -83,7 +83,7 @@ func update_car(speed: float, tyre_condition: float) -> void:
 	if _mat == null:
 		return
 	_mat.set_shader_parameter(&"car_speed", maxf(speed, 0.0))
-	_mat.set_shader_parameter(&"grip_blend", _grip_blend(tyre_condition))
+	_mat.set_shader_parameter(&"grip_blend", grip_blend(tyre_condition))
 
 
 ## 進度 progress（公尺）處的安全速度（m/s）；車速高於它時該處的線是紅色。
@@ -92,10 +92,15 @@ func safe_speed_at(progress: float, tyre_condition := 1.0) -> float:
 	if n == 0:
 		return NO_LIMIT
 	var i := posmod(int(progress / STEP), n)
-	return lerpf(_safe_low[i], _safe_high[i], _grip_blend(tyre_condition))
+	return lerpf(_safe_low[i], _safe_high[i], grip_blend(tyre_condition))
 
 
-static func _grip_blend(tyre_condition: float) -> float:
+static func base_mu(setup: CarSetup, tyre_grip_coef: float) -> float:
+	return setup.tyre_grip * tyre_grip_coef * minf(setup.front_grip_scale, setup.rear_grip_scale)
+
+
+## 輪胎狀態 → 在 GRIP_LOW 與 1.0 兩組安全速度之間的內插比例。
+static func grip_blend(tyre_condition: float) -> float:
 	return clampf(inverse_lerp(GRIP_LOW, 1.0, tyre_condition), 0.0, 1.0)
 
 
@@ -104,18 +109,21 @@ static func _heading(track: Track, progress: float) -> Vector2:
 	return Vector2(-z.x, -z.z)
 
 
-func _solve(setup: CarSetup, mu: float) -> PackedFloat32Array:
-	var n := _curvature.size()
+## 閉合路線上每點的安全速度（m/s）。curvature 為曲率絕對值、downhill 下坡為正、
+## bank_sin 為側傾的 sin，三者每 step 公尺一個。AI 的賽車線（RaceLine）也用這個計算。
+static func solve(curvature: PackedFloat32Array, downhill: PackedFloat32Array, bank_sin: PackedFloat32Array, step: float,
+		setup: CarSetup, mu: float) -> PackedFloat32Array:
+	var n := curvature.size()
 	var aero := setup.downforce_coef / setup.mass
 	var drag := setup.drag_coef / setup.mass
 	var v := PackedFloat32Array()
 	v.resize(n)
 	# 過彎極速：v²·κ = μ(g + aero·v²) + g·sin(側傾)
 	for i in n:
-		var room := _curvature[i] - CORNER_USE * mu * aero
+		var room := curvature[i] - CORNER_USE * mu * aero
 		v[i] = NO_LIMIT
 		if room > 0.0:
-			v[i] = minf(NO_LIMIT, sqrt((CORNER_USE * mu + _bank_sin[i]) * G / room))
+			v[i] = minf(NO_LIMIT, sqrt((CORNER_USE * mu + bank_sin[i]) * G / room))
 	# 從後往前推煞車；跑兩圈處理閉合
 	for k in 2 * n:
 		var i := n - 1 - (k % n)
@@ -125,8 +133,8 @@ func _solve(setup: CarSetup, mu: float) -> PackedFloat32Array:
 		var v2 := next * next
 		var grip := mu * (G + aero * v2)
 		# 摩擦圓：過彎用掉的抓地力不能拿來煞車
-		var lat := clampf((v2 * _curvature[i] - G * _bank_sin[i]) / grip, 0.0, 1.0)
+		var lat := clampf((v2 * curvature[i] - G * bank_sin[i]) / grip, 0.0, 1.0)
 		var dec := minf(grip * sqrt(1.0 - lat * lat), setup.max_brake_force / setup.mass) * BRAKE_USE
-		dec = maxf(1.0, dec + drag * v2 - G * _downhill[i])
-		v[i] = minf(v[i], sqrt(v2 + 2.0 * dec * STEP))
+		dec = maxf(1.0, dec + drag * v2 - G * downhill[i])
+		v[i] = minf(v[i], sqrt(v2 + 2.0 * dec * step))
 	return v

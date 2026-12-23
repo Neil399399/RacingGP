@@ -1,5 +1,5 @@
 extends Node
-## 跨場景的遊戲狀態：選到的賽道、車款、輪胎、驅動方式。
+## 跨場景的遊戲狀態：選到的賽道、車款、輪胎、驅動方式、比賽設定。
 
 const CATALOG_PATH := "res://resources/tracks/track_catalog.tres"
 const DEFAULT_TRACK := "res://resources/tracks/test_circuit.tres"
@@ -9,6 +9,8 @@ var selected_track: TrackDefinition
 var selected_car: CarDefinition
 var selected_tyre: TyreCompound
 var drivetrain: CarSetup.Drivetrain = CarSetup.Drivetrain.RWD
+## 比賽設定畫面按下開始時設定；沒經過選單（F6、測試）時是單人練習
+var race_settings := RaceSettings.practice()
 
 
 func get_catalog() -> TrackCatalog:
