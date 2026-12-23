@@ -11,6 +11,7 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 | ![Cockpit view](docs/images/cockpit.jpg) | ![Night race in Singapore](docs/images/race-singapore-night.jpg) |
 
 - **Race up to 19 AI drivers** over a set number of laps, or practise alone
+- **Career mode:** a championship of 8 or 22 races against the same rivals, with F1 points
 - **24 real circuits** of the 2026 calendar at real scale, with elevation and banking, plus a test circuit
 - **Four 2026 cars** and three tyre compounds with temperature and wear, in RWD or AWD
 - **Keyboard, gamepad, steering wheel and iPad touch** controls, with remappable gamepad buttons
@@ -42,7 +43,7 @@ The builds are not signed by a paid developer account, so Windows and macOS show
 
 ## Home menu and background video
 
-The game opens on a home menu (start race, controllers, language, quit). Its background is a looping video:
+The game opens on a home menu (start race, career, controllers, language, quit). Its background is a looping video:
 put an **Ogg Theora** file at `assets/video/menu_background.ogv` and it is picked up automatically, no code
 changes needed. Until that file exists, the menu crossfades between in-game stills from `assets/menu/`.
 
@@ -92,7 +93,19 @@ After picking a car, the race settings screen decides what kind of session follo
 - **Driving:** they follow a racing line worked out from each circuit, brake for corners, overtake when there is room, queue up on narrow streets, go around stopped cars and ease off when their tyres overheat or wear. One that stays stuck for 4 seconds is put back on the track.
 - **Tyres:** they choose a compound to suit the distance. There are no pit stops, so pick hards for a long race.
 - **Finish:** once the leader completes the last lap, everyone else finishes the next time they cross the line. The results show the gap, best lap and tyre of each driver.
-- Driver names are fictional. AI cars use lighter versions of the car models (`assets/cars/rivals/`), rebuilt with `godot --headless -s res://tools/bake_rival_cars.gd` after a car model changes.
+- **Your name:** type it on the race settings or new season screen (up to 12 characters). It appears in the standings and results; leave it empty for "YOU". It is saved in `user://settings.cfg`.
+- Other driver names are fictional. AI cars use lighter versions of the car models (`assets/cars/rivals/`), rebuilt with `godot --headless -s res://tools/bake_rival_cars.gd` after a car model changes.
+
+## Career
+
+Home menu → **Career** runs a drivers' championship. The season is saved in `user://career.cfg` after every race.
+
+- **New season:** choose a short (8 races) or full (22 races) calendar, your car, laps per race, AI level and car contact. These stay fixed until the season ends. The full calendar follows the races actually held in 2026.
+- **Rivals:** 19 drivers (9 on iPad) keep their name, car and skill all season, with a little variation in form from race to race.
+- **Before each race:** pick tyres and RWD / AWD. There is no qualifying: you start the first race in midfield and later ones in championship order.
+- **Points:** 25, 18, 15, 12, 10, 8, 6, 4, 2, 1 for the top ten. Level on points, the driver with more wins is ahead, then more second places, and so on.
+- **Saving:** a result counts as soon as you cross the line, and the race cannot be repeated. Restarting or leaving before that does not count.
+- `scripts/career/career.gd` holds the season and its rules; points are always worked out from the finishing orders.
 
 ## Cars & tyres
 
@@ -267,14 +280,16 @@ fastest of those is the circuit's track record.
 ## Project layout
 
 ```
-scenes/      menu/main_menu.tscn (entry), menu/track_select.tscn, menu/car_select.tscn, menu/race_setup.tscn, loading.tscn, race.tscn, car/f1_car.tscn, track/track.tscn
+scenes/      menu/main_menu.tscn (entry), menu/track_select.tscn, menu/car_select.tscn, menu/race_setup.tscn, menu/career_setup.tscn, menu/career_hub.tscn, loading.tscn, race.tscn, car/f1_car.tscn, track/track.tscn
 scripts/
   autoload/  graphics.gd      graphics quality levels
              input_setup.gd   InputMap registration, deadzones, active device detection
              game_state.gd    selected circuit and drivetrain across scenes
              i18n.gd          English / Traditional Chinese strings and language switching
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
+  career/    career.gd        a championship season: calendar, rivals, results, points, saving
   core/      loading.gd       threaded loading + material / particle warmup
+             player_name.gd   the name you typed, shown in standings and results
   driving/   drive_command.gd (steering, throttle, brake, shift: all a car ever receives), driver.gd (whoever produces it)
              player_driver.gd  merges the player's devices into one command
              driving_device.gd and one file per device: keyboard, gamepad, wheel, touch
@@ -296,8 +311,9 @@ scripts/
              race_line.gd (racing line and target speeds), ai_driver.gd (steering, pedals, overtaking)
   camera/    race_camera.gd   chase cam (speed-based FOV) / cockpit / T-cam
   ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, track_model_view.gd (3D circuit model for track select and loading), hud/ (timing card, delta, map, dash, tyres, electronics, wheel screen, start lights, standings), race_results.gd
+             stepper_row.gd (a setting with ◀ ▶), player_name_row.gd, career_calendar.gd, career_standings.gd
              pause_menu.gd, controller_setup.gd (F3), gamepad_bindings_panel.gd, touch_controls.gd (iPad)
-  menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd, race_setup.gd
+  menu/      main_menu.gd, menu_background.gd (video or stills), track_select.gd, car_select.gd, car_preview.gd, race_setup.gd, career_setup.gd (new season), career_hub.gd (next race and standings)
   resources/ custom Resource classes: car_definition.gd, car_setup.gd, tyre_compound.gd, race_settings.gd, rival_model.gd, track_definition.gd, input_settings.gd, gamepad_bindings.gd, wheel_profile.gd …
 resources/   tracks/*.tres (circuits), cars/f1_car_setup.tres, input/input_settings.tres, materials/, shaders/
 assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds)
@@ -364,6 +380,7 @@ godot --headless res://tests/tyre_skin_check.tscn   # every car wears the chosen
 godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out: top speed, 0-200, braking distance
 godot --headless --fixed-fps 120 res://tests/ai_race_test.tscn -- it-1922 9 2 1   # full AI race: circuit, AI drivers, laps, difficulty 0-3 (optional: time limit, seed)
 godot --headless res://tests/race_setup_check.tscn   # race settings: every option, saving, menu flow, grid, finish and results
+godot --headless --fixed-fps 120 res://tests/career_check.tscn   # career: points, tie-breaks, saving, new season, a race and its result, champion
 godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
 godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
 godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962   # fires cars at the barriers at 343 km/h all around the circuit; none may get out (no id = all circuits, guard=off = walls only)

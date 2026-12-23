@@ -21,6 +21,8 @@ var level: int = Level.MEDIUM
 var grid: int = Grid.MIDDLE
 ## 車子之間會不會碰撞；關閉時會互相穿過
 var contact := true
+## 生涯賽季的一站：對手與發車格由賽季決定；一般比賽是 null，也不會存檔
+var career: Career
 
 
 static func max_opponents() -> int:
@@ -72,6 +74,8 @@ func is_race() -> bool:
 
 ## 玩家的發車格（0 = 桿位）。
 func player_slot() -> int:
+	if career:
+		return career.grid().find(Career.PLAYER)
 	match grid:
 		Grid.POLE:
 			return 0

@@ -8,6 +8,7 @@ const MARK := 40.0
 var car: CarController
 var driver_name := ""
 var is_player := false
+var career_driver := -1    ## 在生涯賽季裡是第幾位車手；一般比賽是 -1
 var car_def: CarDefinition
 var tyre: TyreCompound
 var ai: AiDriver           ## 玩家為 null（完賽後交給 AI 開回場時才有）
