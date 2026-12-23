@@ -38,9 +38,10 @@ func _ready() -> void:
 			car.apply_setup(setup)
 			car.set_tyre(load("res://resources/tyres/medium.tres"))
 			car.teleport(Transform3D(Basis(), Vector3(_runs.size() * LANE, 0.6, 0)))
+			var pedals := HeldPedals.new(1.0)
+			car.driver = pedals
 			car.controls_enabled = true
-			_runs.append({"id": id, "car": car, "max": 0.0, "t200": 0.0, "from": 0.0, "stop": 0.0})
-	Input.action_press(&"accelerate", 1.0)
+			_runs.append({"id": id, "car": car, "pedals": pedals, "max": 0.0, "t200": 0.0, "from": 0.0, "stop": 0.0})
 
 
 func _physics_process(delta: float) -> void:
@@ -58,8 +59,9 @@ func _physics_process(delta: float) -> void:
 				r.stop = r.from - car.global_position.z
 	if not _braking and _time > RUN_TIME:
 		_braking = true
-		Input.action_release(&"accelerate")
-		Input.action_press(&"brake", 1.0)
+		for r in _runs:
+			r.pedals.throttle = 0.0
+			r.pedals.brake = 1.0
 	elif _braking and _runs.all(func(r): return r.stop > 0.0):
 		_finish()
 	elif _time > RUN_TIME + 20.0:

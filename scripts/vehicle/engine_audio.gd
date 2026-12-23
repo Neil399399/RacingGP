@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 
 ## 倒車檔時煞車踏板是油門（見 CarController._resolve_pedals）。
 func _engine_throttle() -> float:
-	return _car.input.brake if _car.gear < 0 else _car.input.throttle
+	return _car.command.brake if _car.gear < 0 else _car.command.throttle
 
 
 func _update_load(delta: float, throttle: float, rpm: float) -> void:
@@ -195,7 +195,7 @@ func _update_turbo(delta: float, throttle: float, rev: float) -> void:
 
 ## MGU-K 與曲軸連動：出力與煞車回收時都有嘯叫。
 func _update_ers(throttle: float, rev: float) -> void:
-	var harvest := _car.input.brake * clampf(_car.speed_kmh / 120.0, 0.0, 1.0) if _car.gear > 0 else 0.0
+	var harvest := _car.command.brake * clampf(_car.speed_kmh / 120.0, 0.0, 1.0) if _car.gear > 0 else 0.0
 	var amount := maxf(throttle * 0.6, harvest) * rev
 	ers.pitch_scale = maxf(0.3, _car.rpm / 12000.0)
 	ers.volume_db = _db(amount * _fade) - 27.0 + _onboard_db()

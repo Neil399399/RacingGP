@@ -29,4 +29,4 @@ func _process(_delta: float) -> void:
 			stop()
 	if near:
 		pitch_scale = maxf(_car.rpm * EngineAudio.PITCH / EngineAudio.NOMINAL_RPM, 0.2)
-		volume_db = -9.0 if _car.input.throttle > 0.2 else -15.0
+		volume_db = -9.0 if _car.command.throttle > 0.2 else -15.0

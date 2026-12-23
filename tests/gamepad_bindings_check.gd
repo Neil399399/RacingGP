@@ -162,9 +162,9 @@ func _run() -> void:
 	InputSetup.gamepad_bindings.assign(&"accelerate", "b3")
 	InputSetup.apply_gamepad_bindings()
 	await _button(JOY_BUTTON_Y, true)
-	var di := DriverInput.new()
-	di.update(0.016, 50.0, load("res://resources/cars/f1_car_setup.tres"), InputSetup.settings)
-	_check(di.throttle > 0.0 and di.throttle < 0.2, "button throttle ramps up (%.2f)" % di.throttle)
+	var command := DriveCommand.new()
+	PlayerDriver.new().drive(command, 0.016, 50.0, load("res://resources/cars/f1_car_setup.tres"))
+	_check(command.throttle > 0.0 and command.throttle < 0.2, "button throttle ramps up (%.2f)" % command.throttle)
 	await _button(JOY_BUTTON_Y, false)
 
 	# 損壞的存檔

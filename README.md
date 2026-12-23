@@ -275,7 +275,11 @@ scripts/
              i18n.gd          English / Traditional Chinese strings and language switching
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
   core/      loading.gd       threaded loading + material / particle warmup
-  vehicle/   car_controller.gd (raycast suspension vehicle physics), driver_input.gd, surfaces.gd
+  driving/   drive_command.gd (steering, throttle, brake, shift: all a car ever receives), driver.gd (whoever produces it)
+             player_driver.gd  merges the player's devices into one command
+             driving_device.gd and one file per device: keyboard, gamepad, wheel, touch
+             gamepad_rumble.gd  rumble from the state of the car
+  vehicle/   car_controller.gd (raycast suspension vehicle physics), surfaces.gd
              car_model.gd      turns a glTF into a car: fits it, splits the wheels out, skins the tyres; shared by the race and the setup turntable
              car_materials.gd  the material names a car model needs
              car_model_loader.gd (puts a car_model on the race car), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
@@ -306,6 +310,10 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 ## Design notes
 
 **Input**
+- A car takes a `DriveCommand` and nothing else. It asks its `driver` for one every physics step: `PlayerDriver` for you, `AiDriver` for opponents, `tests/autopilot.gd` for the checks. The car never reads `Input`.
+- Each device turns its own raw values into steering, throttle and brake (`DrivingDevice`): ramps, deadzones, calibration and response curves stay there. A new device is a new subclass added to `PlayerDriver.devices`.
+- With several devices at once, the deepest pedal wins, and steering belongs to the device that last *steered*. Other keys do not take it over, so a wheel held in a corner stays put when you press C. The device shown in the on-screen hints is separate and has no effect on driving.
+- Shift keys go through the command too. Traction control, brake bias and RWD / AWD do not: they are settings of the car.
 - Analog triggers map directly to linear throttle / brake. Throttle then goes through an adjustable pedal curve (`CarSetup.throttle_curve`) for easier throttle control on corner exit.
 - Deadzones are set on the InputMap actions (Godot rescales from the deadzone edge to 0–1). Adjust them in `input_settings.tres` or in game with the DZ tab of the electronics panel.
 - Steering speed depends on vehicle speed: large, fast steering at low speed; at high speed the maximum angle narrows to about 4.5° and the steering rate slows. Wheels skip this and are passed straight through (see Gamepads and wheels).
@@ -362,6 +370,7 @@ godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, 
 godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
 godot --headless -s res://tests/lap_records_check.gd   # lap record save / load / compare
 godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination
+godot --headless res://tests/player_driver_check.tscn   # every device: raw input to driving command, same as before the refactor, several devices at once, shifting, rumble
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
 godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background

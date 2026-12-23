@@ -21,6 +21,7 @@ var started := false
 ## 名次、圈數與 AI 對手；單人練習時為 null
 var director: RaceDirector
 var settings: RaceSettings
+var player_driver := PlayerDriver.new()
 var _motion_blur: MotionBlur
 var _slow_time := 0.0
 var _slow_frames := 0
@@ -35,6 +36,7 @@ func _ready() -> void:
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	car.freeze = true
 	car.controls_enabled = false
+	car.driver = player_driver
 	_apply_garage_choice()
 	settings = GameState.race_settings
 	_apply_lighting(track.def)
@@ -53,11 +55,15 @@ func _ready() -> void:
 		hud.bind_race(director)
 		director.final_lap.connect(func(): hud.toast(I18n.t("FINAL LAP")))
 		director.entry_finished.connect(_on_entry_finished)
+	var rumble := GamepadRumble.new(car, player_driver)
+	rumble.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(rumble)
 	_connect_pause_menu()
 	if TouchControls.wanted():
 		var touch := TouchControls.new()
 		touch.name = "TouchControls"
 		touch.bind(car, hud)
+		player_driver.add_device(touch.device)
 		add_child(touch)
 	if get_tree().current_scene == self:
 		begin.call_deferred()
@@ -317,7 +323,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"restart_race"):
 		restart()
 		return
-	if event.is_action_pressed(&"toggle_camera"):
+	if car.controls_enabled and event.is_action_pressed(&"gear_up"):
+		player_driver.shift(1)
+	elif car.controls_enabled and event.is_action_pressed(&"gear_down"):
+		player_driver.shift(-1)
+	elif event.is_action_pressed(&"toggle_camera"):
 		camera.toggle_mode()
 		hud.toast(I18n.f("Camera: %s", I18n.t(camera.mode_name())))
 	elif event.is_action_pressed(&"toggle_drivetrain"):

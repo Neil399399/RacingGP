@@ -100,7 +100,6 @@ func _pick_tyre(tyres: Array[TyreCompound]) -> TyreCompound:
 func _spawn(e: RaceEntry, parent: Node) -> CarController:
 	var car := (load("res://scenes/car/f1_car.tscn") as PackedScene).instantiate() as CarController
 	car.name = "Rival%d" % entries.size()
-	car.is_player = false
 	# 對手車不需要玩家那套多層引擎聲與方塊車身
 	car.get_node(^"EngineAudio").free()
 	var loader := car.get_node(^"ExternalModel") as CarModelLoader
@@ -139,10 +138,9 @@ func _give_ai(e: RaceEntry, skill: float) -> void:
 		ai.pace = minf(ai.pace, NARROW_MAX_PACE)
 	ai.power = lv[1]
 	ai.reaction = randf_range(0.15, 0.4)
-	ai.enabled = e.car.controls_enabled
 	e.ai = ai
 	ai.setup(e, self)
-	e.car.input = ai
+	e.car.driver = ai
 
 
 ## AI 與名單互相參照（RefCounted），離場時要拆開才會釋放。
@@ -150,7 +148,7 @@ func _exit_tree() -> void:
 	for e in entries:
 		e.ai = null
 		if is_instance_valid(e.car):
-			e.car.input = DriverInput.new()
+			e.car.driver = Driver.new()
 	entries.clear()
 	order.clear()
 	_stuck.clear()
@@ -253,7 +251,6 @@ func _update_positions() -> void:
 func take_over_player() -> void:
 	if player.ai:
 		return
-	player.car.is_player = false
 	player.car.auto_gearbox = true
 	_give_ai(player, 0.0)
 	player.ai.pace = 0.8

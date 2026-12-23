@@ -109,7 +109,7 @@ func _check_race() -> void:
 		for j in range(i + 1, d.entries.size()):
 			clear = clear and d.entries[i].car.global_position.distance_to(d.entries[j].car.global_position) > 6.0
 	_check(clear, "grid slots do not overlap")
-	_check(d.entries.all(func(e: RaceEntry) -> bool: return e.is_player or e.car.is_player == false), "opponents ignore the player's controls")
+	_check(d.entries.all(func(e: RaceEntry) -> bool: return (e.car.driver is PlayerDriver) == e.is_player), "opponents ignore the player's controls")
 	race.begin()
 	var from := d.entries[0].car.global_position
 	while not d.running:
@@ -117,7 +117,7 @@ func _check_race() -> void:
 	_check(d.entries[0].car.global_position.distance_to(from) < 0.5, "nobody jumps the start")
 
 	# 玩家停在原地：其他車要繞過去；重置不能疊到別台車上
-	d.player.car.input.enabled = false
+	d.player.car.driver = Driver.new()
 	while d.time < 7.0:
 		await get_tree().physics_frame
 	_check(d.player.position == 5, "a stationary player drops to last")

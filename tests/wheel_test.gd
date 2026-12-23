@@ -135,11 +135,15 @@ func _run() -> void:
 	_check(_setup.wheel_brake() > 0.99, "full brake = 1 (got %.3f)" % _setup.wheel_brake())
 	_check(Input.get_action_strength(&"accelerate") == 0.0, "wheel pedals never leak into gamepad trigger actions")
 
-	# DriverInput 走方向盤路徑
-	var di := DriverInput.new()
+	# 整條路：方向盤 → PlayerDriver → 指令
+	var driver := PlayerDriver.new()
+	var command := DriveCommand.new()
 	var setup_res: CarSetup = load("res://resources/cars/f1_car_setup.tres")
-	di.update(0.016, 100.0, setup_res, _setup.settings)
-	_check(absf(di.steer - 0.5) < 0.01 and di.brake > 0.99, "DriverInput uses wheel (steer %.2f brake %.2f)" % [di.steer, di.brake])
+	_axis(0, 0.1)
+	driver.drive(command, 0.016, 100.0, setup_res)
+	_axis(0, 0.2)
+	driver.drive(command, 0.016, 100.0, setup_res)
+	_check(absf(command.steer - 0.5) < 0.01 and command.brake > 0.99, "driving with the wheel (steer %.2f brake %.2f)" % [command.steer, command.brake])
 
 	# 撥片 → gear_up 動作
 	var ev := InputEventJoypadButton.new()
