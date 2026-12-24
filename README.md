@@ -280,6 +280,7 @@ fastest of those is the circuit's track record.
 - Pre-race setup shows your best for the chosen car / tyre / drivetrain, and the track record if another setup holds it.
 - In the HUD, PB is the saved record for this setup and RECORD the track record. The delta bar races against your saved record lap from the first lap, and purple sectors mean a sector faster than your record.
 - Switching RWD / AWD during a race voids the current lap. Later laps count for the new combination, and PB, purple sectors and the delta switch to its record.
+- Track limits: a lap is invalid as soon as all four wheels are off the road and the kerbs at the same time. Driving on a kerb, or with only some of the wheels off, is fine.
 - Invalid laps (track limits, car reset) are never saved. Delete the file to clear all records.
 
 ## Driving HUD

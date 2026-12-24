@@ -4,6 +4,8 @@ extends Node
 ## 在物理步內累加時間，跟畫面幀率無關。
 
 signal timing_started
+## 本圈因為四輪都離開賽道而作廢（每圈最多一次）
+signal track_limits_exceeded
 signal sector_completed(index: int, time: float, is_best: bool)
 signal lap_completed(lap_time: float, is_best: bool, valid: bool)
 ## 打破存檔紀錄（本車款 / 輪胎 / 驅動組合）；is_track_record = 也是整條賽道最快
@@ -12,7 +14,7 @@ signal record_broken(lap_time: float, previous: float, is_track_record: bool)
 enum State { WAITING, RUNNING }
 
 var track: Track
-var car: Node3D
+var car: CarController
 
 var state := State.WAITING
 var lap := 0
@@ -46,7 +48,7 @@ var _last_progress := -1.0
 var _sector_start := 0.0
 
 
-func setup(p_track: Track, p_car: Node3D) -> void:
+func setup(p_track: Track, p_car: CarController) -> void:
 	track = p_track
 	car = p_car
 	_last_progress = track.geometry.progress_near(car.global_position, -1.0)
@@ -104,6 +106,7 @@ func _physics_process(delta: float) -> void:
 		_last_progress = p
 		return
 
+	_check_track_limits()
 	lap_time += delta
 	_record_trace(p)
 	if current_sector < TrackGeometry.SECTORS - 1:
@@ -113,6 +116,13 @@ func _physics_process(delta: float) -> void:
 		_finish_sector(current_sector)
 		_finish_lap()
 	_last_progress = p
+
+
+## 四輪都壓在路面和路緣石外面，這一圈就作廢。騰空的輪子不算出界。
+func _check_track_limits() -> void:
+	if lap_valid and car.wheels_off_track >= 4:
+		invalidate_lap()
+		track_limits_exceeded.emit()
 
 
 func _record_trace(p: float) -> void:
