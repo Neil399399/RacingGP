@@ -6,12 +6,14 @@
     python3 tools/convert_f1_circuits.py f1-circuits.geojson
 
 會寫入 resources/tracks/<id>.tres 與 resources/tracks/track_catalog.tres。
-起終點線依 POLES 的真實桿位決定。改了起終點之後要重跑 tools/add_track_elevation.py，
-因為高度剖面從起終點開始算。
+檔案已經存在時，這支工具不產生的欄位（elevation、banking、手動調的 start_offset 等）會原樣保留。
+起終點線依 POLES 的真實桿位決定。中心線或起終點變了，舊的高度就對不上位置，
+最後會提醒要重跑 tools/add_track_elevation.py。
 """
 import json
 import math
 import os
+import re
 import sys
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "resources", "tracks")
@@ -147,19 +149,39 @@ def rotate_to_start(pts, pole):
     return [line] + [q for q in rest if math.dist(q, line) > 6.0]
 
 
-def write_tres(path, props, script_rel="res://scripts/resources/track_definition.gd"):
-    lines = [
-        '[gd_resource type="Resource" script_class="TrackDefinition" load_steps=2 format=3]',
-        "",
-        f'[ext_resource type="Script" path="{script_rel}" id="1"]',
-        "",
-        "[resource]",
-        'script = ExtResource("1")',
-    ]
-    for k, v in props.items():
-        lines.append(f"{k} = {v}")
+NEW_HEADER = """[gd_resource type="Resource" script_class="TrackDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/track_definition.gd" id="1"]
+
+[resource]
+"""
+# 這支工具不一定會寫、但歸它管的欄位：這次沒有產生就要拿掉，不能當成別人的欄位保留
+OPTIONAL_FIELDS = {"record_id"}
+
+
+def read_tres(path):
+    """回傳 (欄位之前的檔頭, {欄位: 值})；檔案不存在就是全新的檔頭。"""
+    if not os.path.exists(path):
+        return NEW_HEADER, {"script": 'ExtResource("1")'}
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    head, mark, body = text.partition("[resource]\n")
+    if not mark:
+        raise ValueError(f"{path} 裡找不到 [resource]")
+    # 值可能跨行，到下一個「欄位 = 」為止
+    fields = re.findall(r"^(\w+) = (.*?)(?=^\w+ = |\Z)", body, flags=re.M | re.S)
+    return head + mark, {k: v.rstrip() for k, v in fields}
+
+
+def write_tres(path, header, fields):
     with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+        f.write(header + "".join(f"{k} = {v}\n" for k, v in fields.items()))
+
+
+def same_points(a, b):
+    """兩個 PackedVector2Array 是不是同一條中心線（不管 0 和 0.0 這種寫法差異）。"""
+    a, b = ([float(v) for v in re.findall(r"-?\d[\d.e+-]*", text.partition("(")[2])] for text in (a, b))
+    return len(a) == len(b) and all(abs(x - y) < 0.05 for x, y in zip(a, b))
 
 
 def gd_str(s):
@@ -170,6 +192,8 @@ def main(src):
     data = json.load(open(src, encoding="utf-8"))
     os.makedirs(OUT, exist_ok=True)
     written = []
+    outdated = []  # 高度和中心線對不上（或還沒有高度）的賽道
+    check_offset = []  # 中心線變了，手動調過的 start_offset 也可能不對
     for feat in data["features"]:
         p = feat["properties"]
         tid = p["id"]
@@ -201,7 +225,15 @@ def main(src):
         if tid in RECORD_IDS:
             props["record_id"] = gd_str(RECORD_IDS[tid])
         fname = f"{tid}.tres"
-        write_tres(os.path.join(OUT, fname), props)
+        path = os.path.join(OUT, fname)
+        header, old = read_tres(path)
+        moved = "points" in old and not same_points(old["points"], props["points"])
+        if moved or "elevation" not in old:
+            outdated.append(tid)
+        if moved and float(old.get("start_offset", 0)) != 0.0:
+            check_offset.append(tid)
+        kept = {k: v for k, v in old.items() if k not in OPTIONAL_FIELDS or k in props}
+        write_tres(path, header, {**kept, **props})
         written.append((list(TRACKS).index(tid), fname))
         print(f"{tid:8s} {p['Name']}: {len(pts)} pts")
     written.sort()
@@ -214,6 +246,11 @@ def main(src):
     lines.append("tracks = Array[Resource]([" + ", ".join(f'ExtResource("t{i}")' for i in range(len(files))) + "])")
     with open(os.path.join(OUT, "track_catalog.tres"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+    if outdated:
+        print(f"\n注意：{', '.join(outdated)} 的中心線變了或還沒有高度，要接著重跑：")
+        print(f"    python3 tools/add_track_elevation.py {src}")
+    if check_offset:
+        print(f"\n注意：{', '.join(check_offset)} 的中心線變了，手動調過的 start_offset 要重新確認。")
 
 
 if __name__ == "__main__":
