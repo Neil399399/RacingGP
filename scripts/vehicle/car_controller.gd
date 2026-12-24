@@ -7,7 +7,7 @@ extends RigidBody3D
 ## 驅動輪的縱向需求超過抓地力時會打滑，並大幅降低側向抓地力：
 ## RWD 大油門出彎容易甩尾；AWD 把驅動力分散到四輪，出彎穩定。
 ##
-## 只收 DriveCommand（轉向、油門、煞車、換檔），不讀輸入裝置；指令由 driver 產生。
+## 只收 DriveCommand（轉向、油門、煞車、換檔、直線模式），不讀輸入裝置；指令由 driver 產生。
 
 signal drivetrain_changed(name: String)
 signal gear_changed(gear: int)
@@ -86,6 +86,8 @@ var _wheels: Array[Wheel] = []
 var _shift_timer := 0.0
 var _reverse_timer := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
+## 前後翼片（直線模式）；場景沒有掛時是 null，等於一直關著
+var aero: ActiveAero
 var _model: CarModel   ## 外部車模；測試可能把它拿掉
 
 
@@ -120,6 +122,7 @@ func _ready() -> void:
 		w.is_front = wheel_name.begins_with("WheelF")
 		_wheels.append(w)
 	_model = get_node_or_null(^"ExternalModel") as CarModel
+	aero = get_node_or_null(^"ActiveAero") as ActiveAero
 	apply_setup(setup)
 
 	_ray.exclude = [get_rid()]
@@ -291,6 +294,10 @@ func _physics_process(delta: float) -> void:
 		command.release(delta)
 	steer_angle = command.steer * setup.max_steer_angle(command_speed)
 	_shift_manually()
+	if command.straight_mode:
+		command.straight_mode = false
+		if aero:
+			aero.press()
 
 	var pedals := _resolve_pedals(delta)
 	var throttle: float = pedals.x
@@ -507,6 +514,10 @@ func _update_engine(delta: float, throttle: float) -> float:
 		return 0.0  # 斷油
 	var torque := setup.engine_torque(rpm) * pow(throttle, setup.throttle_curve)
 	var force := torque * ratio * setup.drivetrain_efficiency() / setup.wheel_radius
+	var loss := setup.electric_loss_kw(forward_speed * MS_TO_KMH)
+	if loss > 0.0:
+		force -= loss * 1000.0 * pow(throttle, setup.throttle_curve) * setup.drivetrain_efficiency() / forward_speed
+		force = maxf(force, 0.0)
 	force = minf(force, setup.max_wheel_force * throttle)
 	if gear < 0:
 		force = minf(force, mass * 4.0)  # 倒車限力
@@ -519,12 +530,13 @@ func _apply_aero(xf: Transform3D, fwd: Vector3, vel: Vector3) -> void:
 		return
 	var up := xf.basis.y
 	# 側翻 / 仰起時底板離開地面、下壓力消失，才不會把車吸在牆上（正常行駛與傾斜彎不受影響）
-	var down := setup.downforce_coef * forward_speed * forward_speed * smoothstep(0.3, 0.7, up.y)
+	var flaps := aero.amount if aero else 0.0
+	var down := setup.downforce_coef * lerpf(1.0, setup.straight_downforce_scale, flaps) * forward_speed * forward_speed * smoothstep(0.3, 0.7, up.y)
 	var front_pt := xf.basis * Vector3(0.0, 0.2, -1.8)
 	var rear_pt := xf.basis * Vector3(0.0, 0.2, 1.8)
 	apply_force(-up * down * setup.aero_balance_front, front_pt)
 	apply_force(-up * down * (1.0 - setup.aero_balance_front), rear_pt)
-	apply_central_force(-vel.normalized() * setup.drag_coef * v2)
+	apply_central_force(-vel.normalized() * setup.drag_coef * lerpf(1.0, setup.straight_drag_scale, flaps) * v2)
 
 
 ## 手動換檔：切到手排。倒車中不管升檔降檔都回到一檔。

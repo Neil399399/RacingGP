@@ -3,6 +3,7 @@ extends Driver
 ## 分割畫面的玩家：一個人只聽一支手把（PlayerDriver 則是合併所有裝置）。
 
 var gamepad := GamepadDevice.new()
+var _straight_down := false
 
 
 func _init(device: int) -> void:
@@ -16,6 +17,9 @@ func drive(command: DriveCommand, delta: float, speed_kmh: float, setup: CarSetu
 	command.throttle = gamepad.throttle(delta, settings)
 	command.brake = gamepad.brake()
 	command.shift = 0  # 試驗版固定自排
+	var down := is_down(&"straight_mode")
+	command.straight_mode = down and not _straight_down
+	_straight_down = down
 
 
 func let_go() -> void:

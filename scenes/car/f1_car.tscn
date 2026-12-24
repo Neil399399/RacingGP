@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/vehicle/car_model_loader.gd" id="8"]
 [ext_resource type="Script" path="res://scripts/vehicle/engine_audio.gd" id="9"]
 [ext_resource type="Script" path="res://scripts/vehicle/bounds_guard.gd" id="bounds_guard"]
+[ext_resource type="Script" path="res://scripts/vehicle/active_aero.gd" id="active_aero"]
 
 [sub_resource type="PhysicsMaterial" id="phys"]
 friction = 0.25
@@ -300,6 +301,9 @@ script = ExtResource("8")
 
 [node name="BoundsGuard" type="Node" parent="."]
 script = ExtResource("bounds_guard")
+
+[node name="ActiveAero" type="Node" parent="."]
+script = ExtResource("active_aero")
 
 [node name="TCamMount" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.997564, 0.0697565, 0, -0.0697565, 0.997564, 0, 1.15, -0.12)

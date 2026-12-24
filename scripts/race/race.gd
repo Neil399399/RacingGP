@@ -51,6 +51,8 @@ func _ready() -> void:
 	var guard := car.get_node(^"BoundsGuard") as BoundsGuard
 	guard.setup(track)
 	guard.contained.connect(_on_car_contained)
+	car.aero.setup(track)
+	car.aero.auto = settings.auto_straight
 	_load_lap_records()
 	hud.bind(car, timer, camera)
 	if director:
@@ -277,6 +279,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		player_driver.shift(1)
 	elif car.controls_enabled and event.is_action_pressed(&"gear_down"):
 		player_driver.shift(-1)
+	elif car.controls_enabled and event.is_action_pressed(&"straight_mode"):
+		player_driver.press_straight_mode()
 	elif event.is_action_pressed(&"toggle_camera"):
 		camera.toggle_mode()
 		hud.toast(I18n.f("Camera: %s", I18n.t(camera.mode_name())))
@@ -323,6 +327,8 @@ func _connect_pause_menu() -> void:
 		menu.setup_requested.connect(go_to_career)
 	else:
 		menu.setup_requested.connect(go_to_setup)
+	menu.straight_mode_requested.connect(_toggle_auto_straight)
+	menu.auto_straight = settings.auto_straight
 	menu.main_menu_requested.connect(go_to_main_menu)
 	hud.results.again_requested.connect(restart)
 	hud.results.settings_requested.connect(go_to_race_setup)
@@ -335,6 +341,14 @@ func _connect_pause_menu() -> void:
 func restart() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+## 直線模式自動 / 手動：馬上生效，下一場也沿用。
+func _toggle_auto_straight() -> void:
+	settings.auto_straight = not settings.auto_straight
+	RaceSettings.save_auto_straight(settings.auto_straight)
+	car.aero.auto = settings.auto_straight
+	hud.pause_menu.auto_straight = settings.auto_straight
 
 
 func go_to_setup() -> void:

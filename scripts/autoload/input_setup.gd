@@ -49,6 +49,7 @@ const ACTIONS := [
 	[&"gear_up", &"button", [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	[&"gear_down", &"button", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], []],
 	[&"toggle_gearbox", &"button", [KEY_M], [JOY_BUTTON_LEFT_STICK], []],
+	[&"straight_mode", &"button", [KEY_SPACE], [JOY_BUTTON_A], []],
 	# 功能
 	[&"toggle_drivetrain", &"button", [KEY_X], [JOY_BUTTON_X], []],
 	[&"toggle_camera", &"button", [KEY_C], [JOY_BUTTON_Y], []],
@@ -67,7 +68,7 @@ const ACTIONS := [
 ]
 
 ## 方向盤上可以綁定的動作（校正精靈依序詢問）。
-const WHEEL_BUTTON_ACTIONS := [&"gear_up", &"gear_down", &"toggle_camera", &"reset_car", &"pause"]
+const WHEEL_BUTTON_ACTIONS := [&"gear_up", &"gear_down", &"straight_mode", &"toggle_camera", &"reset_car", &"pause"]
 
 var settings: InputSettings
 var wheel_profile: WheelProfile

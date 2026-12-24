@@ -9,6 +9,7 @@ signal resume_requested
 signal restart_requested
 signal reset_car_requested
 signal setup_requested       ## 回賽前設定（換車 / 輪胎）
+signal straight_mode_requested  ## 直線模式改成自動 / 手動
 signal main_menu_requested   ## 回首頁選單
 
 ## [訊號, 英文文字（I18n 鍵）, 鍵盤快捷鍵提示]
@@ -18,6 +19,7 @@ const ITEMS := [
 	[&"reset_car_requested", "RESET CAR", "R"],
 	[&"setup_requested", "CHANGE CAR / TYRES", ""],
 	[&"controllers", "CONTROLLERS", "F3"],
+	[&"straight_mode_requested", "STRAIGHT MODE: %s", ""],
 	[&"volume", "VOLUME", ""],
 	[&"graphics", "GRAPHICS: %s", ""],
 	[&"language", "中文 / EN", "F2"],
@@ -33,6 +35,10 @@ var hint: Label
 var buttons: Array[Button] = []
 ## 「回賽前設定」那一項的文字；生涯賽事改成回生涯頁
 var setup_text := "CHANGE CAR / TYRES"
+var auto_straight := false:
+	set(v):
+		auto_straight = v
+		_update_text()
 
 
 func _init() -> void:
@@ -97,7 +103,13 @@ func _update_text() -> void:
 		if joy:
 			key = InputSetup.gamepad_label(PAD_ACTIONS[it[0]]) if PAD_ACTIONS.has(it[0]) else ""
 		var text_key: String = setup_text if it[0] == &"setup_requested" else it[1]
-		buttons[i].text = I18n.f(text_key, I18n.t(Graphics.quality_name())) if it[0] == &"graphics" else I18n.t(text_key)
+		match it[0]:
+			&"graphics":
+				buttons[i].text = I18n.f(text_key, I18n.t(Graphics.quality_name()))
+			&"straight_mode_requested":
+				buttons[i].text = I18n.f(text_key, I18n.t("AUTOMATIC" if auto_straight else "BUTTON"))
+			_:
+				buttons[i].text = I18n.t(text_key)
 		(buttons[i] as MenuItemButton).key_label.text = key
 	if joy:
 		hint.text = I18n.f("D-PAD SELECT · A CONFIRM · B / %s RESUME", InputSetup.gamepad_label(&"pause"))

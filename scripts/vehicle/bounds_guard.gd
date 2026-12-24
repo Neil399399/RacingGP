@@ -31,7 +31,8 @@ const WINDOW := 15.0
 var track: Track
 var _car: CarController
 var _env: TrackEnvironment
-var _progress := -1.0
+## 車子在賽道上的位置（公尺），-1 = 還不知道；同一台車的其他元件也用這個
+var progress := -1.0
 var _last := Vector3.INF
 
 
@@ -42,7 +43,7 @@ func _ready() -> void:
 func setup(p_track: Track) -> void:
 	track = p_track
 	_env = track.environment
-	_progress = -1.0
+	progress = -1.0
 
 
 func _physics_process(_delta: float) -> void:
@@ -53,33 +54,33 @@ func _physics_process(_delta: float) -> void:
 		_reset()
 		return
 	if _last.is_finite() and _last.distance_squared_to(p) > JUMP * JUMP:
-		_progress = -1.0
+		progress = -1.0
 	_last = p
-	_progress = track.geometry.progress_near(p, _progress, WINDOW)
-	var center := track.geometry.transform_at_progress(_progress).origin
+	progress = track.geometry.progress_near(p, progress, WINDOW)
+	var center := track.geometry.transform_at_progress(progress).origin
 	var flat := Vector2(p.x, p.z)
-	var bridge := track.bounds.on_bridge(_progress)
+	var bridge := track.bounds.on_bridge(progress)
 	var ground := center.y if bridge else _env.ground_height(flat)
 	if p.y < ground - (BRIDGE_FALL if bridge else FALL_DEPTH) and (bridge or not has_ground_below(_car, p)):
 		_reset()
 		return
-	var flying := p.y - ground > _env.collision_height(_progress) - 1.5
+	var flying := p.y - ground > _env.collision_height(progress) - 1.5
 	var limit := -FLYING_MARGIN if flying else 0.0
 	# 大多數時候離中心線很近，不必查鄰近路段
-	var to_wall := track.bounds.wall_offset_at(_progress) - flat.distance_to(Vector2(center.x, center.z))
+	var to_wall := track.bounds.wall_offset_at(progress) - flat.distance_to(Vector2(center.x, center.z))
 	if to_wall > maxf(BODY_HALF.length(), -limit) + 0.5:
 		return
-	var over := track.bounds.overshoot(flat, _progress)
+	var over := track.bounds.overshoot(flat, progress)
 	if over > limit:
 		_push_back(flat, over + (FLYING_MARGIN if flying else MARGIN))
 		return
-	var depth := corner_depth(_car, track.bounds, _progress)
+	var depth := corner_depth(_car, track.bounds, progress)
 	if depth > CORNER_DEPTH:
 		_car.global_position += _inward(flat) * depth
 
 
 ## 車身四角插進牆裡最深多少公尺（<= 0 = 沒有碰到）。
-static func corner_depth(car: CarController, bounds: TrackBounds, progress: float) -> float:
+static func corner_depth(car: CarController, bounds: TrackBounds, at: float) -> float:
 	var xf := car.global_transform
 	if xf.basis.y.y < UPRIGHT:
 		return 0.0
@@ -87,12 +88,12 @@ static func corner_depth(car: CarController, bounds: TrackBounds, progress: floa
 	for x: float in [-BODY_HALF.x, BODY_HALF.x]:
 		for z: float in [-BODY_HALF.y, BODY_HALF.y]:
 			var c := xf * (BODY_CENTER + Vector3(x, CORNER_HEIGHT, z))
-			depth = maxf(depth, bounds.overshoot(Vector2(c.x, c.z), progress))
+			depth = maxf(depth, bounds.overshoot(Vector2(c.x, c.z), at))
 	return depth
 
 
 func _inward(flat: Vector2) -> Vector3:
-	var dir := track.bounds.inward(flat, _progress)
+	var dir := track.bounds.inward(flat, progress)
 	return Vector3(dir.x, 0.0, dir.y)
 
 
@@ -115,6 +116,6 @@ func _push_back(flat: Vector2, distance: float) -> void:
 
 
 func _reset() -> void:
-	_car.teleport(track.geometry.transform_at_progress(maxf(_progress, 0.0), 0.0, 0.4))
+	_car.teleport(track.geometry.transform_at_progress(maxf(progress, 0.0), 0.0, 0.4))
 	_last = Vector3.INF
 	contained.emit(true)
