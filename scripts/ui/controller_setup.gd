@@ -282,10 +282,9 @@ func _toggle_invert() -> void:
 
 func _adjust_rumble(dir: int) -> void:
 	var s := InputSetup.settings
-	s.rumble_strength = clampf(s.rumble_strength + dir * 0.2, 0.0, 1.0)
+	InputSetup.set_rumble_strength(s.rumble_strength + dir * 0.2)
 	if s.rumble_strength > 0.0 and InputSetup.last_device == InputSetup.JOYPAD:
 		Input.start_joy_vibration(InputSetup.last_joy_device, 0.4 * s.rumble_strength, 0.6 * s.rumble_strength, 0.25)
-	InputSetup.settings_changed.emit()
 	_refresh_texts()
 
 

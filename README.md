@@ -258,7 +258,7 @@ The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**
 
 ### Gamepads and wheels
 
-- **Gamepads** (Xbox, PlayStation, Switch Pro…) work with no setup. They rumble on kerbs, grass / gravel and when the tyres slide or lock (strength in F3, 0 = off).
+- **Gamepads** (Xbox, PlayStation, Switch Pro…) work with no setup. They rumble on kerbs, grass / gravel and when the tyres slide or lock (strength in F3, 0 = off, saved in `user://settings.cfg`).
 - **Gamepad buttons**: F3 → *Gamepad buttons* lists what every button does. Choose an action, then press the new button, trigger or stick direction. If another action already used it, the two swap. Holding a button lights up its action. *Restore defaults* undoes everything. Menus always use the D-pad / stick, A and B. The same mapping applies to every gamepad and is saved to `user://gamepad_bindings.cfg`. PlayStation pads show their own button names; other pads show Xbox names.
 - **Wheels** are detected by name (Logitech G923 / G29 / G920, Thrustmaster, Fanatec, Moza…). If yours is not, open F3 and press *Set as wheel*. Steering works straight away; open **F3 → Calibrate wheel** once so the game learns the pedals and paddles:
   1. turn the wheel about 90° right and hold, then back to centre;
@@ -290,7 +290,7 @@ fastest of those is the circuit's track record.
 - Map (top right): coloured by sector, with your car, the AI cars, the current sector and the next corner number (T1, T2…, detected automatically from curvature).
 - Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.
 - Tyre card (bottom left): compound, temperature and remaining tread of each tyre.
-- Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts.
+- Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts; the deadzone is saved in `user://settings.cfg`.
 - Cockpit view: gear, speed and rev lights move to the steering wheel's own screen and the bottom dash is hidden.
 - Braking line on the track, coloured live from your current speed: green = you can take that stretch at this speed, yellow = close to the limit, red = too fast, brake before you get there (toggle with L). The limits come from the corner radius, the car's grip / downforce / brakes, the tyre compound and its temperature and wear.
 - The visual style is inspired by [LibreCorsa](https://github.com/librecorsa/librecorsa). All code and assets were written from scratch; none of its AGPL code or assets are used.
@@ -353,7 +353,7 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 - With several devices at once, the deepest pedal wins, and steering belongs to the device that last *steered*. Other keys do not take it over, so a wheel held in a corner stays put when you press C. The device shown in the on-screen hints is separate and has no effect on driving.
 - Shift keys go through the command too. Traction control, brake bias and RWD / AWD do not: they are settings of the car.
 - Analog triggers map directly to linear throttle / brake. Throttle then goes through an adjustable pedal curve (`CarSetup.throttle_curve`) for easier throttle control on corner exit.
-- Deadzones are set on the InputMap actions (Godot rescales from the deadzone edge to 0–1). Adjust them in `input_settings.tres` or in game with the DZ tab of the electronics panel.
+- Deadzones are set on the InputMap actions (Godot rescales from the deadzone edge to 0–1). Adjust them in `input_settings.tres` or in game with the DZ tab of the electronics panel; a value saved from the game wins over the `.tres` default.
 - Steering speed depends on vehicle speed: large, fast steering at low speed; at high speed the maximum angle narrows to about 4.5° and the steering rate slows. Wheels skip this and are passed straight through (see Gamepads and wheels).
 
 **Vehicle physics** (`car_controller.gd`, a custom RigidBody3D rather than VehicleBody3D)
@@ -421,6 +421,7 @@ godot --headless res://tests/track_model_check.tscn   # 3D circuit model: every 
 godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
 godot --headless res://tests/pause_menu_check.tscn   # pause menu: keyboard, gamepad, clicks, restart, back to menu
 godot --headless res://tests/gamepad_bindings_check.tscn   # remapping: assign, swap, save, triggers as buttons
+godot --headless res://tests/input_settings_check.tscn   # rumble strength and steering deadzone: saving, restart, defaults, bad values
 godot --headless res://tests/cockpit_view_check.tscn   # steering wheel split out and turning the right way, eye point, camera cycle
 godot --headless res://tests/volume_check.tscn   # volume: keys, gamepad, dragging, mute, saving
 godot --headless res://tests/graphics_check.tscn   # quality levels: switch, save, automatic step-down
