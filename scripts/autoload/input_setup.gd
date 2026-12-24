@@ -16,6 +16,9 @@ signal settings_changed
 signal joypads_changed
 
 const SETTINGS_PATH := "res://resources/input/input_settings.tres"
+const SAVE_FILE := "settings.cfg"
+## 停止調整幾秒後才寫檔：電控面板在比賽中一格一格調，不必每按一次就寫一次。
+const SAVE_DELAY := 1.0
 const CONTROLLER_SETUP_SCRIPT := "res://scripts/ui/controller_setup.gd"
 
 const KEYBOARD := &"keyboard"
@@ -84,26 +87,61 @@ var _ui_joy_templates := {} ## ui_* 動作原本綁在「所有裝置」的手�
 var _ui_sticks := []         ## [ui_* 動作, 軸, 方向]：操作選單的搖桿，見 _navigate_with_stick
 var _ui_stick_down := {}     ## [動作, 裝置] -> true，目前推著的
 var _overlay: Node
+var _save_timer := Timer.new()  ## 還在跑 = 有改過的設定還沒寫檔
 var _axis_buttons := []      ## [動作, 裝置, 輸入]：綁在扳機 / 搖桿上的開關類動作
 var _axis_down := {}         ## [動作, 裝置] -> true，目前按著的
 
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	settings = load(SETTINGS_PATH) as InputSettings
-	if settings == null:
-		settings = InputSettings.new()
+	_save_timer.one_shot = true
+	_save_timer.ignore_time_scale = true
+	_save_timer.timeout.connect(_save_settings)
+	add_child(_save_timer)
 	_capture_ui_templates()
 	load_saved()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
-## 讀玩家的方向盤校正與手把按鍵，並套用。
+## 離開遊戲（或 iPad 切到背景，之後可能直接被系統關掉）時，把還沒寫的設定寫進去。
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_APPLICATION_PAUSED:
+		if not _save_timer.is_stopped():
+			_save_settings()
+
+
+## 讀玩家的震動強度、轉向死區、方向盤校正與手把按鍵，並套用。
 func load_saved() -> void:
+	_load_settings()  # 要在 register_actions() 之前，轉向動作的死區在那裡設定
 	wheel_profile = WheelProfile.load_saved()
 	gamepad_bindings = GamepadBindings.new(_default_gamepad_bindings())
 	_scan_joypads()
 	register_actions()
+
+
+## 預設值來自 input_settings.tres，玩家調過的值蓋上去。
+func _load_settings() -> void:
+	_save_timer.stop()
+	var defaults := load(SETTINGS_PATH) as InputSettings
+	settings = defaults.duplicate() if defaults else InputSettings.new()
+	var cfg := ConfigFile.new()
+	cfg.load(SaveFolder.file(SAVE_FILE))
+	settings.steer_deadzone = _saved_number(cfg, "steer_deadzone", settings.steer_deadzone, 0.5)
+	settings.rumble_strength = _saved_number(cfg, "rumble_strength", settings.rumble_strength, 1.0)
+
+
+func _saved_number(cfg: ConfigFile, key: String, default: float, highest: float) -> float:
+	var v: Variant = cfg.get_value("input", key, default)
+	return clampf(v, 0.0, highest) if v is float or v is int else default
+
+
+func _save_settings() -> void:
+	_save_timer.stop()
+	var cfg := ConfigFile.new()
+	cfg.load(SaveFolder.file(SAVE_FILE))
+	cfg.set_value("input", "steer_deadzone", settings.steer_deadzone)
+	cfg.set_value("input", "rumble_strength", settings.rumble_strength)
+	cfg.save(SaveFolder.file(SAVE_FILE))
 
 
 func register_actions() -> void:
@@ -265,6 +303,13 @@ func save_wheel_profile() -> void:
 
 # --- 震動 -------------------------------------------------------------------
 
+## 調整震動強度並記住。
+func set_rumble_strength(value: float) -> void:
+	settings.rumble_strength = clampf(snappedf(value, 0.01), 0.0, 1.0)
+	_save_timer.start(SAVE_DELAY)
+	settings_changed.emit()
+
+
 ## 對一支手把送出震動（weak = 高頻小馬達、strong = 低頻大馬達，0..1）。
 ## 方向盤不支援 Godot 的 rumble（力回饋需要 SDK），送了也不會有作用。
 func rumble(device: int, weak: float, strong: float, duration: float) -> void:
@@ -341,11 +386,12 @@ func _send_action(action: StringName, pressed: bool) -> void:
 
 # --- 死區 -------------------------------------------------------------------
 
-## 執行期調整轉向死區（會同步更新 InputMap）。
+## 執行期調整轉向死區並記住（會同步更新 InputMap）。
 func set_steer_deadzone(value: float) -> void:
-	settings.steer_deadzone = clampf(value, 0.0, 0.5)
+	settings.steer_deadzone = clampf(snappedf(value, 0.01), 0.0, 0.5)
 	for action in STEER_ACTIONS:
 		InputMap.action_set_deadzone(action, settings.steer_deadzone)
+	_save_timer.start(SAVE_DELAY)
 	settings_changed.emit()
 
 

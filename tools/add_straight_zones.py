@@ -4,7 +4,7 @@
     python3 tools/add_straight_zones.py
 
 ZONES 的數字是遊戲裡的進度（公尺，沿行駛方向從起終點線算起），起點大於終點 = 跨過起終點線。
-要改區段就改這裡再重跑；重跑 convert_f1_circuits.py 之後也要重跑這支。
+要改區段就改這裡再重跑。convert_f1_circuits.py 會保留這個欄位；但起終點或中心線變了，這裡的公尺數也要跟著改。
 
 哪幾段開放：照 2026 年各站 FIA 公布的區段。
 - PlanetF1 每站的報導（例 https://www.planetf1.com/news/fia-abu-dhabi-grand-prix-2026-active-aero）

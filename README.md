@@ -168,13 +168,20 @@ The menu has the 24 real circuits of the 2026 calendar plus one test circuit. Tr
 rotating 3D model with its sectors and height differences, and the loading screen fills the same model as it loads.
 
 - Centrelines come from [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, see `resources/tracks/LICENSE-f1-circuits.md`), converted to metres at real scale. Lengths are within 1% of the official figures.
-- To regenerate: `python3 tools/convert_f1_circuits.py f1-circuits.geojson` (style, night race and road width are set at the top of the script).
+- To regenerate, run both tools in this order:
+  ```sh
+  curl -LO https://raw.githubusercontent.com/bacinger/f1-circuits/master/f1-circuits.geojson
+  python3 tools/convert_f1_circuits.py f1-circuits.geojson   # centreline, start line, style, night race, road width
+  python3 tools/add_track_elevation.py f1-circuits.geojson   # elevation and banking along that centreline (needs Pillow)
+  ```
+  The first tool keeps every field it does not generate, such as `elevation`, `banking` or a `start_offset` tuned by hand.
+  When a centreline has changed, the old heights no longer line up with it, and the tool tells you to run the second one.
 - The start line and driving direction match the real races: pole position is where the pole car stood on the 2025 / 2026 grid (car positions from [TracingInsights](https://github.com/TracingInsights), Apache-2.0), good to about 10 m. The positions are in `POLES` in `tools/convert_f1_circuits.py`; after changing one, add 1 to `START_REVISION` and run both tools, because the height profile starts at the line.
   - Some circuits time the lap at a separate finish line 100–300 m before the start line (Monza, Suzuka, Austin). The game uses the start line for both.
 - Elevation: every circuit has a height profile sampled every 10 m along the centreline (`elevation` in the `.tres`),
   taken from public DEM data (AWS Terrain Tiles), filtered to remove buildings / tree canopy and limited to a 20% grade.
   For example Spa ≈ 105 m, Austria 63 m, Monaco 48 m, Suzuka 43 m, Interlagos 43 m, Monza 17 m.
-  - To regenerate: `python3 tools/add_track_elevation.py f1-circuits.geojson` (needs Pillow; only rewrites the `elevation` line).
+  - `tools/add_track_elevation.py` only rewrites the `elevation` and `banking` lines.
   - Suzuka's crossover is a real bridge (the west straight passes over). Singapore's DEM picks up rooftops, so its relief is scaled down.
   - The surrounding terrain is interpolated from the track heights, and grandstands, buildings and trees sit on it.
 - Banking: every corner on permanent circuits gets 0–3° of camber into the corner, scaled by curvature (street circuits get none).
@@ -274,7 +281,7 @@ The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**
 
 ### Gamepads and wheels
 
-- **Gamepads** (Xbox, PlayStation, Switch Pro…) work with no setup. They rumble on kerbs, grass / gravel and when the tyres slide or lock (strength in F3, 0 = off).
+- **Gamepads** (Xbox, PlayStation, Switch Pro…) work with no setup. They rumble on kerbs, grass / gravel and when the tyres slide or lock (strength in F3, 0 = off, saved in `user://settings.cfg`).
 - **Gamepad buttons**: F3 → *Gamepad buttons* lists what every button does. Choose an action, then press the new button, trigger or stick direction. If another action already used it, the two swap. Holding a button lights up its action. *Restore defaults* undoes everything. Menus always use the D-pad / stick, A and B. The same mapping applies to every gamepad and is saved to `user://gamepad_bindings.cfg`. PlayStation pads show their own button names; other pads show Xbox names.
 - **Wheels** are detected by name (Logitech G923 / G29 / G920, Thrustmaster, Fanatec, Moza…). If yours is not, open F3 and press *Set as wheel*. Steering works straight away; open **F3 → Calibrate wheel** once so the game learns the pedals and paddles:
   1. turn the wheel about 90° right and hold, then back to centre;
@@ -297,6 +304,7 @@ fastest of those is the circuit's track record.
 - In the HUD, PB is the saved record for this setup and RECORD the track record. The delta bar races against your saved record lap from the first lap, and purple sectors mean a sector faster than your record.
 - Switching RWD / AWD during a race voids the current lap. Later laps count for the new combination, and PB, purple sectors and the delta switch to its record.
 - Records from before straight mode are kept. Their sector times and delta are not compared with new laps, because the cars now drive differently.
+- Track limits: a lap is invalid as soon as all four wheels are off the road and the kerbs at the same time. Driving on a kerb, or with only some of the wheels off, is fine.
 - Invalid laps (track limits, car reset) are never saved. Delete the file to clear all records.
 
 ## Driving HUD
@@ -308,7 +316,7 @@ fastest of those is the circuit's track record.
 - Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.
 - Straight mode light (above the dash): appears inside a straight mode zone, names the button to press, and lights up while the wings are open.
 - Tyre card (bottom left): compound, temperature and remaining tread of each tyre.
-- Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts.
+- Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts; the deadzone is saved in `user://settings.cfg`.
 - Cockpit view: gear, speed and rev lights move to the steering wheel's own screen and the bottom dash is hidden.
 - Braking line on the track, coloured live from your current speed: green = you can take that stretch at this speed, yellow = close to the limit, red = too fast, brake before you get there (toggle with L). The limits come from the corner radius, the car's grip / downforce / brakes, the tyre compound and its temperature and wear.
 - The visual style is inspired by [LibreCorsa](https://github.com/librecorsa/librecorsa). All code and assets were written from scratch; none of its AGPL code or assets are used.
@@ -372,7 +380,7 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 - With several devices at once, the deepest pedal wins, and steering belongs to the device that last *steered*. Other keys do not take it over, so a wheel held in a corner stays put when you press C. The device shown in the on-screen hints is separate and has no effect on driving.
 - Shift keys go through the command too. Traction control, brake bias and RWD / AWD do not: they are settings of the car.
 - Analog triggers map directly to linear throttle / brake. Throttle then goes through an adjustable pedal curve (`CarSetup.throttle_curve`) for easier throttle control on corner exit.
-- Deadzones are set on the InputMap actions (Godot rescales from the deadzone edge to 0–1). Adjust them in `input_settings.tres` or in game with the DZ tab of the electronics panel.
+- Deadzones are set on the InputMap actions (Godot rescales from the deadzone edge to 0–1). Adjust them in `input_settings.tres` or in game with the DZ tab of the electronics panel; a value saved from the game wins over the `.tres` default.
 - Steering speed depends on vehicle speed: large, fast steering at low speed; at high speed the maximum angle narrows to about 4.5° and the steering rate slows. Wheels skip this and are passed straight through (see Gamepads and wheels).
 
 **Vehicle physics** (`car_controller.gd`, a custom RigidBody3D rather than VehicleBody3D)
@@ -426,10 +434,11 @@ godot --headless --fixed-fps 120 res://tests/career_check.tscn   # career: point
 godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
 godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
 godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962   # fires cars at the barriers at 343 km/h all around the circuit; none may get out (no id = all circuits, guard=off = walls only)
-godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
+godot --headless res://tests/elevation_check.tscn                                 # per circuit: height data present, relief, grade, terrain poking through the road
 godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
 godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
 godot --headless --fixed-fps 120 res://tests/straight_mode_check.tscn   # straight mode: zones on every circuit, opening and closing, button and automatic
+godot --headless --fixed-fps 120 res://tests/surface_warning_check.tscn   # the off-track warning names the surface under the wheels: run-off, sand or grass
 godot --headless res://tests/lap_records_check.tscn   # lap record save / load / compare
 godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination
 godot --headless res://tests/player_driver_check.tscn   # every device: raw input to driving command, same as before the refactor, several devices at once, shifting, rumble
@@ -437,10 +446,12 @@ godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wi
 godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
 godot --headless res://tests/track_select_check.tscn   # track select with a gamepad: D-pad, stick, another device resting on an axis, after F3
+godot --headless res://tests/menu_step_check.tscn   # left / right on tyres and race settings: one stick push or D-pad press is one step, holding a key keeps stepping
 godot --headless res://tests/track_model_check.tscn   # 3D circuit model: every track builds, signs not hiding the road, framing, loading fill
 godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu
 godot --headless res://tests/pause_menu_check.tscn   # pause menu: keyboard, gamepad, clicks, restart, back to menu
 godot --headless res://tests/gamepad_bindings_check.tscn   # remapping: assign, swap, save, triggers as buttons
+godot --headless res://tests/input_settings_check.tscn   # rumble strength and steering deadzone: saving, restart, defaults, bad values
 godot --headless res://tests/cockpit_view_check.tscn   # steering wheel split out and turning the right way, eye point, camera cycle
 godot --headless res://tests/volume_check.tscn   # volume: keys, gamepad, dragging, mute, saving
 godot --headless res://tests/graphics_check.tscn   # quality levels: switch, save, automatic step-down

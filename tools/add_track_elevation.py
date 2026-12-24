@@ -8,7 +8,7 @@
     curl -LO https://raw.githubusercontent.com/bacinger/f1-circuits/master/f1-circuits.geojson
     python3 tools/add_track_elevation.py f1-circuits.geojson
 
-只會改寫 resources/tracks/<id>.tres 的 elevation 一行，其他欄位（含手動調整的起終點）不動。
+只會改寫 resources/tracks/<id>.tres 的 elevation 和 banking，其他欄位（含手動調整的起終點）不動。
 測試賽道 test_circuit 用程式產生的起伏。
 資料來源標示見 resources/tracks/LICENSE-f1-circuits.md。
 """

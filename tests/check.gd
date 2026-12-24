@@ -34,7 +34,8 @@ func _enter_tree() -> void:
 	OS.add_logger(_errors)
 	if not with_sound:
 		get_tree().node_added.connect(_mute)
-	_saves = DirAccess.create_temp("racinggp-check")
+	# create_temp 只用時間取名，run_all.py 同時啟動的檢查偶爾會撞名而失敗，所以加上行程編號
+	_saves = DirAccess.create_temp("racinggp-check-%d" % OS.get_process_id())
 	SaveFolder.path = _saves.get_current_dir()
 	# Autoload 比檢查早載入，已經讀過玩家的檔案，要重讀一次
 	Graphics.load_saved()

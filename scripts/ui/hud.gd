@@ -260,7 +260,7 @@ func _process(delta: float) -> void:
 	var off := car.wheels_off_track >= 2
 	warn_panel.visible = off
 	if off:
-		var txt := I18n.t("GRASS · LOW GRIP" if car.wheels_on_grass >= 2 else ("SAND · LOW GRIP" if _on_sand() else "RUN-OFF"))
+		var txt := I18n.t("GRASS · LOW GRIP" if car.wheels_on_grass >= 2 else ("SAND · LOW GRIP" if car.wheels_on_sand >= 2 else "RUN-OFF"))
 		if warn_label.text != txt:
 			warn_label.text = txt
 			warn_panel.reset_size()
@@ -275,10 +275,6 @@ func _process(delta: float) -> void:
 		_toast_time -= delta
 		if _toast_time <= 0.0:
 			toast_panel.visible = false
-
-
-func _on_sand() -> bool:
-	return timer.track and timer.track.def and timer.track.def.style == TrackDefinition.Style.DESERT
 
 
 func _on_lap_completed(lap_time: float, is_best: bool, valid: bool) -> void:
