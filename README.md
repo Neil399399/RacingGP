@@ -410,6 +410,7 @@ godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962  
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
 godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
 godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
+godot --headless --fixed-fps 120 res://tests/surface_warning_check.tscn   # the off-track warning names the surface under the wheels: run-off, sand or grass
 godot --headless res://tests/lap_records_check.tscn   # lap record save / load / compare
 godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination
 godot --headless res://tests/player_driver_check.tscn   # every device: raw input to driving command, same as before the refactor, several devices at once, shifting, rumble

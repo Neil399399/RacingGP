@@ -65,6 +65,7 @@ OPTIONS = {
     "career_check": (FIXED, {"": []}),
     "split_screen_check": (FIXED, {"": []}),
     "split_seats_check": (FIXED, {"": []}),
+    "surface_warning_check": (FIXED, {"": []}),
     "top_speed_check": (FIXED, {"": []}),
     # The headless renderer does not keep object positions
     "trackside_check": (RENDERER, {"": []}),
