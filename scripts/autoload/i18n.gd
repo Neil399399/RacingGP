@@ -337,6 +337,7 @@ const ZH := {
 	"Gearbox: %s": "變速箱：%s",
 	"Braking line: %s": "煞車參考線：%s",
 	"Car reset (lap invalidated)": "車輛已重置（本圈不計）",
+	"Track limits (lap invalidated)": "四輪超出賽道（本圈不計）",
 	"Language: English": "語言：中文",
 	# Touch controls (iPad)
 	"◀  STEER  ▶": "◀  轉向  ▶",

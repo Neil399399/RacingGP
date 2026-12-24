@@ -48,6 +48,7 @@ func _ready() -> void:
 		_setup_race()
 	_place_on_grid()
 	timer.setup(track, car)
+	timer.track_limits_exceeded.connect(func(): hud.toast(I18n.t("Track limits (lap invalidated)")))
 	var guard := car.get_node(^"BoundsGuard") as BoundsGuard
 	guard.setup(track)
 	guard.contained.connect(_on_car_contained)
