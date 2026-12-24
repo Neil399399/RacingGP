@@ -41,6 +41,7 @@ var rpm := 4000.0
 var auto_gearbox := true
 var steer_angle := 0.0
 var wheels_on_grass := 0
+var wheels_on_sand := 0
 var wheels_off_track := 0
 var wheels_on_kerb := 0
 var wheels_on_loose := 0   ## 不在柏油也不在路肩上
@@ -305,6 +306,7 @@ func _physics_process(delta: float) -> void:
 	var total_drive_slip := 0.0
 	var driven := 0
 	wheels_on_grass = 0
+	wheels_on_sand = 0
 	wheels_off_track = 0
 	wheels_on_kerb = 0
 	wheels_on_loose = 0
@@ -332,6 +334,8 @@ func _physics_process(delta: float) -> void:
 		var surf := Surfaces.get_params(w.surface)
 		if w.surface == Surfaces.GRASS:
 			wheels_on_grass += 1
+		elif w.surface == Surfaces.SAND:
+			wheels_on_sand += 1
 		if surf.offroad:
 			wheels_off_track += 1
 		if w.surface == Surfaces.KERB:
