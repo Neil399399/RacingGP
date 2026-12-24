@@ -153,13 +153,20 @@ The menu has the 24 real circuits of the 2026 calendar plus one test circuit. Tr
 rotating 3D model with its sectors and height differences, and the loading screen fills the same model as it loads.
 
 - Centrelines come from [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT, see `resources/tracks/LICENSE-f1-circuits.md`), converted to metres at real scale. Lengths are within 1% of the official figures.
-- To regenerate: `python3 tools/convert_f1_circuits.py f1-circuits.geojson` (style, night race and road width are set at the top of the script).
+- To regenerate, run both tools in this order:
+  ```sh
+  curl -LO https://raw.githubusercontent.com/bacinger/f1-circuits/master/f1-circuits.geojson
+  python3 tools/convert_f1_circuits.py f1-circuits.geojson   # centreline, start line, style, night race, road width
+  python3 tools/add_track_elevation.py f1-circuits.geojson   # elevation and banking along that centreline (needs Pillow)
+  ```
+  The first tool keeps every field it does not generate, such as `elevation`, `banking` or a `start_offset` tuned by hand.
+  When a centreline has changed, the old heights no longer line up with it, and the tool tells you to run the second one.
 - The start line and driving direction match the real races: pole position is where the pole car stood on the 2025 / 2026 grid (car positions from [TracingInsights](https://github.com/TracingInsights), Apache-2.0), good to about 10 m. The positions are in `POLES` in `tools/convert_f1_circuits.py`; after changing one, add 1 to `START_REVISION` and run both tools, because the height profile starts at the line.
   - Some circuits time the lap at a separate finish line 100–300 m before the start line (Monza, Suzuka, Austin). The game uses the start line for both.
 - Elevation: every circuit has a height profile sampled every 10 m along the centreline (`elevation` in the `.tres`),
   taken from public DEM data (AWS Terrain Tiles), filtered to remove buildings / tree canopy and limited to a 20% grade.
   For example Spa ≈ 105 m, Austria 63 m, Monaco 48 m, Suzuka 43 m, Interlagos 43 m, Monza 17 m.
-  - To regenerate: `python3 tools/add_track_elevation.py f1-circuits.geojson` (needs Pillow; only rewrites the `elevation` line).
+  - `tools/add_track_elevation.py` only rewrites the `elevation` and `banking` lines.
   - Suzuka's crossover is a real bridge (the west straight passes over). Singapore's DEM picks up rooftops, so its relief is scaled down.
   - The surrounding terrain is interpolated from the track heights, and grandstands, buildings and trees sit on it.
 - Banking: every corner on permanent circuits gets 0–3° of camber into the corner, scaled by curvature (street circuits get none).
@@ -407,7 +414,7 @@ godot --headless --fixed-fps 120 res://tests/career_check.tscn   # career: point
 godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
 godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
 godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962   # fires cars at the barriers at 343 km/h all around the circuit; none may get out (no id = all circuits, guard=off = walls only)
-godot --headless res://tests/elevation_check.tscn                                 # per circuit: relief, grade, terrain poking through the road
+godot --headless res://tests/elevation_check.tscn                                 # per circuit: height data present, relief, grade, terrain poking through the road
 godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
 godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
 godot --headless res://tests/lap_records_check.tscn   # lap record save / load / compare
