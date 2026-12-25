@@ -17,6 +17,23 @@ const RAMP_DROP := 0.5
 const MAX_TERRAIN_GAP := 0.3
 const GROUND_PARAMS: Array[String] = ["albedo_tex", "variation_tex", "tint", "macro_tint", "tile_size", "variation_size", "macro_strength"]
 
+
+class Row:
+	var inner: float
+	var outer: float
+	var height: float
+	var on_terrain: bool
+
+	func _init(p_inner: float, p_outer: float, p_height: float, p_on_terrain := true) -> void:
+		inner = p_inner
+		outer = p_outer
+		height = p_height
+		on_terrain = p_on_terrain
+
+	func middle() -> float:
+		return (inner + outer) * 0.5
+
+
 var _env: TrackEnvironment
 var _geo: TrackGeometry
 var _ramp_meets_terrain := 0.0
@@ -57,36 +74,36 @@ func build(env: TrackEnvironment, ground: ShaderMaterial) -> void:
 				data.clear()
 
 
-func _rows() -> Array[Vector3]:
+func _rows() -> Array[Row]:
 	var wall := _geo.wall_offset - _geo.road_half_width
 	var first := _ramp_meets_terrain
 	var third := (wall - 0.1 - first) / 3.0
 	return [
-		Vector3(_geo.runoff_width - (first - _geo.runoff_width), first, MOWN_HEIGHT),
-		Vector3(first, first + third, MOWN_HEIGHT),
-		Vector3(first + third, first + third * 2.0, MOWN_HEIGHT),
-		Vector3(first + third * 2.0, wall - 0.1, MOWN_HEIGHT),
-		Vector3(wall + 0.55, wall + 0.55 + ROUGH_WIDTH, ROUGH_HEIGHT),
-		Vector3(wall + 0.55 + ROUGH_WIDTH, wall + 0.55 + ROUGH_WIDTH * 2.0, ROUGH_HEIGHT),
+		Row.new(_geo.runoff_width - (first - _geo.runoff_width), first, MOWN_HEIGHT, false),
+		Row.new(first, first + third, MOWN_HEIGHT),
+		Row.new(first + third, first + third * 2.0, MOWN_HEIGHT),
+		Row.new(first + third * 2.0, wall - 0.1, MOWN_HEIGHT),
+		Row.new(wall + 0.55, wall + 0.55 + ROUGH_WIDTH, ROUGH_HEIGHT),
+		Row.new(wall + 0.55 + ROUGH_WIDTH, wall + 0.55 + ROUGH_WIDTH * 2.0, ROUGH_HEIGHT),
 	]
 
 
-func _cross_section(o: float, side: float, rows: Array[Vector3]) -> Array:
+func _cross_section(o: float, side: float, rows: Array[Row]) -> Array:
 	var f := _geo.frame_at(o)
 	var out := []
 	for row in rows:
-		out.append([_surface_point(f, side, row.x, row.y), _surface_point(f, side, row.y, row.y)])
+		out.append([_surface_point(f, side, row.inner, row.on_terrain), _surface_point(f, side, row.outer, row.on_terrain)])
 	return out
 
 
-func _surface_point(f: Array, side: float, from_road_edge: float, row_end: float) -> Vector3:
+func _surface_point(f: Array, side: float, from_road_edge: float, on_terrain: bool) -> Vector3:
 	var p: Vector3 = f[0] + f[2] * side * (_geo.road_half_width + from_road_edge)
-	if row_end > _ramp_meets_terrain:
+	if on_terrain:
 		p.y = _env.terrain_surface_height(Vector2(p.x, p.z))
 	return p
 
 
-func _add_patch(xforms: Array[Transform3D], data: Array[Color], a: Array, b: Array, row: Vector3, o: float) -> void:
+func _add_patch(xforms: Array[Transform3D], data: Array[Color], a: Array, b: Array, row: Row, o: float) -> void:
 	var a_in: Vector3 = a[0]
 	var a_out: Vector3 = a[1]
 	var b_in: Vector3 = b[0]
@@ -98,15 +115,15 @@ func _add_patch(xforms: Array[Transform3D], data: Array[Color], a: Array, b: Arr
 	if along.dot(forward) < PATCH_LENGTH * 0.2 or _env.track.bounds.on_bridge(o):
 		return
 	var flat := Vector2(center.x, center.z)
-	var lateral := _geo.road_half_width + (row.x + row.y) * 0.5
+	var lateral := _geo.road_half_width + row.middle()
 	if _env.dist_to_track(flat, lateral + 1.0) < lateral - 0.6 or not _env._is_free(flat, 1.0):
 		return
 	var terrain_gap := center.y - _env.terrain_surface_height(flat)
-	if terrain_gap < -MAX_TERRAIN_GAP or (terrain_gap > MAX_TERRAIN_GAP and row.y > _ramp_meets_terrain):
+	if terrain_gap < -MAX_TERRAIN_GAP or (row.on_terrain and terrain_gap > MAX_TERRAIN_GAP):
 		return
 	var twist := a_in.y + b_out.y - a_out.y - b_in.y
 	xforms.append(Transform3D(Basis(across, Vector3.UP, along), center))
-	data.append(Color((row.x + row.y) * 0.5, row.y - row.x, twist, row.z))
+	data.append(Color(row.middle(), row.outer - row.inner, twist, row.height))
 
 
 func _add_chunk(holder: Node3D, mesh: Mesh, xforms: Array[Transform3D], data: Array[Color], from: float, to: float) -> void:

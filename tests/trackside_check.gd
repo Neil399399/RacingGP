@@ -5,6 +5,8 @@ extends Check
 
 const GRASS_HEIGHT_TOLERANCE := 0.35
 const GRASS_EDGE_OVERLAP := 0.7
+const GRASS_ROOT_TOLERANCE := 0.03
+const GRASS_ROW_ON_SURFACE := 0.75
 
 
 func _run() -> void:
@@ -15,7 +17,9 @@ func _run() -> void:
 		track.definition = def
 		var t0 := Time.get_ticks_msec()
 		add_child(track)
-		_look_around(track, def, Time.get_ticks_msec() - t0)
+		var ms := Time.get_ticks_msec() - t0
+		await physics_frames(2)
+		_look_around(track, def, ms)
 		track.free()
 		await frames()
 
@@ -65,6 +69,7 @@ func _look_around(track: Track, def: TrackDefinition, ms: int) -> void:
 					if env.dist_to_track(Vector2(p.x, p.z)) < paved and not _on_other_level(track, p, paved):
 						problems.append("%s #%d 在路面 / 緩衝區上" % [n, i])
 	var patches := _look_at_grass(env, paved, problems)
+	_look_for_buried_or_floating_rows(track, env, problems)
 	if (patches > 0) != (def.style == TrackDefinition.Style.PARK):
 		problems.append("草皮 %d 塊，和賽道風格不符" % patches)
 	if stands == 0:
@@ -98,3 +103,35 @@ func _look_at_grass(env: TrackEnvironment, paved: float, problems: Array[String]
 			if gap < -GRASS_HEIGHT_TOLERANCE or (on_terrain and gap > GRASS_HEIGHT_TOLERANCE):
 				problems.append("草皮離地面 %.2f m %s" % [gap, p])
 	return patches
+
+
+func _look_for_buried_or_floating_rows(track: Track, env: TrackEnvironment, problems: Array[String]) -> void:
+	var holder := env.get_node_or_null(^"Grass")
+	if holder == null:
+		return
+	var space := track.get_world_3d().direct_space_state
+	var placed := {}
+	var on_surface := {}
+	for chunk: MultiMeshInstance3D in holder.get_children():
+		if chunk.visibility_range_begin > 0.0:
+			continue
+		var mm := chunk.multimesh
+		for i in mm.instance_count:
+			var root := mm.get_instance_transform(i).origin
+			var row := snappedf(mm.get_instance_custom_data(i).r, 0.01)
+			placed[row] = placed.get(row, 0) + 1
+			if absf(root.y - _visible_surface_height(space, root)) <= GRASS_ROOT_TOLERANCE:
+				on_surface[row] = on_surface.get(row, 0) + 1
+	for row: float in placed:
+		var share: float = float(on_surface.get(row, 0)) / placed[row]
+		if share < GRASS_ROW_ON_SURFACE:
+			problems.append("離路邊 %.1f m 的那排草只有 %.0f%% 貼著地面" % [row, share * 100.0])
+
+
+func _visible_surface_height(space: PhysicsDirectSpaceState3D, p: Vector3) -> float:
+	var ray := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 3.0, p + Vector3.DOWN * 5.0)
+	var hit := space.intersect_ray(ray)
+	while not hit.is_empty() and not String(hit.collider.name) in ["Ground", "Runoff"]:
+		ray.exclude += [hit.rid]
+		hit = space.intersect_ray(ray)
+	return -INF if hit.is_empty() else hit.position.y
