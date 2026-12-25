@@ -81,6 +81,7 @@ func build(p_track: Track, p_def: TrackDefinition) -> void:
 	match def.style:
 		TrackDefinition.Style.PARK:
 			_build_trees(false, int(geo.length / 1.1))
+			GrassVerge.new().build(self, load(GROUND_MATS[def.style]))
 		TrackDefinition.Style.DESERT:
 			_build_trees(true, int(geo.length / 20.0))
 		TrackDefinition.Style.CITY:
@@ -191,6 +192,20 @@ func ground_height(p: Vector2) -> float:
 	var a := lerpf(_hm[k], _hm[k + 1], fx)
 	var b := lerpf(_hm[k + _hm_w], _hm[k + _hm_w + 1], fx)
 	return lerpf(a, b, fz)
+
+
+func terrain_surface_height(p: Vector2) -> float:
+	var gx := clampf((p.x - _hm_origin.x) / TERRAIN_STEP, 0.0, _hm_w - 1.001)
+	var gz := clampf((p.y - _hm_origin.y) / TERRAIN_STEP, 0.0, _hm_d - 1.001)
+	var k := int(gz) * _hm_w + int(gx)
+	var fx := gx - int(gx)
+	var fz := gz - int(gz)
+	var b := _hm[k + 1]
+	var c := _hm[k + _hm_w]
+	if fx + fz <= 1.0:
+		return _hm[k] + (b - _hm[k]) * fx + (c - _hm[k]) * fz
+	var d := _hm[k + _hm_w + 1]
+	return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
 
 
 ## 地形高度網格：

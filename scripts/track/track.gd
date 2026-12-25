@@ -28,6 +28,7 @@ const ROAD_TOP := 0.06
 const KERB_TOP := 0.075
 ## 緩衝區比路面低一點
 const RUNOFF_TOP := 0.0
+const RUNOFF_BLEND_START := 0.75
 ## 路面網格沿線間距（公尺）
 const SURFACE_STEP := 2.0
 ## 發車格：22 格左右交錯。桿位車輛中心在起終點線後 GRID_FIRST 公尺，之後每格再往後 GRID_GAP 公尺
@@ -154,7 +155,7 @@ func _runoff_material(blend: bool) -> ShaderMaterial:
 	var spec: Variant = ground.get_shader_parameter(&"specular_amount")
 	if spec != null:
 		m.set_shader_parameter(&"ground_specular", spec)
-	m.set_shader_parameter(&"blend_start", geometry.runoff_width * 0.75)
+	m.set_shader_parameter(&"blend_start", geometry.runoff_width * RUNOFF_BLEND_START)
 	return m
 
 

@@ -32,6 +32,19 @@ func _run() -> void:
 	race.free()
 	Graphics.cycle()
 	expect(Graphics.quality == Graphics.Quality.LOW, "cycle wraps after the race scene is gone")
+	_check_grass_follows_quality()
+
+
+func _check_grass_follows_quality() -> void:
+	GameState.selected_track = load("res://resources/tracks/it-1922.tres")
+	var race := (load("res://scenes/race.tscn") as PackedScene).instantiate() as Race
+	add_child(race)
+	race.set_process(false)
+	var grass := race.track.get_node(^"Generated/Environment/Grass") as Node3D
+	expect(not grass.visible, "LOW: no grass blades")
+	Graphics.quality = Graphics.Quality.MEDIUM
+	expect(grass.visible, "BALANCED: grass blades on")
+	race.free()
 
 
 ## 模擬 4 秒多的 20 fps。

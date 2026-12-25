@@ -52,6 +52,7 @@ func _ready() -> void:
 	var sun := $Sun as DirectionalLight3D
 	RaceLighting.apply(track.def, env, sun)
 	RaceLighting.set_floodlights(track.def, get_tree(), env.environment, sun, false)
+	GrassVerge.show_blades(get_tree(), false)
 	if track.speed_line:
 		track.speed_line.visible = false  # 只能依一台車的車速變色
 	_setup_cars()

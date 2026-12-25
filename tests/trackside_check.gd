@@ -3,6 +3,9 @@ extends Check
 ## 需要真的渲染器：--headless 的假渲染器不保存 MultiMesh 的位置，讀回來都是 0。
 ## 用法：xvfb-run godot --rendering-driver opengl3 --rendering-method gl_compatibility res://tests/trackside_check.tscn [-- 賽道檔名 ...]
 
+const GRASS_HEIGHT_TOLERANCE := 0.35
+const GRASS_EDGE_OVERLAP := 0.7
+
 
 func _run() -> void:
 	if not expect(DisplayServer.get_name() != "headless", "有真的渲染器（--headless 讀不到 MultiMesh 位置）"):
@@ -61,12 +64,37 @@ func _look_around(track: Track, def: TrackDefinition, ms: int) -> void:
 				for p: Vector3 in pts:
 					if env.dist_to_track(Vector2(p.x, p.z)) < paved and not _on_other_level(track, p, paved):
 						problems.append("%s #%d 在路面 / 緩衝區上" % [n, i])
+	var patches := _look_at_grass(env, paved, problems)
+	if (patches > 0) != (def.style == TrackDefinition.Style.PARK):
+		problems.append("草皮 %d 塊，和賽道風格不符" % patches)
 	if stands == 0:
 		problems.append("沒有看台")
 	if env.get_node_or_null(^"Walls") == null:
 		problems.append("沒有護牆碰撞")
 	if TracksideKit.AD_TEXTS.find(def.location.to_upper()) < 0:
 		problems.append("AD_TEXTS 沒有地名 %s" % def.location)
-	expect(problems.is_empty(), "%-28s 看台 %2d  物件 %5d  生成 %5d ms  問題 %d" % [def.display_name.left(28), stands, instances, ms, problems.size()])
+	expect(problems.is_empty(), "%-28s 看台 %2d  物件 %5d  草皮 %5d  生成 %5d ms  問題 %d" % [def.display_name.left(28), stands, instances, patches, ms, problems.size()])
 	for p in problems.slice(0, 5):
 		print("    ", p)
+
+
+func _look_at_grass(env: TrackEnvironment, paved: float, problems: Array[String]) -> int:
+	var holder := env.get_node_or_null(^"Grass")
+	if holder == null:
+		return 0
+	var patches := 0
+	for chunk: MultiMeshInstance3D in holder.get_children():
+		if chunk.visibility_range_begin > 0.0:
+			continue
+		var mm := chunk.multimesh
+		patches += mm.instance_count
+		for i in mm.instance_count:
+			var p := mm.get_instance_transform(i).origin
+			var flat := Vector2(p.x, p.z)
+			if env.dist_to_track(flat, paved + 5.0) < paved - GRASS_EDGE_OVERLAP:
+				problems.append("草皮長在路面 / 緩衝區上 %s" % p)
+			var gap := p.y - env.terrain_surface_height(flat)
+			var on_terrain := mm.get_instance_custom_data(i).r > env.geo.runoff_width + 1.0
+			if gap < -GRASS_HEIGHT_TOLERANCE or (on_terrain and gap > GRASS_HEIGHT_TOLERANCE):
+				problems.append("草皮離地面 %.2f m %s" % [gap, p])
+	return patches
