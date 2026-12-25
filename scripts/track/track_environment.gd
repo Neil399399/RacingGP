@@ -43,6 +43,7 @@ var rng := RandomNumberGenerator.new()
 var _grid := {}              ## Vector2i -> PackedVector2Array
 var _samples := PackedVector2Array()
 var _vc_mat: Material
+var _leaves: ShaderMaterial
 var _bounds := Rect2()
 ## 地形高度網格（列優先，x 方向 _hm_w 個點）
 var _hm := PackedFloat32Array()
@@ -88,6 +89,11 @@ func build(p_track: Track, p_def: TrackDefinition) -> void:
 			_build_city()
 	if def.night:
 		_build_lights()
+
+
+func smooth_leaf_edges(on: bool) -> void:
+	if _leaves:
+		_leaves.shader = load(TracksideKit.FOLIAGE_SHADER_PATH if on else TracksideKit.FOLIAGE_HARD_EDGES_SHADER_PATH)
 
 
 # ---------------------------------------------------------------- 距離查詢
@@ -1100,6 +1106,7 @@ const DEFAULT_CONIFER := 0.18
 func _build_trees(palm: bool, count: int) -> void:
 	var bark := TracksideKit.bark_material()
 	var leaves := TracksideKit.leaf_material()
+	_leaves = leaves
 	var core := TracksideKit.plain_material()
 	var min_off := geo.wall_offset + 7.0
 	var kinds := {}  # Plant -> Array[Transform3D]

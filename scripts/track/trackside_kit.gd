@@ -10,6 +10,7 @@ const PAINTED_MAT_PATH := "res://resources/materials/vertex_color.tres"
 const FACADE_SHADER_PATH := "res://resources/shaders/facade.gdshader"
 const FLAG_SHADER_PATH := "res://resources/shaders/flag.gdshader"
 const FOLIAGE_SHADER_PATH := "res://resources/shaders/foliage.gdshader"
+const FOLIAGE_HARD_EDGES_SHADER_PATH := "res://resources/shaders/foliage_hard_edges.gdshader"
 
 ## 廣告牌文字，順序 = ad_boards.png 的格子順序（改了要重跑貼圖工具）。
 ## 前 AD_GENERIC 個是虛構品牌，其餘是各賽道的地名（TrackDefinition.location 轉大寫）。

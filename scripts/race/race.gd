@@ -158,6 +158,7 @@ func _apply_graphics() -> void:
 	var effects := Graphics.quality > Graphics.Quality.LOW
 	RaceLighting.set_floodlights(track.def, get_tree(), env, sun, effects)
 	GrassVerge.show_blades(get_tree(), effects)
+	track.environment.smooth_leaf_edges(effects)
 	if effects and _motion_blur == null:
 		_motion_blur = MotionBlur.new()
 		camera.compositor = Compositor.new()

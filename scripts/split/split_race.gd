@@ -53,6 +53,7 @@ func _ready() -> void:
 	RaceLighting.apply(track.def, env, sun)
 	RaceLighting.set_floodlights(track.def, get_tree(), env.environment, sun, false)
 	GrassVerge.show_blades(get_tree(), false)
+	track.environment.smooth_leaf_edges(false)
 	if track.speed_line:
 		track.speed_line.visible = false  # 只能依一台車的車速變色
 	_setup_cars()
