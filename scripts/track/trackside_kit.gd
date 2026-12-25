@@ -9,6 +9,7 @@ const TEX := "res://assets/textures/trackside/"
 const PAINTED_MAT_PATH := "res://resources/materials/vertex_color.tres"
 const FACADE_SHADER_PATH := "res://resources/shaders/facade.gdshader"
 const FLAG_SHADER_PATH := "res://resources/shaders/flag.gdshader"
+const FOLIAGE_SHADER_PATH := "res://resources/shaders/foliage.gdshader"
 
 ## 廣告牌文字，順序 = ad_boards.png 的格子順序（改了要重跑貼圖工具）。
 ## 前 AD_GENERIC 個是虛構品牌，其餘是各賽道的地名（TrackDefinition.location 轉大寫）。
@@ -92,19 +93,10 @@ static func glass_material(night: bool) -> StandardMaterial3D:
 	return m
 
 
-static func leaf_material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load(TEX + "foliage.png")
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.alpha_scissor_threshold = 0.35
-	m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(1.0, 0.98, 0.9)
-	m.roughness = 0.85
-	m.metallic_specular = 0.15
-	m.backlight_enabled = true
-	m.backlight = Color(0.26, 0.32, 0.11)
+static func leaf_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(FOLIAGE_SHADER_PATH)
+	m.set_shader_parameter(&"albedo_tex", load(TEX + "foliage.png"))
 	return m
 
 
@@ -222,6 +214,41 @@ static func spectator_mesh() -> ArrayMesh:
 
 # ---------------------------------------------------------------- 樹
 
+static func _crown_lobes(kind: Plant, rng: RandomNumberGenerator) -> Array[Vector4]:
+	var lobes: Array[Vector4] = []
+	if kind == Plant.TALL:
+		for k in 7:
+			var f := k / 6.0
+			var a := k * 2.39996 + rng.randf_range(-0.4, 0.4)
+			var out := rng.randf_range(0.35, 0.75) * sin(PI * (0.2 + f * 0.7))
+			lobes.append(Vector4(cos(a) * out, lerpf(3.6, 10.4, f), sin(a) * out, lerpf(1.55, 0.95, f) * rng.randf_range(0.85, 1.15)))
+		return lobes
+	lobes.append(Vector4(rng.randf_range(-0.4, 0.4), rng.randf_range(6.6, 7.4), rng.randf_range(-0.4, 0.4), rng.randf_range(1.7, 2.1)))
+	for k in 7:
+		var a := k * TAU / 7.0 + rng.randf_range(-0.35, 0.35)
+		var out := rng.randf_range(1.5, 2.4)
+		lobes.append(Vector4(cos(a) * out, rng.randf_range(3.7, 6.4), sin(a) * out, rng.randf_range(1.25, 1.85)))
+	return lobes
+
+
+static func _crown_center(kind: Plant) -> Vector3:
+	return Vector3(0, 7.0 if kind == Plant.TALL else 4.6, 0)
+
+
+static func _leafy_lobe(st: SurfaceTool, lobe: Vector4, crown: Vector3, cards: int, size: float, rng: RandomNumberGenerator) -> void:
+	var c := Vector3(lobe.x, lobe.y, lobe.z)
+	for k in cards:
+		var y := 1.0 - 2.0 * (k + 0.5) / cards
+		var a := k * 2.39996 + lobe.x * 5.0
+		var ring := sqrt(1.0 - y * y)
+		var dir := Vector3(cos(a) * ring, y, sin(a) * ring)
+		var pos := c + dir * lobe.w * rng.randf_range(0.6, 1.0) * Vector3(1.0, 0.8, 1.0)
+		var outward := ((pos - crown).normalized() * 0.6 + dir * 0.6).normalized()
+		var buried := clampf((pos - crown).length() / 3.4, 0.0, 1.0)
+		var shade := lerpf(0.5, 1.0, buried) * lerpf(0.72, 1.12, clampf(outward.y * 0.5 + 0.5, 0.0, 1.0))
+		_card(st, pos, outward, size * rng.randf_range(0.8, 1.2), rng, k % 2, shade)
+
+
 ## 近景樹：表面 0 = 樹幹、表面 1 = 樹葉卡片。材質由呼叫端共用傳入。
 static func tree_mesh(kind: Plant, bark: Material, leaves: Material, tree_seed := 1) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
@@ -234,55 +261,45 @@ static func tree_mesh(kind: Plant, bark: Material, leaves: Material, tree_seed :
 	match kind:
 		Plant.BROADLEAF, Plant.TALL:
 			var tall := kind == Plant.TALL
-			var h := 11.0 if tall else 8.4
-			var fork := h * (0.3 if tall else 0.34)
-			_limb(trunk, Vector3(0, -0.6, 0), Vector3(0, fork, 0), 0.26, 0.19, 7)
-			_limb(trunk, Vector3(0, fork, 0), Vector3(rng.randf_range(-0.3, 0.3), h * 0.8, rng.randf_range(-0.3, 0.3)), 0.19, 0.05, 5)
-			var center := Vector3(0, h * 0.64, 0)
-			var radii := Vector3(1.5, h * 0.4, 1.5) if tall else Vector3(3.1, h * 0.33, 3.1)
-			for k in 5:
-				var a := k * TAU / 5.0 + rng.randf_range(-0.3, 0.3)
-				var tip := center + Vector3(cos(a) * radii.x * 0.7, rng.randf_range(-0.2, 0.4) * radii.y, sin(a) * radii.z * 0.7)
-				_limb(trunk, Vector3(0, fork + k * 0.22, 0), tip, 0.1, 0.03, 4)
-			# 樹葉：費氏球面分布的卡片；法線朝外，整個樹冠的明暗像一個立體團塊
-			var n := 64
-			for k in n:
-				var y := 1.0 - 2.0 * (k + 0.5) / n
-				var a := k * 2.39996
-				var r := sqrt(1.0 - y * y)
-				var dir := Vector3(cos(a) * r, y, sin(a) * r)
-				var depth := rng.randf_range(0.55, 0.98)
-				var pos := center + dir * radii * depth
-				var shade := lerpf(0.75, 1.0, clampf(0.5 + y * 0.5, 0.0, 1.0)) * lerpf(0.75, 1.0, depth)
-				_card(lf, pos, dir, rng.randf_range(1.9, 2.7) * (0.8 if tall else 1.0), rng, k % 2, shade)
+			var lobes := _crown_lobes(kind, rng)
+			var fork := Vector3(rng.randf_range(-0.12, 0.12), 2.6 if tall else 2.3, rng.randf_range(-0.12, 0.12))
+			var crown_top := Vector3(rng.randf_range(-0.3, 0.3), 9.6 if tall else 6.8, rng.randf_range(-0.3, 0.3))
+			_limb(trunk, Vector3(0, -0.6, 0), fork, 0.27, 0.2, 7)
+			_limb(trunk, fork, crown_top, 0.2, 0.05, 5)
+			for lobe in lobes:
+				var tip := Vector3(lobe.x, lobe.y, lobe.z)
+				_limb(trunk, fork.lerp(crown_top, clampf((lobe.y - fork.y) / (crown_top.y - fork.y) - 0.35, 0.0, 0.8)), tip, 0.09, 0.03, 4)
+				_leafy_lobe(lf, lobe, _crown_center(kind), 12, 1.5 if tall else 2.0, rng)
 		Plant.CONIFER:
 			var h := 13.0
 			_limb(trunk, Vector3(0, -0.6, 0), Vector3(0, h * 0.94, 0), 0.24, 0.03, 6)
-			var tiers := 13
+			var tiers := 18
 			for t in tiers:
 				var f := float(t) / (tiers - 1)
-				var y := lerpf(1.7, h * 0.93, pow(f, 0.9))
-				var reach := lerpf(3.1, 0.7, f)
-				var count := 7 if t < 7 else 5
+				var y := lerpf(1.3, h * 0.92, pow(f, 0.92))
+				var reach := lerpf(3.1, 0.75, f) * rng.randf_range(0.82, 1.1)
+				var count := 7 if t < 11 else 5
 				for k in count:
-					var a := (k + (t % 2) * 0.5) * TAU / count + rng.randf_range(-0.15, 0.15)
+					var a := k * TAU / count + t * 1.1 + rng.randf_range(-0.2, 0.2)
 					var dir := Vector3(cos(a), 0, sin(a))
-					_frond(lf, Vector3(0, y, 0), dir, reach, reach * 1.15, rng.randf_range(-0.55, -0.05), 0.0, 2, lerpf(0.75, 1.1, f) * rng.randf_range(0.85, 1.1), rng.randf_range(-0.75, 0.75))
-			_frond(lf, Vector3(0, h * 0.88, 0), Vector3(0.02, 1, 0).normalized(), 1.3, 0.9, 0.0, 0.0, 2, 1.1)
+					var length := reach * rng.randf_range(0.8, 1.1)
+					_frond(lf, Vector3(0, y, 0), dir, length, length * 1.1, lerpf(-0.1, 0.35, f), 0.55, 2, lerpf(0.72, 1.12, f) * rng.randf_range(0.8, 1.12), rng.randf_range(-0.5, 0.5))
+			_frond(lf, Vector3(0, h * 0.86, 0), Vector3(0.02, 1, 0).normalized(), 1.6, 1.0, 0.0, 0.0, 2, 1.1)
+			_frond(lf, Vector3(0, h * 0.86, 0), Vector3(0.02, 1, 0).normalized(), 1.6, 1.0, 0.0, 0.0, 2, 1.1, PI * 0.5)
 		Plant.PALM:
 			_limb(trunk, Vector3(0, -0.6, 0), Vector3(0.25, 4.0, 0.1), 0.22, 0.16, 7)
 			_limb(trunk, Vector3(0.25, 4.0, 0.1), Vector3(0.6, 7.6, 0.2), 0.16, 0.14, 7)
 			for k in 15:
 				var a := k * 2.39996
 				var lift := lerpf(0.75, -0.25, k / 14.0)
-				_frond(lf, Vector3(0.6, 7.6, 0.2), Vector3(cos(a), 0, sin(a)), 3.4, 1.5, lift, 1.5, 3, lerpf(1.1, 0.75, k / 14.0))
+				_frond(lf, Vector3(0.6, 7.6, 0.2), Vector3(cos(a), 0, sin(a)), 3.4, 1.7, lift, 1.5, 3, lerpf(1.1, 0.75, k / 14.0), 0.0, true)
 		Plant.SHRUB:
-			for k in 14:
-				var y := (k + 0.5) / 14.0
+			for k in 20:
+				var y := (k + 0.5) / 20.0
 				var a := k * 2.39996
 				var r := sqrt(1.0 - y * y)
 				var dir := Vector3(cos(a) * r, y, sin(a) * r)
-				_card(lf, dir * Vector3(0.75, 0.7, 0.75), dir, rng.randf_range(0.9, 1.3), rng, k % 2, lerpf(0.65, 1.05, y))
+				_card(lf, dir * Vector3(0.75, 0.7, 0.75), dir, rng.randf_range(0.9, 1.3), rng, k % 2, lerpf(0.6, 1.05, y))
 	if kind != Plant.SHRUB:
 		trunk.generate_normals()
 		trunk.commit(mesh)
@@ -301,25 +318,18 @@ static func tree_far_mesh(kind: Plant, core_mat: Material, leaves: Material, tre
 	var lf := SurfaceTool.new()
 	lf.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if kind == Plant.CONIFER:
-		cone(st, Vector3(0, 1.8, 0), 1.7, 10.8, 6, Color(0.17, 0.24, 0.16))
-		for t in 5:
-			for k in 3:
-				var a := (k + t * 0.4) * TAU / 3.0
-				var f := t / 4.0
-				_frond(lf, Vector3(0, lerpf(2.0, 11.0, f), 0), Vector3(cos(a), 0, sin(a)), lerpf(3.2, 1.2, f), lerpf(4.2, 1.6, f), -0.3, 0.0, 1, lerpf(0.75, 1.1, f), 0.55 if (k + t) % 2 == 0 else -0.55)
+		cone(st, Vector3(0, -0.4, 0), 0.5, 11.6, 5, Color(0.1, 0.15, 0.09))
+		for t in 8:
+			for k in 4:
+				var a := (k + t * 0.4) * TAU / 4.0
+				var f := t / 7.0
+				_frond(lf, Vector3(0, lerpf(1.6, 11.4, f), 0), Vector3(cos(a), 0, sin(a)), lerpf(3.2, 0.9, f), lerpf(4.2, 1.5, f), -0.12, 0.0, 1, lerpf(0.75, 1.1, f), 0.55 if (k + t) % 2 == 0 else -0.55)
 	else:
 		var tall := kind == Plant.TALL
-		var h := 11.0 if tall else 8.4
-		prism(st, Vector3(0, -0.6, 0), 0.26, 0.2, h * 0.45, 4, Color(0.36, 0.32, 0.27))
-		var c := Vector3(0, h * 0.64, 0)
-		var r := Vector3(1.6, h * 0.38, 1.6) if tall else Vector3(3.0, h * 0.31, 3.0)
-		_blob(st, c, r * 0.86)
-		for k in 16:
-			var y := 1.0 - 2.0 * (k + 0.5) / 16.0
-			var a := k * 2.39996
-			var q := sqrt(1.0 - y * y)
-			var dir := Vector3(cos(a) * q, y, sin(a) * q)
-			_card(lf, c + dir * r * 0.9, dir, 2.8 if tall else 3.7, rng, k % 2, lerpf(0.7, 0.95, y * 0.5 + 0.5))
+		prism(st, Vector3(0, -0.6, 0), 0.26, 0.2, 5.0, 4, Color(0.36, 0.32, 0.27))
+		_blob(st, Vector3(0, 7.0, 0) if tall else Vector3(0, 5.0, 0), Vector3(0.8, 3.0, 0.8) if tall else Vector3(2.0, 1.7, 2.0))
+		for lobe in _crown_lobes(kind, rng):
+			_leafy_lobe(lf, lobe, _crown_center(kind), 5, 2.0 if tall else 2.8, rng)
 	st.generate_normals()
 	var mesh := st.commit()
 	mesh.surface_set_material(0, core_mat)
@@ -344,7 +354,7 @@ static func _blob(st: SurfaceTool, c: Vector3, r: Vector3) -> void:
 			var d: Vector3 = pt.call(i + 1, j)
 			var e: Vector3 = pt.call(i + 1, j + 1)
 			var out := a + b + d + e
-			st.set_color(Color(0.19, 0.25, 0.11).lerp(Color(0.34, 0.43, 0.18), 1.0 - float(i) / (rings - 1)))
+			st.set_color(Color(0.13, 0.18, 0.08).lerp(Color(0.24, 0.31, 0.13), 1.0 - float(i) / (rings - 1)))
 			if i > 0:
 				tri_out(st, c + a * r, c + b * r, c + e * r, out)
 			if i < rings - 1:
@@ -377,8 +387,7 @@ static func _card(st: SurfaceTool, pos: Vector3, dir: Vector3, size: float, rng:
 
 
 ## 從 root 沿水平方向 dir 伸出的枝條 / 棕櫚葉，segs 段往下彎。lift = 起始仰角（弧度），droop = 全長彎下的角度，roll = 繞枝條軸的翻轉。
-static func _frond(st: SurfaceTool, root: Vector3, dir: Vector3, length: float, width: float, lift: float, droop: float, segs: int, shade: float, roll := 0.0) -> void:
-	var palm := droop > 0.0
+static func _frond(st: SurfaceTool, root: Vector3, dir: Vector3, length: float, width: float, lift: float, droop: float, segs: int, shade: float, roll := 0.0, palm := false) -> void:
 	var cell := Rect2(0.5 if palm else 0.0, 0.5, 0.5, 0.5)
 	var up := Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT
 	var side := dir.cross(up).normalized().rotated(dir, roll) * width * 0.5
@@ -393,8 +402,25 @@ static func _frond(st: SurfaceTool, root: Vector3, dir: Vector3, length: float, 
 		st.set_normal((n + dir * 0.6).normalized())
 		var v1 := cell.end.y - cell.size.y * k / segs
 		var v0 := cell.end.y - cell.size.y * (k + 1) / segs
-		_leaf_quad(st, p - side, p + side, p + step + side, p + step - side, Rect2(cell.position.x, v0, cell.size.x, v1 - v0))
+		var full_width := palm or segs == 1
+		var w0 := 1.0 if full_width else _needle_outline(float(k) / segs)
+		var w1 := 1.0 if full_width else _needle_outline(float(k + 1) / segs)
+		_leaf_strip(st, p - side * w0, p + side * w0, p + step + side * w1, p + step - side * w1, cell.get_center().x, cell.size.x * 0.5 * w0, cell.size.x * 0.5 * w1, v0, v1)
 		p += step
+
+
+static func _needle_outline(along: float) -> float:
+	return lerpf(0.45, 1.0, along * 2.0) if along < 0.5 else lerpf(1.0, 0.2, along * 2.0 - 1.0)
+
+
+static func _leaf_strip(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, near_half: float, far_half: float, v_far: float, v_near: float) -> void:
+	var ua := Vector2(u - near_half, v_near)
+	var ub := Vector2(u + near_half, v_near)
+	var uc := Vector2(u + far_half, v_far)
+	var ud := Vector2(u - far_half, v_far)
+	for pair in [[a, ua], [c, uc], [b, ub], [a, ua], [d, ud], [c, uc]]:
+		st.set_uv(pair[1])
+		st.add_vertex(pair[0])
 
 
 ## 不改變繞向的四邊形（a 左下、b 右下、c 右上、d 左上），法線沿用 set_normal 的值。

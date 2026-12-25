@@ -24,8 +24,9 @@ const MAIN_STRAIGHT := 300.0
 const AD_PITCH := 8.0        ## 牆上一塊廣告牌的長度（護牆每段 2 m 的整數倍）
 ## 夜賽照明燈的群組，Race 依畫質開關
 const FLOODLIGHT_GROUP := &"floodlights"
-const TREE_CHUNK := 200.0
-const TREE_LOD := 230.0      ## 超過這個距離的樹換成低面數團塊
+const TREE_CHUNK := 130.0
+const TREE_LOD := 170.0      ## 超過這個距離的樹換成低面數團塊
+const TREE_VARIANTS := 2
 const PAINTED_MAT_PATH := "res://resources/materials/vertex_color.tres"
 ## 各風格的地面 PBR 材質（Poly Haven / ambientCG，CC0）
 const GROUND_MATS := {
@@ -1114,12 +1115,19 @@ func _build_trees(palm: bool, count: int) -> void:
 		kinds[kind].append(_plant(pos, rng.randf_range(1.0, 1.75)))
 		placed += 1
 	for kind: TracksideKit.Plant in kinds:
-		var near := TracksideKit.tree_mesh(kind, bark, leaves, def.env_seed + kind)
+		var spots: Array[Transform3D] = kinds[kind]
 		if palm:
-			_multimesh_chunks("Palms", near, kinds[kind], [], true)
+			_multimesh_chunks("Palms", TracksideKit.tree_mesh(kind, bark, leaves, def.env_seed + kind), spots, [], true)
 			continue
-		_multimesh_chunks("Trees%d" % kind, near, kinds[kind], [], true, TREE_CHUNK, 0.0, TREE_LOD)
-		_multimesh_chunks("TreesFar%d" % kind, TracksideKit.tree_far_mesh(kind, core, leaves, def.env_seed + kind), kinds[kind], [], false, TREE_CHUNK, TREE_LOD, 0.0)
+		for v in TREE_VARIANTS:
+			var share: Array[Transform3D] = []
+			for i in range(v, spots.size(), TREE_VARIANTS):
+				share.append(spots[i])
+			var shape_seed := def.env_seed + kind + v * 100
+			_multimesh_chunks("Trees%d_%d" % [kind, v], TracksideKit.tree_mesh(kind, bark, leaves, shape_seed), share, [], false, TREE_CHUNK, 0.0, TREE_LOD)
+			var far := TracksideKit.tree_far_mesh(kind, core, leaves, shape_seed)
+			_multimesh_chunks("TreesFar%d_%d" % [kind, v], far, share, [], false, TREE_CHUNK, TREE_LOD, 0.0)
+			_multimesh_chunks("TreesShadow%d_%d" % [kind, v], far, share, [], true, TREE_CHUNK, 0.0, TREE_LOD, true)
 	# 護牆外的灌木
 	var shrubs: Array[Transform3D] = []
 	for k in int(geo.length / (18.0 if palm else 6.0)):
@@ -1273,7 +1281,7 @@ func _add_floodlight(from: Vector3, target: Vector3) -> void:
 
 # ---------------------------------------------------------------- 網格工具
 
-func _multimesh_chunks(prefix: String, mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], shadows: bool, chunk := CHUNK, range_begin := 0.0, range_end := 0.0) -> void:
+func _multimesh_chunks(prefix: String, mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], shadows: bool, chunk := CHUNK, range_begin := 0.0, range_end := 0.0, shadow_only := false) -> void:
 	var buckets := {}
 	for i in xforms.size():
 		var o := xforms[i].origin
@@ -1298,4 +1306,6 @@ func _multimesh_chunks(prefix: String, mesh: Mesh, xforms: Array[Transform3D], c
 		mmi.visibility_range_begin = range_begin
 		mmi.visibility_range_end = range_end
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if shadow_only:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		add_child(mmi)
