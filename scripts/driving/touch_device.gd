@@ -20,3 +20,4 @@ func release() -> void:
 	raw_steer = 0.0
 	raw_throttle = 0.0
 	raw_brake = 0.0
+	overtake = false

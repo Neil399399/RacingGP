@@ -170,5 +170,34 @@ func _check_race() -> void:
 	Input.action_release(&"overtake")
 	race.player_driver.drive(command, 0.01, 300.0, race.car.setup)
 	expect(not command.overtake, "letting go stops it")
+	_check_touch(race)
 	race.queue_free()
 	await frames(2)
+
+
+## 觸控：點一下 OT 開、再點一下關，不用一直按著；電量失效時自己放開。SM 只在手動時出現。
+func _check_touch(race: Race) -> void:
+	var touch := TouchControls.new()
+	touch.bind(race.car, race.hud)
+	race.player_driver.add_device(touch.device)
+	race.add_child(touch)
+	race.hud.overtake_light.enabled = true
+	race.car.aero.auto = true
+	expect(touch._mode_buttons().size() == 1, "touch: only OT while straight mode is automatic")
+	race.car.aero.auto = false
+	expect(touch._mode_buttons().size() == 2, "touch: SM joins it when straight mode is manual")
+	var command := DriveCommand.new()
+	var at: Vector2 = (touch._mode_buttons()[0][2] as Rect2).get_center()
+	for wanted: bool in [true, false, true]:
+		for pressed: bool in [true, false]:
+			var ev := InputEventScreenTouch.new()
+			ev.position = at
+			ev.pressed = pressed
+			touch._input(ev)
+		race.player_driver.drive(command, 0.01, 300.0, race.car.setup)
+		expect(command.overtake == wanted, "touch: a tap turns overtake %s" % ("on" if wanted else "off"))
+	race.car.overtake.revoke()
+	touch._process(0.0)
+	race.player_driver.drive(command, 0.01, 300.0, race.car.setup)
+	expect(not command.overtake, "touch: it lets go once the energy is gone")
+	expect(race.hud.overtake_light.text() == "OT", "touch: the dash names no key")

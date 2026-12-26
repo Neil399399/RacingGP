@@ -63,6 +63,13 @@ func _run() -> void:
 	for d: int in PADS:
 		_plug(d, true)
 	expect(_pads(race) == PADS, "each gamepad gets its own seat")
+	var seat: SplitSeat = race.seats[1]
+	seat.entry.car.overtake.grant()
+	seat.entry.car.overtake.enable()
+	await frames(2)
+	expect(seat._overtake.can_use() and seat._overtake.text().begins_with("OT  ") and not race.seats[0]._overtake.can_use(),
+		"a view shows the overtake mode of its own car")
+	seat.entry.car.overtake.revoke()
 	while not race.director.running:
 		await frames()
 	# 只有第一支手把踩油門（桿位，前面沒有車會擋住）

@@ -12,6 +12,7 @@ var steer_move := 0.02
 var raw_steer := 0.0     ## -1..1
 var raw_throttle := 0.0  ## 0..1
 var raw_brake := 0.0     ## 0..1
+var overtake := false    ## 要用超車模式；鍵盤、手把、方向盤走 InputMap 動作，只有觸控填這裡
 
 var _pedal := 0.0  ## 漸進油門目前踩到哪裡
 var _still_at := 0.0

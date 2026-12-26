@@ -119,7 +119,7 @@ Home menu → **Career** runs a drivers' championship. The season is saved in `u
 Home menu → **Split screen (test)** puts 2 to 4 players in one race on the same screen. It is a trial to find out how well an iPad runs four views.
 
 - **Joining:** after picking a circuit, each player presses A on their own gamepad, chooses a car (←→) and tyres (↑↓), and presses A again when ready. LB / RB changes the number of laps for everyone. The race starts 3 seconds after everyone is ready.
-- **Racing:** there are always four cars, and AI drives any without a player. If a gamepad disconnects, AI takes over until it is back. Pause stops the race for everyone; reset only affects your own car.
+- **Racing:** there are always four cars, and AI drives any without a player. If a gamepad disconnects, AI takes over until it is back. Straight mode is automatic, and each view shows its own SM and OT lights and overtake charge. Pause stops the race for everyone; reset only affects your own car.
 - **Performance:** buttons at the top change the number of views, 3D resolution, anti-aliasing, shadows and view distance during the race, and the frame rate is shown.
 - Lap times from split screen are not saved as personal records.
 
@@ -166,6 +166,7 @@ The 2026 cars can flatten their front and rear wings on the straights. In the ga
 
 - Each circuit has fixed zones where the wings may open (Monaco has none). Every car can use them on every lap, whatever the gap to the car ahead.
 - Press Space / A inside a zone, or up to a second before it. The wings close by themselves when you brake, lift off or leave the zone, or when you press again. They take 0.35 s to move.
+- Blue **SM** boards on both walls mark where each zone begins, and a light blue line beside the track marks the zones on the map.
 - Set it to automatic on the race settings screen or in the pause menu to have the wings open by themselves. AI drivers use the same system.
 - Open wings cut drag by 20% and downforce by 35% (`straight_drag_scale` and `straight_downforce_scale` in `CarSetup`). Teams do not publish these figures; they are estimates chosen to give realistic top speeds.
 - Electric power fades with speed as in the 2026 rules: 350 kW up to 290 km/h, falling to nothing at 345 km/h.
@@ -177,7 +178,8 @@ The 2026 cars can flatten their front and rear wings on the straights. In the ga
 Follow another car within one second and you get extra electric power for the next lap, as in the 2026 rules.
 
 - The gap is measured at a detection point in the last corner. The car just ahead on the road counts, whatever lap it is on. Nobody gets it on the first lap.
-- From the activation point, where the last straight begins, hold F / B to use it. A light above the dash shows READY, the button to hold, and how much energy is left.
+- From the activation point, where the last straight begins, hold F / B to use it. On iPad, tap **OT** to switch it on and off. The half ring around the gear shows how much energy is left.
+- **OT** boards mark both points: black for detection, orange for activation. On the map they are short orange lines across the track.
 - It keeps full electric power up to about 337 km/h instead of 290. Each grant is 0.5 MJ, about 6 s of flat-out use from 250 km/h. Only the extra power uses energy, so holding the button at lower speeds wastes nothing.
 - What you have not used is lost at the next detection point.
 - In a Red Bull RB22 with the wings open, one charge is worth 0.15 s over 1 km, or about 8 km/h. It helps you close up, but rarely completes a pass alone: the game has no slipstream.
@@ -336,12 +338,12 @@ fastest of those is the circuit's track record.
 - Timing card (top left): current lap time, S1/S2/S3 (purple = personal best, blue = faster than the previous lap), best and last lap, saved PB for this setup and the track record.
 - Standings (left, in races): position, driver and the gap to the car ahead. The timing card also shows your position and lap.
 - Delta bar (top): time gained or lost against your best lap at the same point on track (±1 s scale).
-- Map (top right): coloured by sector, with your car, the AI cars, the current sector and the next corner number (T1, T2…, detected automatically from curvature).
-- Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.
-- Straight mode light (above the dash): appears inside a straight mode zone, names the button to press, and lights up while the wings are open.
-- Overtake light (next to it, in races): appears when you get overtake mode and lights up while you use it. The bar is the energy left.
+- Map (top right): coloured by sector, with the straight mode zones, the overtake points (in races), your car, the AI cars, the current sector and the next corner number (T1, T2…, detected automatically from curvature).
+- Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, overtake charge, auto / manual, delta.
+- SM light (on the dash): outlined inside a straight mode zone, filled while the wings are open.
+- OT light (under the gear, in races): turns white when you get overtake mode, names the button once you can use it, and is filled while you do. The half ring around the gear and the percentage are the energy left.
 - Tyre card (bottom left): compound, temperature and remaining tread of each tyre.
-- Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts; the deadzone is saved in `user://settings.cfg`.
+- Electronics panel (bottom right): TC 0–10, brake bias 45–70% (always shown at the bottom), steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts; the deadzone is saved in `user://settings.cfg`.
 - Cockpit view: gear, speed and rev lights move to the steering wheel's own screen and the bottom dash is hidden.
 - Braking line on the track, drawn along the racing line (outside, inside, outside) and coloured live from your current speed: green = you can take that stretch at this speed, yellow = close to the limit, red = too fast, brake before you get there (toggle with L). The limits come from the racing line's radius, crests, the car's grip / downforce / brakes, the tyre compound and its temperature and wear.
 - The visual style is inspired by [LibreCorsa](https://github.com/librecorsa/librecorsa). All code and assets were written from scratch; none of its AGPL code or assets are used.

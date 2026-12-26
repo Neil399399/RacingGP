@@ -40,6 +40,11 @@ func text() -> String:
 	return ""
 
 
+## 縮寫，不含按鍵。
+func short_name() -> String:
+	return text()
+
+
 func color() -> Color:
 	return UiStyle.INFO
 

@@ -5,7 +5,7 @@ extends Driver
 ## - 轉向：只聽最後一個「動過方向」的裝置。按別的鍵（換視角、換檔）或踩踏板都不會搶走轉向，
 ##   所以方向盤打著不動時按 C，前輪不會回正
 ## - 換檔、直線模式：由 Race 收到按鍵時呼叫 shift() / press_straight_mode()，不分裝置
-## - 超車模式：按住才有效，直接看動作有沒有按著
+## - 超車模式：按住才有效，直接看動作有沒有按著；觸控是點一下開、再點一下關（TouchControls）
 
 var keyboard := KeyboardDevice.new()
 var gamepad := GamepadDevice.new()
@@ -38,7 +38,7 @@ func drive(command: DriveCommand, delta: float, speed_kmh: float, setup: CarSetu
 	_shifts = 0
 	command.straight_mode = _straight_mode
 	_straight_mode = false
-	command.overtake = Input.is_action_pressed(&"overtake")
+	command.overtake = Input.is_action_pressed(&"overtake") or devices.any(func(d: DrivingDevice) -> bool: return d.overtake)
 
 
 ## 還沒換算的輸入（控制器設定畫面的輸入條）；合併規則和開車時相同。
