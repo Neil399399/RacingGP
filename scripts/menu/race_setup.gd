@@ -43,7 +43,7 @@ func _change(id: StringName, step: int) -> void:
 		&"contact":
 			settings.contact = not settings.contact
 		&"damage":
-			settings.damage = clampi(settings.damage + step, 0, RaceSettings.DAMAGE_NAMES.size() - 1)
+			settings.damage = not settings.damage
 		&"straight":
 			settings.auto_straight = not settings.auto_straight
 	_refresh()
@@ -64,7 +64,7 @@ func _refresh() -> void:
 			&"contact":
 				r.show_value(I18n.t("ON" if settings.contact else "OFF"), true, true)
 			&"damage":
-				r.show_value(I18n.t(RaceSettings.DAMAGE_NAMES[settings.damage]), settings.damage > 0, settings.damage < RaceSettings.DAMAGE_NAMES.size() - 1)
+				r.show_value(I18n.t("ON" if settings.damage else "OFF"), true, true)
 			&"straight":
 				r.show_value(I18n.t("AUTOMATIC" if settings.auto_straight else "BUTTON"), true, true)
 		# 沒有對手時這幾項沒有作用

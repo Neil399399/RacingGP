@@ -72,21 +72,6 @@ color_ramp = SubResource("smoke_grad_tex")
 material = ExtResource("7")
 size = Vector2(1.2, 1.2)
 
-[sub_resource type="ParticleProcessMaterial" id="shard_process"]
-direction = Vector3(0, 1, 0)
-spread = 75.0
-initial_velocity_min = 2.0
-initial_velocity_max = 8.0
-angular_velocity_min = -720.0
-angular_velocity_max = 720.0
-gravity = Vector3(0, -9.8, 0)
-scale_min = 0.4
-scale_max = 1.6
-
-[sub_resource type="BoxMesh" id="shard_mesh"]
-material = ExtResource("4")
-size = Vector3(0.06, 0.01, 0.035)
-
 [sub_resource type="BoxMesh" id="m_Floor"]
 material = ExtResource("4")
 size = Vector3(1.4, 0.06, 4.4)
@@ -311,17 +296,6 @@ local_coords = false
 visibility_aabb = AABB(-6, -2, -6, 12, 8, 12)
 process_material = SubResource("smoke_process")
 draw_pass_1 = SubResource("smoke_quad")
-
-[node name="Shards" type="GPUParticles3D" parent="."]
-emitting = false
-amount = 32
-lifetime = 1.0
-one_shot = true
-explosiveness = 1.0
-local_coords = false
-visibility_aabb = AABB(-8, -4, -8, 16, 12, 16)
-process_material = SubResource("shard_process")
-draw_pass_1 = SubResource("shard_mesh")
 
 [node name="ExternalModel" type="Node3D" parent="."]
 script = ExtResource("8")

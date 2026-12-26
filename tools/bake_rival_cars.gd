@@ -59,14 +59,8 @@ func _bake(def: CarDefinition) -> void:
 		out.centers.append(loader.wheels[slot].center)
 		out.axles.append(loader.wheels[slot].axle)
 	var body_nodes: Array = []
-	for slot: String in CarModel.WING_SLOTS:
-		var wing := loader.wing_mesh(slot)
-		wheel_nodes.append(wing)
-		var w := _merge([wing], wing.global_transform)
-		before += w[1]
-		out.wings.append(w[0])
 	for m in loader.find_children("*", "MeshInstance3D", true, false):
-		if (m as MeshInstance3D).is_visible_in_tree() and not wheel_nodes.any(func(p: Node) -> bool: return p.is_ancestor_of(m) or p == m):
+		if (m as MeshInstance3D).is_visible_in_tree() and not wheel_nodes.any(func(p: Node) -> bool: return p.is_ancestor_of(m)):
 			body_nodes.append(m)
 	var b := _merge(body_nodes, loader.global_transform)
 	before += b[1]
@@ -75,7 +69,7 @@ func _bake(def: CarDefinition) -> void:
 	ResourceSaver.save(out, path, ResourceSaver.FLAG_COMPRESS)
 	var after := _triangles(out.body)
 	var surfaces := out.body.get_surface_count()
-	for m: ArrayMesh in out.wheels + out.uprights + out.wings:
+	for m: ArrayMesh in out.wheels + out.uprights:
 		if m:
 			after += _triangles(m)
 			surfaces += m.get_surface_count()

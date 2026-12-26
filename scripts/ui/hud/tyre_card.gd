@@ -77,17 +77,17 @@ func _draw() -> void:
 		UiStyle.draw_round_rect(self, Rect2(bar.position, Vector2(bar.size.x * life, bar.size.y)), UiStyle.BG, 2)
 
 
-## 前翼左右兩半與尾翼：完好是淡灰，撞壞由黃到紅，脫落只剩外框。
+## 前翼左右兩半與尾翼：完好是淡灰，撞壞由黃到紅，全壞只剩外框。
 func _draw_wings() -> void:
 	var cx := W * 0.5
 	var rects := [Rect2(cx - 46, 46, 44, 9), Rect2(cx + 2, 46, 44, 9), Rect2(cx - 32, 215, 64, 9)]
 	for i in CarDamage.WINGS.size():
 		var level := car.damage.levels[CarDamage.WINGS[i]]
-		if level >= CarDamage.LOST_AT:
+		if level >= CarDamage.BROKEN_AT:
 			draw_rect(rects[i], UiStyle.RED, false, 2.0)
 		else:
 			UiStyle.draw_round_rect(self, rects[i], damage_color(level) if level > SHOW_FROM else Color(1, 1, 1, 0.14), 3)
 
 
 static func damage_color(level: float) -> Color:
-	return UiStyle.YELLOW.lerp(UiStyle.RED, clampf(level / CarDamage.LOST_AT, 0.0, 1.0))
+	return UiStyle.YELLOW.lerp(UiStyle.RED, clampf(level / CarDamage.BROKEN_AT, 0.0, 1.0))

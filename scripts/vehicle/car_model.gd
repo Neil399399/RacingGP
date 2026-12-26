@@ -9,7 +9,6 @@ extends Node3D
 ##   名稱把這些面切成前後左右四份，各自跟著懸吊上下、轉向、滾動。
 ## - 前輪的立柱、煞車導風罩、卡鉗等跟車身共用材質，所以改用位置判斷：整個三角形落在
 ##   輪子圓柱（含往內一點）裡的就切出來，跟輪子一起轉向，但不滾動。
-## - 前翼（左右兩半）與尾翼：依位置切出來，撞壞時才能歪掉、脫落。
 ## - 方向盤：交給 CockpitRig 跟著轉向旋轉。
 ## - 本節點不知道車子的物理：由車子每幀呼叫 set_steer() / set_wheel() 告訴它姿態。
 ##
@@ -28,21 +27,10 @@ const WHEEL_SLOTS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
 ## 會轉向的輪子（把輪圈內側的立柱等一起切出來）
 const STEERED_SLOTS := ["WheelFL", "WheelFR"]
 
-## 撞壞時會歪掉、脫落的翼片：前翼左半、前翼右半、尾翼
-const WING_SLOTS := ["WingFL", "WingFR", "WingRear"]
-## 翼片連在車身上的位置（歪掉時繞這裡轉）
-const WING_HINGES: Array[Vector3] = [Vector3(-0.17, 0.3, -2.4), Vector3(0.17, 0.3, -2.4), Vector3(0.0, 0.66, 2.25)]
-const MARKS_SHADER := "res://resources/shaders/car_marks.gdshader"
-
 var model: Node3D
 var cockpit: CockpitRig
 ## 切出來的輪子：slot -> {pivot, roll, center, axle}
 var wheels := {}
-## 切出來的翼片：slot -> MeshInstance3D
-var wings := {}
-var _camber := {}   # slot -> 懸吊撞歪的傾角（弧度）
-var _steer := 0.0
-var _marked := false
 var _tyre: TyreCompound
 var _tyre_materials: Array[ShaderMaterial] = []
 
@@ -61,7 +49,6 @@ func build(packed: PackedScene, yaw_degrees := 0.0, animated := true) -> bool:
 	_tyre_materials = skin.materials
 	if animated:
 		_split_wheels(skin.axles)
-		_split_wings()
 		cockpit = CockpitRig.build(model, self)
 	TyreSkin.set_compound(_tyre_materials, _tyre)
 	return true
@@ -80,8 +67,6 @@ func build_rival(rival: RivalModel, compound: TyreCompound) -> void:
 			var mat := wheel.mesh.surface_get_material(s) as ShaderMaterial
 			if mat and compound:
 				wheel.set_surface_override_material(s, _rival_tyre(mat, compound))
-	for i in rival.wings.size():
-		_add_wing(i, rival.wings[i])
 
 
 ## 換上這個配方的胎壁貼圖。可以在載入模型之前或之後呼叫。
@@ -92,71 +77,11 @@ func set_tyre(compound: TyreCompound) -> void:
 
 ## 前輪轉角（弧度），正值向右。前輪與方向盤一起轉。
 func set_steer(angle: float) -> void:
-	_steer = angle
 	if cockpit:
 		cockpit.set_steer(angle)
 	for slot: String in STEERED_SLOTS:
-		_turn_wheel(slot)
-
-
-## 懸吊撞歪：輪子上緣往車身內側倒 angle 弧度。
-func set_camber(slot: String, angle: float) -> void:
-	_camber[slot] = angle
-	_turn_wheel(slot)
-
-
-func _turn_wheel(slot: String) -> void:
-	if not wheels.has(slot):
-		return
-	var tilt: float = _camber.get(slot, 0.0) * (-1.0 if slot.ends_with("L") else 1.0)
-	(wheels[slot].pivot as Node3D).basis = Basis(Vector3.UP, -_steer if slot in STEERED_SLOTS else 0.0) * Basis(Vector3.BACK, tilt)
-
-
-## 翼片壞了多少（0~1）：越壞越歪；lost = 已經脫落。
-func set_wing(slot: String, level: float, lost: bool) -> void:
-	var wing: MeshInstance3D = wings.get(slot)
-	if wing == null:
-		return
-	wing.visible = not lost
-	if slot == "WingRear":
-		wing.basis = Basis(Vector3.RIGHT, level * 0.45) * Basis(Vector3.BACK, level * 0.25)
-	else:
-		# 外側往下垂、往後折
-		var side := -1.0 if slot == "WingFL" else 1.0
-		wing.basis = Basis(Vector3.UP, -side * level * 0.4) * Basis(Vector3.BACK, -side * level * 0.22)
-
-
-static func marks_material() -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = load(MARKS_SHADER)
-	return mat
-
-
-## 脫落的碎片要用的網格；沒有切出翼片（方塊車身）時是 null。
-func wing_mesh(slot: String) -> MeshInstance3D:
-	return wings.get(slot)
-
-
-## 車身上的刮痕（xyz = 車身座標，w = 強度）；空的 = 沒有刮痕，不多畫一層。
-func set_marks(marks: PackedVector4Array) -> void:
-	if marks.is_empty() and not _marked:
-		return
-	_marked = not marks.is_empty()
-	if model == null:
-		return
-	var to_local := global_transform.affine_inverse()
-	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false) + wings.values():
-		if not _marked:
-			mi.material_overlay = null
-			continue
-		var mat := mi.material_overlay as ShaderMaterial
-		if mat == null:
-			mat = marks_material()
-			# 翼片會歪，刮痕要跟著翼片，所以用沒歪時的位置換算
-			var hinge := WING_SLOTS.find(wings.find_key(mi))
-			mat.set_shader_parameter(&"to_car", Transform3D(Basis.IDENTITY, WING_HINGES[hinge]) if hinge >= 0 else to_local * mi.global_transform)
-			mi.material_overlay = mat
-		mat.set_shader_parameter(&"marks", marks)
+		if wheels.has(slot):
+			(wheels[slot].pivot as Node3D).basis = Basis(Vector3.UP, -angle)
 
 
 ## 一顆輪子的姿態。travel：相對靜止位置的懸吊行程（公尺，正值向上）；roll：滾動角（弧度）。
@@ -179,13 +104,10 @@ func clear() -> void:
 		old.append(cockpit)
 	if model:
 		old.append(model)
-	old.append_array(wings.values())
 	for n in old:
 		remove_child(n)
 		n.queue_free()
 	wheels.clear()
-	wings.clear()
-	_marked = false
 	cockpit = null
 	model = null
 
@@ -333,7 +255,17 @@ func _split_wheels(axles: Dictionary) -> void:
 					(carriers[slot] as Array).append({"arrays": carved[slot], "material": mat})
 		if not changed:
 			continue
-		_replace_surfaces(mi, rebuilt)
+		# 表面編號會變，換材質的設定（輪胎）不能留在原本的編號上
+		for s in mesh.get_surface_count():
+			mi.set_surface_override_material(s, null)
+		if rebuilt.is_empty():
+			mi.visible = false
+		else:
+			var m := ArrayMesh.new()
+			for r in rebuilt:
+				m.add_surface_from_arrays(r.primitive, r.arrays)
+				m.surface_set_material(m.get_surface_count() - 1, r.material)
+			mi.mesh = m
 	_tyre_materials = []
 	for slot in WHEEL_SLOTS:
 		if not boxes.has(slot):
@@ -342,106 +274,6 @@ func _split_wheels(axles: Dictionary) -> void:
 		_recenter_tyres(parts[slot], center)
 		var upright := _mesh_from_parts(carriers[slot], center) if carriers.has(slot) else null
 		_add_wheel(slot, center, axles.get(slot, Vector3.RIGHT), _mesh_from_parts(parts[slot], center), upright)
-
-
-## 把前翼左右兩半和尾翼從車身網格切出來，各自成為一個可以歪掉、拿掉的節點。
-## 依三角形重心的位置切；車庫裡的車都縮放到同一個車長，翼片位置幾乎一樣。
-func _split_wings() -> void:
-	var to_local := global_transform.affine_inverse()
-	var parts := {}   # slot -> Array of {arrays, material}
-	for x in model.find_children("*", "MeshInstance3D", true, false):
-		var mi := x as MeshInstance3D
-		var mesh := mi.mesh as ArrayMesh
-		if mesh == null or not mi.visible:
-			continue
-		var xf := to_local * mi.global_transform
-		var nbasis := xf.basis.orthonormalized()
-		var rebuilt := []   # Array of {primitive, arrays, material}
-		var changed := false
-		for s in mesh.get_surface_count():
-			var mat := mi.get_active_material(s)
-			var arrays := mesh.surface_get_arrays(s)
-			var primitive := mesh.surface_get_primitive_type(s)
-			var lists := {}
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			if primitive == Mesh.PRIMITIVE_TRIANGLES:
-				var pos: PackedVector3Array = xf * verts
-				lists = _wing_triangles(pos, arrays[Mesh.ARRAY_INDEX])
-				for slot in WING_SLOTS:
-					if lists.has(slot):
-						if not parts.has(slot):
-							parts[slot] = []
-						(parts[slot] as Array).append({"arrays": subset_arrays(arrays, pos, nbasis, lists[slot]), "material": mat})
-						changed = true
-			if lists.is_empty():
-				rebuilt.append({"primitive": primitive, "arrays": arrays, "material": mat})
-			elif lists.has(""):
-				rebuilt.append({"primitive": primitive, "arrays": subset_arrays(arrays, verts, Basis.IDENTITY, lists[""]), "material": mat})
-		if changed:
-			_replace_surfaces(mi, rebuilt)
-	for i in WING_SLOTS.size():
-		if parts.has(WING_SLOTS[i]):
-			_add_wing(i, _mesh_from_parts(parts[WING_SLOTS[i]], WING_HINGES[i]))
-
-
-func _add_wing(i: int, mesh: Mesh) -> void:
-	var wing := _add_mesh(self, WING_SLOTS[i], mesh)
-	wing.position = WING_HINGES[i]
-	wings[WING_SLOTS[i]] = wing
-
-
-## 依翼片分組的三角形索引；"" = 留在車身上。沒有任何翼片時回傳空字典。
-func _wing_triangles(pos: PackedVector3Array, index: Variant) -> Dictionary:
-	var indices: PackedInt32Array = index if index != null else PackedInt32Array()
-	if indices.is_empty():
-		indices = PackedInt32Array(range(pos.size()))
-	var body := PackedInt32Array()
-	var lists := {}
-	for t in range(0, indices.size() - 2, 3):
-		var a := indices[t]
-		var b := indices[t + 1]
-		var c := indices[t + 2]
-		var center := (pos[a] + pos[b] + pos[c]) / 3.0
-		var slot := "" if center.z > -1.85 and center.z < 2.15 else wing_at(center)
-		var list := body
-		if slot != "":
-			if not lists.has(slot):
-				lists[slot] = PackedInt32Array()
-			list = lists[slot]
-		list.append(a)
-		list.append(b)
-		list.append(c)
-		if slot != "":
-			lists[slot] = list
-	if not lists.is_empty() and not body.is_empty():
-		lists[""] = body
-	return lists
-
-
-## 車身座標上的這個點屬於哪一片翼片，不是翼片就是 ""。
-static func wing_at(p: Vector3) -> String:
-	var side := absf(p.x)
-	# 鼻錐留在車上；鼻錐兩側靠後的小攝影機也不是前翼
-	if p.z < (-2.0 if side < 0.35 else -1.85) and side > 0.17:
-		return "WingFL" if p.x < 0.0 else "WingFR"
-	# 尾翼：主翼與支架，加上兩側往下延伸的端板；中間下方是撞擊緩衝結構
-	if (p.z > 2.15 and p.y > 0.66) or (p.z > 2.35 and p.y > 0.42 and side > 0.2):
-		return "WingRear"
-	return ""
-
-
-## 用這些表面換掉網格。表面編號會變，換材質的設定不能留在原本的編號上。
-func _replace_surfaces(mi: MeshInstance3D, surfaces: Array) -> void:
-	for s in mi.mesh.get_surface_count():
-		mi.set_surface_override_material(s, null)
-	if surfaces.is_empty():
-		mi.visible = false
-		return
-	var m := ArrayMesh.new()
-	for r in surfaces:
-		m.add_surface_from_arrays(r.primitive, r.arrays)
-		m.surface_set_material(m.get_surface_count() - 1, r.material)
-	mi.mesh = m
 
 
 ## 切出來的輪子以 center 為原點，每顆的輪胎材質要各自一份，才能換算回車身座標。

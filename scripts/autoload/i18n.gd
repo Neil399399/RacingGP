@@ -115,8 +115,6 @@ const ZH := {
 	"STARTING POSITION": "起跑位置",
 	"CAR CONTACT": "車輛碰撞",
 	"CRASH DAMAGE": "撞車損傷",
-	"LOOKS ONLY": "只有外觀",
-	"LOOKS + HANDLING": "外觀和操控",
 	"FRONT WING BROKEN": "前翼撞壞了",
 	"REAR WING BROKEN": "尾翼撞壞了",
 	"SUSPENSION BROKEN": "懸吊撞壞了",

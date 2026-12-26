@@ -5,13 +5,10 @@ extends RefCounted
 const SAVE_FILE := "settings.cfg"
 
 enum Level { EASY, MEDIUM, HARD, EXPERT }
-## 撞車損傷：沒有 / 只有外觀 / 外觀和操控
-enum Damage { OFF, LOOKS, FULL }
 enum Grid { POLE, MIDDLE, BACK, RANDOM }
 
 const LEVEL_NAMES: Array[String] = ["ROOKIE", "AMATEUR", "PRO", "ELITE"]
 const GRID_NAMES: Array[String] = ["POLE POSITION", "MIDFIELD", "BACK OF THE GRID", "RANDOM"]
-const DAMAGE_NAMES: Array[String] = ["OFF", "LOOKS ONLY", "LOOKS + HANDLING"]
 ## 0 = 不限圈數（練習）
 const LAP_CHOICES: Array[int] = [0, 1, 2, 3, 5, 8, 10, 15, 20, 30, 50]
 const MAX_OPPONENTS := 19
@@ -24,7 +21,8 @@ var level: int = Level.MEDIUM
 var grid: int = Grid.MIDDLE
 ## 車子之間會不會碰撞；關閉時會互相穿過
 var contact := true
-var damage: int = Damage.FULL
+## 撞車會不會影響操控，見 CarDamage
+var damage := true
 ## 直線模式自動開翼片；false = 自己按鍵。iPad 預設自動
 var auto_straight := OS.has_feature("mobile")
 ## 生涯賽季的一站：對手與發車格由賽季決定；一般比賽是 null，也不會存檔
@@ -54,13 +52,12 @@ static func load_saved() -> RaceSettings:
 		s.level = int(cfg.get_value("race", "level", s.level))
 		s.grid = int(cfg.get_value("race", "grid", s.grid))
 		s.contact = bool(cfg.get_value("race", "contact", s.contact))
-		s.damage = int(cfg.get_value("race", "damage", s.damage))
+		s.damage = bool(cfg.get_value("race", "damage", s.damage))
 		s.auto_straight = bool(cfg.get_value("race", "auto_straight", s.auto_straight))
 	s.opponents = clampi(s.opponents, 0, max_opponents())
 	if not s.laps in LAP_CHOICES:
 		s.laps = 3
 	s.level = clampi(s.level, 0, Level.size() - 1)
-	s.damage = clampi(s.damage, 0, Damage.size() - 1)
 	s.grid = clampi(s.grid, 0, Grid.size() - 1)
 	return s
 

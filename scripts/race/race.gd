@@ -57,7 +57,7 @@ func _ready() -> void:
 	guard.contained.connect(_on_car_contained)
 	car.aero.setup(track)
 	car.aero.auto = settings.auto_straight
-	car.damage.mode = settings.damage
+	car.damage.enabled = settings.damage
 	car.damage.part_broken.connect(_on_part_broken)
 	_load_lap_records()
 	hud.bind(car, timer, camera)
