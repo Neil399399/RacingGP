@@ -67,12 +67,13 @@ An original theme loops from the home menu through track select, car select, rac
 out when the start lights sequence begins. It is composed and synthesised by `python3 tools/make_menu_music.py`
 (needs numpy and ffmpeg), with no recordings or third-party samples.
 
-To play your own track instead, save it as `menu_music.mp3` (or `menu_music.ogg`) in the game's user data folder:
+To play your own tracks instead, put MP3 or Ogg Vorbis files whose names start with `menu_music` (`menu_music.mp3`,
+`menu_music_2.mp3` …) in the game's user data folder. One track loops, several take turns in order of name:
 
 - Windows: `%APPDATA%\Godot\app_userdata\RacingGP\`
 - macOS: `~/Library/Application Support/Godot/app_userdata/RacingGP/`
 
-The same folder is used when running from the editor and from an exported build. The file stays on your
+The same folder is used when running from the editor and from an exported build. The files stay on your
 computer: do not commit commercial music to this repository.
 
 ## Windows

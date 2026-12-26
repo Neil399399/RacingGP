@@ -1,8 +1,8 @@
 extends Check
 ## Headless 測試：賽前音樂在首頁 → 選賽道 → 選車 → 載入之間不中斷，比賽開始時淡出，回首頁重新播放。
-## 用法：godot --headless res://tests/menu_music_check.tscn [-- <mp3 / ogg 路徑>]
-## 沒給檔案時使用 tests/data/menu_music.ogg（1 秒的測試音）。
+## 用法：godot --headless res://tests/menu_music_check.tscn
 
+const CLIP := "res://tests/data/menu_music.ogg"  # 1 秒的測試音
 const HOME := "res://scenes/menu/main_menu.tscn"
 const TRACK := "res://scenes/menu/track_select.tscn"
 const CAR := "res://scenes/menu/car_select.tscn"
@@ -17,21 +17,40 @@ func _open(path: String) -> void:
 	await wait(0.5)
 
 
+func _copy_clip(to: String) -> void:
+	FileAccess.open(to, FileAccess.WRITE).store_buffer(FileAccess.get_file_as_bytes(CLIP))
+
+
 func _run() -> void:
 	survive_scene_changes()
-	MenuMusic.paths = ["user://no_such_music.mp3"] as Array[String]
+	var music := DirAccess.create_temp("racinggp-music")
+	var folder := music.get_current_dir()
+	MenuMusic.folder = folder
 	await _open(HOME)
-	expect(MenuMusic.player.playing and MenuMusic.player.stream.resource_path == MenuMusic.BUILT_IN
-		and MenuMusic.player.stream.get(&"loop"), "no player file: loops the built-in theme")
+	expect(MenuMusic.player.playing and MenuMusic.track in MenuMusic.BUILT_IN, "no player file: plays the built-in theme")
+	expect(MenuMusic.player.stream.get(&"loop") == (MenuMusic.BUILT_IN.size() == 1), "a single built-in theme loops")
 	MenuMusic.stop()
 	await wait(MenuMusic.FADE_OUT + 0.3)
 
-	var args := OS.get_cmdline_user_args()
-	var file := args[0] if args.size() > 0 else ProjectSettings.globalize_path("res://tests/data/menu_music.ogg")
-	MenuMusic.paths = [file] as Array[String]
+	# 壞掉的檔案要跳過，兩首好的輪流播
+	FileAccess.open(folder.path_join("menu_music_0.ogg"), FileAccess.WRITE).store_string("not music")
+	_copy_clip(folder.path_join("menu_music_1.ogg"))
+	_copy_clip(folder.path_join("menu_music_2.ogg"))
 	await _open(HOME)
-	expect(MenuMusic.player.playing and MenuMusic.player.stream.resource_path != MenuMusic.BUILT_IN, "player file replaces the built-in theme")
-	print("      length %.1f s" % MenuMusic.player.stream.get_length())
+	var first := MenuMusic.track.get_file()
+	await wait(1.0)
+	var second := MenuMusic.track.get_file()
+	await wait(1.0)
+	expect([first, second, MenuMusic.track.get_file()] == ["menu_music_1.ogg", "menu_music_2.ogg", "menu_music_1.ogg"]
+		or [first, second, MenuMusic.track.get_file()] == ["menu_music_2.ogg", "menu_music_1.ogg", "menu_music_2.ogg"],
+		"several player files take turns, a broken one is skipped")
+	MenuMusic.stop()
+	await wait(MenuMusic.FADE_OUT + 0.3)
+
+	for file in ["menu_music_0.ogg", "menu_music_2.ogg"]:
+		music.remove(file)
+	await _open(HOME)
+	expect(MenuMusic.player.playing and MenuMusic.track.get_file() == "menu_music_1.ogg", "player file replaces the built-in theme")
 	var playback := MenuMusic.player.get_stream_playback()
 	for path in [CAREER_SETUP, TRACK, SPLIT_SEATS, CAR, RACE_SETUP, LOADING]:
 		await _open(path)
