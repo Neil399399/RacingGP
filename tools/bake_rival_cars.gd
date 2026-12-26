@@ -42,10 +42,10 @@ func _bake(def: CarDefinition) -> void:
 	loader.set_tyre(load("res://resources/tyres/medium.tres"))
 	var out := RivalModel.new()
 	var before := 0
-	var wheel_nodes: Array[Node] = []
+	var moving_nodes: Array[Node] = []
 	for slot: String in CarModel.WHEEL_SLOTS:
 		var pivot := loader.get_node(NodePath("ModelWheel_" + slot)) as Node3D
-		wheel_nodes.append(pivot)
+		moving_nodes.append(pivot)
 		var w := _merge([pivot.get_node(^"Roll/Wheel")], pivot.global_transform)
 		before += w[1]
 		out.wheels.append(w[0])
@@ -58,9 +58,18 @@ func _bake(def: CarDefinition) -> void:
 			out.uprights.append(null)
 		out.centers.append(loader.wheels[slot].center)
 		out.axles.append(loader.wheels[slot].axle)
+	if loader.flaps:
+		for flap: WingFlaps.Flap in WingFlaps.Flap.values():
+			var node := loader.flaps.flap_node(flap)
+			var f := _merge([node], node.global_transform)
+			before += f[1]
+			out.flaps.append(f[0])
+		out.flap_pivots = loader.flaps.pivots
+		out.flap_turns = loader.flaps.turns
+		moving_nodes.append(loader.flaps)
 	var body_nodes: Array = []
 	for m in loader.find_children("*", "MeshInstance3D", true, false):
-		if (m as MeshInstance3D).is_visible_in_tree() and not wheel_nodes.any(func(p: Node) -> bool: return p.is_ancestor_of(m)):
+		if (m as MeshInstance3D).is_visible_in_tree() and not moving_nodes.any(func(p: Node) -> bool: return p.is_ancestor_of(m)):
 			body_nodes.append(m)
 	var b := _merge(body_nodes, loader.global_transform)
 	before += b[1]
@@ -69,7 +78,7 @@ func _bake(def: CarDefinition) -> void:
 	ResourceSaver.save(out, path, ResourceSaver.FLAG_COMPRESS)
 	var after := _triangles(out.body)
 	var surfaces := out.body.get_surface_count()
-	for m: ArrayMesh in out.wheels + out.uprights:
+	for m: ArrayMesh in out.wheels + out.uprights + out.flaps:
 		if m:
 			after += _triangles(m)
 			surfaces += m.get_surface_count()

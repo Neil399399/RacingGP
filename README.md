@@ -166,6 +166,7 @@ The 2026 cars can flatten their front and rear wings on the straights. In the ga
 
 - Each circuit has fixed zones where the wings may open (Monaco has none). Every car can use them on every lap, whatever the gap to the car ahead.
 - Press Space / A inside a zone, or up to a second before it. The wings close by themselves when you brake, lift off or leave the zone, or when you press again. They take 0.35 s to move.
+- The flaps on the car move with it, for you, the AI and every split-screen view: the front ones drop flat and the rear one lifts to open a gap. On the W17 only the last front flap moves, because the model joins the one before it to the nose.
 - Blue **SM** boards on both walls mark where each zone begins, and a light blue line beside the track marks the zones on the map.
 - Set it to automatic on the race settings screen or in the pause menu to have the wings open by themselves. AI drivers use the same system.
 - Open wings cut drag by 20% and downforce by 35% (`straight_drag_scale` and `straight_downforce_scale` in `CarSetup`). Teams do not publish these figures; they are estimates chosen to give realistic top speeds.
@@ -369,6 +370,7 @@ scripts/
              gamepad_rumble.gd  rumble from the state of the car
   vehicle/   car_controller.gd (raycast suspension vehicle physics), surfaces.gd
              active_aero.gd    straight mode: when the wings open and close
+             wing_flaps.gd     cuts the moving flaps out of a car model and swings them
              overtake_mode.gd  the extra electric energy a car holds in overtake mode
              car_damage.gd     crash damage: what breaks, how handling changes
              car_model.gd      turns a glTF into a car: fits it, splits the wheels out, skins the tyres; shared by the race and the setup turntable
@@ -467,6 +469,7 @@ godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962  
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: height data present, relief, grade, terrain poking through the road
 godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
 godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
+godot --headless res://tests/wing_flaps_check.tscn    # every car's front and rear flaps are found and swing open, full and light models
 godot --headless --fixed-fps 120 res://tests/straight_mode_check.tscn   # straight mode: zones on every circuit, opening and closing, button and automatic
 godot --headless --fixed-fps 120 res://tests/car_damage_check.tscn   # crash damage: what breaks, handling, repair, the setting
 godot --headless --fixed-fps 120 res://tests/surface_warning_check.tscn   # the off-track warning names the surface under the wheels: run-off, sand or grass
