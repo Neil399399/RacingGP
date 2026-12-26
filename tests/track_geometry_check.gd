@@ -11,6 +11,10 @@ const ANTICLOCKWISE := ["ae-2009", "az-2016", "br-1940", "sa-2021", "sg-2008", "
 const FIRST_TURN_LEFT := ["ae-2009", "az-2016", "br-1940", "ca-1978", "es-2026", "sa-2021", "sg-2008", "us-2012", "us-2023"]
 ## 發車格要在直線上：桿位到起終點線之間最多轉幾度
 const GRID_BEND := 5.0
+## 照安全速度跑一圈，賽車線的時間最多是中心線的幾倍（2026-12 量到 0.85~0.96）
+const LINE_TIME := 0.97
+## 估算圈速時的極速（m/s）
+const LINE_TOP_SPEED := 88.0
 
 
 func _run() -> void:
@@ -42,6 +46,22 @@ func _check_track(def: TrackDefinition) -> void:
 		var p := geo.length * k / 20.0
 		off = maxf(off, absf(wrapf(geo.progress_near(geo.position_at(p), p) - p, -geo.length * 0.5, geo.length * 0.5)))
 	expect(off < 1.0 and geo.position_at(0.0).distance_to(geo.position_at(geo.length)) < 0.01, "%s: position and distance agree (within %.2f m), lap closes" % [def.id, off])
+	_check_racing_line(def, geo)
+
+
+## 賽車線要留在路面內，而且明顯比中心線快（外、內、外）。
+func _check_racing_line(def: TrackDefinition, geo: TrackGeometry) -> void:
+	var line := RaceLine.new(geo)
+	var profile := line.make_profile(CarSetup.new(), 1.0)
+	var widest := 0.0
+	var on_line := 0.0
+	var on_center := 0.0
+	for i in line.count:
+		widest = maxf(widest, absf(line.lateral[i]))
+		on_line += line.step / minf(profile.line_high[i], LINE_TOP_SPEED)
+		on_center += line.step / minf(profile.center_high[i], LINE_TOP_SPEED)
+	expect(widest <= geo.road_half_width - TrackGeometry.RACING_LINE_MARGIN + 0.01, "%s: racing line stays on the road (%.1f of %.1f m)" % [def.id, widest, geo.road_half_width])
+	expect(on_line < on_center * LINE_TIME, "%s: racing line is faster than the centre line (%.2f x the time)" % [def.id, on_line / on_center])
 
 
 func _check_start(def: TrackDefinition) -> void:

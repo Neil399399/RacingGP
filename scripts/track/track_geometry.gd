@@ -18,8 +18,11 @@ const AUTO_BANK_MAX_DEG := 3.0
 const AUTO_BANK_PER_CURVATURE := 250.0
 const BANK_STEP := 2.0
 ## 賽車線取樣間距，以及離路邊至少多遠
-const RACING_LINE_STEP := 8.0
-const RACING_LINE_MARGIN := 1.5
+const RACING_LINE_STEP := 4.0
+const RACING_LINE_MARGIN := 1.8
+## 賽車線的鬆弛：每一層幾輪，以及每次多走幾成（> 1 收斂較快，≥ 2 會發散）
+const RACING_LINE_ROUNDS := 160
+const RACING_LINE_RELAX := 1.6
 ## 曲率半徑小於此值（公尺）的連續路段算一個彎
 const CORNER_RADIUS := 160.0
 const CORNER_STEP := 5.0
@@ -284,7 +287,7 @@ func _corner(start: float, end: float) -> Turn:
 	return Turn.new(start, end, -1.0 if turned < 0.0 else 1.0)
 
 
-# ---------------------------------------------------------------- 賽車線（畫胎痕、AI 車手走線）
+# ---------------------------------------------------------------- 賽車線（畫胎痕、煞車參考線、AI 車手走線）
 
 ## 進度處的賽車線：Vector2(橫向位置, 胎膠濃度)。
 func racing_line_at(progress: float) -> Vector2:
@@ -296,12 +299,21 @@ func racing_line_at(progress: float) -> Vector2:
 	return _racing_line[i % n].lerp(_racing_line[(i + 1) % n], x - i)
 
 
+## 俯視路線上第 i 點的曲率（1 / 半徑，> 0 = 右彎）：前後各 reach 個點的方向差 / 弧長。pts 是閉合的。
+static func path_curvature(pts: PackedVector2Array, i: int, reach: int) -> float:
+	var n := pts.size()
+	var a := pts[i] - pts[posmod(i - reach, n)]
+	var b := pts[(i + reach) % n] - pts[i]
+	return a.angle_to(b) / maxf((a.length() + b.length()) * 0.5, 0.1)
+
+
 ## 在路寬內找彎曲最少的線（外側入彎、切彎心、外側出彎）：由粗到細鬆弛，讓每點靠近前後四點的平滑內插。
+## 最細一層要夠密（RACING_LINE_STEP），線才會拉直中心線本身的小轉折，而不是跟著它扭。
 ## 胎膠濃度：直線上淡，煞車區與彎中濃。
 func _build_racing_line() -> void:
 	var limit := maxf(road_half_width - RACING_LINE_MARGIN, 0.0)
 	var lat := PackedFloat32Array()
-	for level: float in [4.0, 2.0, 1.0]:
+	for level: float in [8.0, 4.0, 2.0, 1.0]:
 		var n := maxi(12, int(length / (RACING_LINE_STEP * level)))
 		var center := PackedVector2Array()
 		var right := PackedVector2Array()
@@ -318,10 +330,10 @@ func _build_racing_line() -> void:
 				v = lerpf(lat[int(t) % lat.size()], lat[(int(t) + 1) % lat.size()], t - int(t))
 			x.append(v)
 			pts.append(center[i] + r * v)
-		for _iter in 160:
+		for _iter in RACING_LINE_ROUNDS:
 			for i in n:
 				var q := ((pts[i - 1] + pts[(i + 1) % n]) * 4.0 - pts[i - 2] - pts[(i + 2) % n]) / 6.0
-				x[i] = clampf(x[i] + (q - pts[i]).dot(right[i]), -limit, limit)
+				x[i] = clampf(x[i] + (q - pts[i]).dot(right[i]) * RACING_LINE_RELAX, -limit, limit)
 				pts[i] = center[i] + right[i] * x[i]
 		lat = x
 	var count := lat.size()
@@ -336,7 +348,7 @@ func _build_racing_line() -> void:
 			var i := posmod(int((o + start_offset) / length * count), count)
 			rubber[i] = maxf(rubber[i], lerpf(0.45, 1.0, k))
 			o += RACING_LINE_STEP * 0.5
-	rubber = smooth_loop(rubber, 1.5)
+	rubber = smooth_loop(rubber, 3.0)
 	for i in count:
 		_racing_line.append(Vector2(lat[i], rubber[i]))
 
