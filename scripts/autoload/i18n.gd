@@ -230,6 +230,7 @@ const ZH := {
 	"STRAIGHT": "直線",
 	"OFF": "關",
 	"BIAS": "煞車配比",
+	"BATT": "電量",
 	"DELTA": "時間差",
 	"TRACTION CONTROL": "循跡控制",
 	"BRAKE BIAS": "煞車配比",

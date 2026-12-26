@@ -41,7 +41,6 @@ var _center_time := 0.0
 var _toast_time := 0.0
 var _fps_accum := 0.0
 var _hud_visible_before_pause := true
-var _has_rivals := false
 
 
 func _ready() -> void:
@@ -152,7 +151,7 @@ func _place_dash(on_wheel: bool) -> void:
 	_place_rect(dash, corner, Vector2(HudDash.W, HudDash.H))
 	straight_light.docked = not on_wheel
 	overtake_light.docked = not on_wheel
-	overtake_light.enabled = _has_rivals
+	overtake_light.enabled = dash.has_rivals
 	var straight_size := Vector2(HudStraightLight.W, HudStraightLight.H)
 	if not on_wheel:
 		_place_rect(straight_light, corner + HudDash.STRAIGHT * PANEL_SCALE, straight_size)
@@ -161,7 +160,7 @@ func _place_dash(on_wheel: bool) -> void:
 	var floating := HudOvertakeLight.FLOATING
 	straight_size.y = floating.y
 	var total := HudStraightLight.W * PANEL_SCALE
-	if _has_rivals:
+	if dash.has_rivals:
 		total += floating.x * PANEL_SCALE + GAP
 	var top := corner.y - floating.y * PANEL_SCALE - GAP - 140.0
 	_place_rect(overtake_light, Vector2(-total * 0.5, top), floating)
@@ -219,7 +218,7 @@ func bind_race(director: RaceDirector) -> void:
 	map_card.director = director
 	if director.entries.size() > 1:
 		standings.setup(director)
-		_has_rivals = true
+		dash.has_rivals = true
 
 
 ## 完賽：收起駕駛介面，顯示成績表。

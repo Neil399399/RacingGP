@@ -1,10 +1,11 @@
 class_name HudDash
 extends Control
-## 底部中央儀表：轉速燈條、TC 指示、驅動 / 輪胎、時速、油門 / 煞車條、檔位、煞車平衡、Delta。
+## 底部中央儀表：轉速燈條、TC 指示、驅動 / 輪胎、時速、油門 / 煞車條、檔位、超車模式電量、Delta。
 ## 直線模式燈在輪胎配方上方，超車模式的電量繞著檔位。兩個燈都由 Hud 放上去。
 
 var car: CarController
 var timer: LapTimer
+var has_rivals := false   ## 有對手才有超車模式，才顯示電量
 
 const W := 940.0
 const H := 156.0
@@ -102,14 +103,16 @@ func _draw() -> void:
 	HudOvertakeLight.draw_ring(self, gear_at, 1.0, Color(1, 1, 1, 0.1))
 	draw_string(disp, gear_at + Vector2(-60, 6), gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 120, 68, UiStyle.TEXT)
 
-	# 煞車平衡 + 變速箱
-	var bias := car.setup.brake_bias_front
-	draw_string(wide, Vector2(612, 62), I18n.t("BIAS"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
-	draw_string(mono, Vector2(752 - (80), 62), "%d%%" % int(round(bias * 100.0)), HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, UiStyle.TEXT)
-	var br := Rect2(612, 74, 140, 6)
-	UiStyle.draw_round_rect(self, br, Color(1, 1, 1, 0.1), 3)
-	UiStyle.draw_round_rect(self, Rect2(br.position, Vector2(br.size.x * inverse_lerp(0.45, 0.7, bias), br.size.y)), UiStyle.INFO, 3)
-	var pill := Rect2(612, 96, 140, 30)
+	# 超車模式電量 + 變速箱
+	var pill := Rect2(612, 74, 140, 30)
+	if has_rivals:
+		pill.position.y = 100
+		var charge := car.overtake.charge() if car.overtake.granted else 0.0
+		var ink := UiStyle.TEXT_FAINT
+		if charge > 0.0:
+			ink = UiStyle.BATTERY if car.overtake.usable else Color(UiStyle.BATTERY, 0.6)
+		draw_string(wide, Vector2(612, 76), I18n.t("BATT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
+		draw_string(mono, Vector2(662, 80), "%d%%" % ceili(charge * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, 90, 32, ink)
 	UiStyle.draw_round_rect(self, pill, Color(1, 1, 1, 0.06), 15, UiStyle.LINE)
 	draw_string(wide, Vector2(pill.position.x, pill.position.y + 20), I18n.t("AUTO" if car.auto_gearbox else "MANUAL"), HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, 13, UiStyle.TEXT)
 

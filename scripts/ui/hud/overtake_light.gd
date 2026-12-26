@@ -39,7 +39,7 @@ func text() -> String:
 
 
 func color() -> Color:
-	return UiStyle.ACCENT
+	return UiStyle.BATTERY
 
 
 ## 剩餘電量 0~1；沒有取得時是空的。
