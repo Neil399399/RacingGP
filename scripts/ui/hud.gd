@@ -145,22 +145,22 @@ func _tyres_top() -> float:
 
 
 ## 模式燈放在儀表最下面一排；駕駛艙視角收起儀表時浮在方向盤上方。
-## 有對手才拿得到超車模式，沒有對手時只有直線模式燈，佔滿整排。
+## 有對手才拿得到超車模式，沒有對手時只有直線模式燈，放在正中間。
 func _place_mode_lights(on_wheel: bool) -> void:
 	var top := -MARGIN + (HudDash.MODES_TOP - HudDash.H) * PANEL_SCALE
 	if on_wheel:
 		top = -MARGIN - HudDash.H * PANEL_SCALE - 140.0
-	var step := (HudModeLight.W + HudDash.MODES_GAP) * 0.5 if _has_rivals else 0.0
-	var full := HudDash.W - HudDash.MODES_MARGIN * 2.0
-	_place_mode_light(straight_light, step, top, HudModeLight.W if _has_rivals or on_wheel else full, not on_wheel)
-	_place_mode_light(overtake_light, -step, top, HudModeLight.W, not on_wheel and _has_rivals)
+	var edge := HudDash.W * 0.5 - HudDash.MODES_MARGIN
+	_place_mode_light(overtake_light, -edge, top)
+	_place_mode_light(straight_light, edge - HudStraightLight.W if _has_rivals else -HudStraightLight.W * 0.5, top)
+	overtake_light.docked = not on_wheel and _has_rivals
+	straight_light.docked = not on_wheel
 
 
-## center：離畫面中線多遠（儀表自己的尺寸，縮小前）。
-func _place_mode_light(light: HudModeLight, center: float, top: float, width: float, docked: bool) -> void:
-	light.docked = docked
-	light.offset_left = (center - width * 0.5) * PANEL_SCALE
-	light.offset_right = light.offset_left + width
+## left：左緣離畫面中線多遠（儀表自己的尺寸，縮小前）。
+func _place_mode_light(light: HudModeLight, left: float, top: float) -> void:
+	light.offset_left = left * PANEL_SCALE
+	light.offset_right = light.offset_left + light.custom_minimum_size.x
 	light.offset_top = top
 	light.offset_bottom = top + HudModeLight.H
 

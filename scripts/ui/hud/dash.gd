@@ -8,10 +8,9 @@ var timer: LapTimer
 
 const W := 940.0
 const H := 204.0
-## 模式燈那一排：上緣的位置、左右留白與兩個燈的間距
+## 模式燈那一排：上緣的位置、左右留白（超車模式靠左、直線模式靠右）
 const MODES_TOP := 152.0
 const MODES_MARGIN := 24.0
-const MODES_GAP := 12.0
 const SEGMENTS := 24
 
 
