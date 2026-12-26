@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/textures/trackside"
 FONT = str(ROOT / "tools/fonts/Saira-ExtraBoldItalic.ttf")
 CELL = 512
+LEAF_SLIMNESS = 0.62
 
 
 def bleed(img: Image.Image) -> Image.Image:
@@ -62,56 +63,95 @@ def load_leaves(folder: Path) -> list[Image.Image]:
     return leaves
 
 
-def leaf_cluster(leaves, rng, count, tint) -> Image.Image:
-    out = Image.new("RGBA", (CELL, CELL))
+def shaded(leaf, height, gain, tint, angle) -> Image.Image:
+    s = height / leaf.height
+    leaf = leaf.resize((max(1, int(leaf.width * s * LEAF_SLIMNESS)), max(1, int(leaf.height * s))), Image.LANCZOS)
+    px = np.asarray(leaf, np.float32).copy()
+    px[..., :3] = np.clip(px[..., :3] * gain * np.array(tint), 0, 255)
+    return Image.fromarray(px.astype(np.uint8), "RGBA").rotate(-math.degrees(angle) - 90, expand=True, resample=Image.BICUBIC)
+
+
+def twig_path(rng, x, y, angle, length, steps=6):
+    points = [(x, y)]
+    bend = rng.uniform(-0.12, 0.12)
+    for _ in range(steps):
+        angle += bend + rng.uniform(-0.08, 0.08)
+        x += math.cos(angle) * length / steps
+        y += math.sin(angle) * length / steps
+        points.append((x, y))
+    return points
+
+
+def leaf_cluster(leaves, rng, shoots, tint) -> Image.Image:
+    s = 2
+    size = CELL * s
+    c = size / 2
+    out = Image.new("RGBA", (size, size))
     d = ImageDraw.Draw(out)
-    c = CELL / 2
-    for k in range(9):
-        a = k * math.tau / 9 + rng.uniform(-0.2, 0.2)
-        d.line([(c, c), (c + math.cos(a) * c * 0.75, c + math.sin(a) * c * 0.75)], fill=(70, 54, 34, 255), width=4)
-    for k in range(count):
-        t = k / count  # later leaves lie on top and are brighter
-        r = c * 0.9 * math.sqrt(rng.random())
-        a = rng.random() * math.tau
-        leaf = rng.choice(leaves)
-        s = rng.uniform(32, 48) / leaf.height
-        leaf = leaf.resize((max(1, int(leaf.width * s)), max(1, int(leaf.height * s))), Image.LANCZOS)
-        g = (0.5 + 0.5 * t) * rng.uniform(0.85, 1.12)
-        px = np.asarray(leaf, np.float32).copy()
-        px[..., :3] = np.clip(px[..., :3] * g * np.array(tint), 0, 255)
-        leaf = Image.fromarray(px.astype(np.uint8), "RGBA").rotate(-math.degrees(a) - 90 + rng.uniform(-50, 50), expand=True, resample=Image.BICUBIC)
-        out.alpha_composite(leaf, (int(np.clip(c + math.cos(a) * r - leaf.width / 2, 0, CELL - leaf.width)),
-                                   int(np.clip(c + math.sin(a) * r - leaf.height / 2, 0, CELL - leaf.height))))
-    return out
+    twigs = []
+    for k in range(shoots):
+        a = (k + rng.uniform(-0.3, 0.3)) * math.tau / shoots
+        main = twig_path(rng, c, c, a, c * rng.uniform(0.5, 0.9))
+        twigs.append((main, 7))
+        for j in range(1, len(main) - 1):
+            side = 1 if j % 2 else -1
+            twigs.append((twig_path(rng, *main[j], a + side * rng.uniform(0.5, 1.0), c * rng.uniform(0.2, 0.4), 5), 4))
+    spots = []
+    for path, width in twigs:
+        d.line(path, fill=(74, 58, 38, 255), width=width)
+        for j, (p, q) in enumerate(zip(path, path[1:])):
+            along = math.atan2(q[1] - p[1], q[0] - p[0])
+            for side in (-1, 1):
+                spots.append((q, along + side * rng.uniform(0.35, 0.95)))
+        spots.append((path[-1], along))
+    rng.shuffle(spots)
+    for k, ((x, y), a) in enumerate(spots):
+        height = rng.uniform(44, 70)
+        gain = (0.62 + 0.42 * k / len(spots)) * rng.uniform(0.85, 1.12)
+        leaf = shaded(rng.choice(leaves), height, gain, tint, a)
+        x += math.cos(a) * height * 0.45
+        y += math.sin(a) * height * 0.45
+        out.alpha_composite(leaf, (int(np.clip(x - leaf.width / 2, 0, size - leaf.width)),
+                                   int(np.clip(y - leaf.height / 2, 0, size - leaf.height))))
+    return out.resize((CELL, CELL), Image.LANCZOS)
 
 
 def conifer_branch(rng) -> Image.Image:
     """Branch with its root at the bottom centre and its tip at the top."""
     s = 2
-    out = Image.new("RGBA", (CELL * s, CELL * s))
+    size = CELL * s
+    out = Image.new("RGBA", (size, size))
     d = ImageDraw.Draw(out)
 
-    def needles(x0, y0, x1, y1, length):
-        n = int(math.hypot(x1 - x0, y1 - y0) / 5)
-        a = math.atan2(y1 - y0, x1 - x0)
-        for k in range(n):
-            t = k / max(n, 1)
-            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
-            for side in (-1, 1):
-                b = a + side * rng.uniform(0.6, 1.0)
-                ln = length * rng.uniform(0.7, 1.1)
-                g = rng.uniform(0.7, 1.15)
-                d.line([(x, y), (x + math.cos(b) * ln, y + math.sin(b) * ln)], fill=(int(52 * g), int(84 * g), int(44 * g), 255), width=6)
-        d.line([(x0, y0), (x1, y1)], fill=(72, 56, 38, 255), width=6)
+    def needles(path, length):
+        for (x0, y0), (x1, y1) in zip(path, path[1:]):
+            a = math.atan2(y1 - y0, x1 - x0)
+            n = max(1, int(math.hypot(x1 - x0, y1 - y0) / 5))
+            for k in range(n):
+                x, y = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n
+                for side in (-1, 1):
+                    b = a + side * rng.uniform(0.45, 0.95)
+                    ln = length * rng.uniform(0.6, 1.15)
+                    g = rng.uniform(0.62, 1.2)
+                    d.line([(x, y), (x + math.cos(b) * ln, y + math.sin(b) * ln)], fill=(int(56 * g), int(84 * g), int(48 * g), 255), width=4)
+        d.line(path, fill=(78, 60, 42, 255), width=5)
 
-    cx, top, bottom = CELL * s / 2, 40, CELL * s - 4
-    for k in range(13):
-        t = k / 13
-        y = bottom - (bottom - top) * (0.05 + 0.9 * t)
-        reach = CELL * s * 0.46 * (1 - t) ** 0.8 * (0.55 + 0.45 * min(1, t * 6)) + 30
+    top, bottom = 50, size - 4
+    main = [(size / 2 + 14 * math.sin(k * 0.7), bottom + (top - bottom) * k / 12) for k in range(13)]
+    count = 15
+    for k in range(count):
+        t = (k + rng.uniform(-0.25, 0.25)) / count
+        y = bottom - (bottom - top) * (0.05 + 0.88 * max(t, 0.0))
         for side in (-1, 1):
-            needles(cx, y, cx + side * reach, y - reach * 0.55, 46)
-    needles(cx, bottom, cx, top, 46)
+            reach = size * 0.45 * (1 - t) ** 0.75 * (0.5 + 0.5 * min(1.0, t * 5)) * rng.uniform(0.68, 1.05) + 24
+            angle = -math.pi / 2 + side * rng.uniform(0.95, 1.2)
+            path = twig_path(rng, size / 2, y + rng.uniform(-12, 12), angle, reach, 5)
+            needles(path, 28)
+            for j in (2, 3, 4):
+                if reach > size * 0.16:
+                    for turn in (-0.6, 0.6):
+                        needles(twig_path(rng, *path[j], angle + turn, reach * rng.uniform(0.14, 0.26), 2), 24)
+    needles(main, 32)
     return out.resize((CELL, CELL), Image.LANCZOS)
 
 
@@ -121,15 +161,17 @@ def palm_frond(rng) -> Image.Image:
     out = Image.new("RGBA", (CELL * s, CELL * s))
     d = ImageDraw.Draw(out)
     cx, h = CELL * s / 2, CELL * s
-    for k in range(46):
-        t = k / 46
-        y = h * (0.94 - 0.9 * t)
-        reach = CELL * s * 0.44 * math.sin(math.pi * (0.12 + 0.84 * t)) ** 0.7
+    for k in range(44):
+        t = k / 44
+        y = h * (0.92 - 0.88 * t)
+        reach = h * 0.45 * math.sin(math.pi * (0.14 + 0.8 * t)) ** 0.7
         for side in (-1, 1):
-            g = rng.uniform(0.75, 1.15)
-            tip = (cx + side * reach, y - reach * 0.45 + rng.uniform(-8, 8))
-            d.polygon([(cx, y - 7), (cx, y + 7), ((cx + tip[0]) / 2, (y + tip[1]) / 2 + 9), tip], fill=(int(84 * g), int(112 * g), int(46 * g), 255))
-    d.line([(cx, h), (cx, h * 0.04)], fill=(140, 130, 70, 255), width=10)
+            g = rng.uniform(0.7, 1.2)
+            length = reach * rng.uniform(0.82, 1.05)
+            tip = (cx + side * length, y - length * rng.uniform(0.32, 0.62))
+            mid = ((cx + tip[0]) / 2, (y + tip[1]) / 2 - 8)
+            d.polygon([(cx, y - 11), (mid[0], mid[1] - 13), tip, (mid[0], mid[1] + 13), (cx, y + 11)], fill=(int(88 * g), int(110 * g), int(50 * g), 255))
+    d.line([(cx, h), (cx, h * 0.04)], fill=(136, 126, 74, 255), width=9)
     return out.resize((CELL, CELL), Image.LANCZOS)
 
 
@@ -211,7 +253,7 @@ def main() -> None:
     rng = random.Random(7)
     leaves = load_leaves(leaf_dir)
     foliage = Image.new("RGBA", (CELL * 2, CELL * 2))
-    cells = [leaf_cluster(leaves, rng, 560, (0.86, 1.0, 0.8)), leaf_cluster(leaves, rng, 560, (0.6, 0.84, 0.62)),
+    cells = [leaf_cluster(leaves, rng, 11, (0.8, 0.86, 0.76)), leaf_cluster(leaves, rng, 9, (0.62, 0.74, 0.62)),
              conifer_branch(rng), palm_frond(rng)]
     for i, c in enumerate(cells):
         foliage.paste(bleed(c), ((i % 2) * CELL, (i // 2) * CELL))

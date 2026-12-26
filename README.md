@@ -285,6 +285,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | Contact shadows (SSAO) | – | ✓ | ✓ |
 | Indirect light (SSIL) | – | – | ✓ |
 | Motion blur | – | 8 samples | 14 samples |
+| Grass blades beside the track | – | ✓ | ✓ |
 | Night races | flat fill light | one light per lamp post | one light per lamp post |
 
 - iPad uses the Mobile renderer, which always runs at Low (with 4× MSAA) and hides the menu item.
@@ -399,6 +400,7 @@ scripts/
              track_bounds.gd   where the barriers stand and what counts as outside, shared by walls and bounds_guard.gd
              speed_line.gd     racing line drawn on the road, coloured by current speed
              track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
+             grass_verge.gd  grass blades beside the track on park circuits (BALANCED and HIGH graphics)
              trackside_kit.gd  meshes and materials for the trackside objects
   race/      race.gd, lap_timer.gd (lap / best / S1-S3 / delta), motion_blur.gd
              race_director.gd (grid, AI cars, positions, finish), race_entry.gd (one driver), rival_audio.gd
