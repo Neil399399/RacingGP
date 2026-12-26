@@ -5,6 +5,8 @@ extends CanvasLayer
 
 ## 各面板畫的時候用自己的設計尺寸（HudXxx.W / H），放到畫面上再縮成這個倍率
 const PANEL_SCALE := 0.8
+## 地圖要看得出彎道和對手的位置，比其他面板大
+const MAP_SCALE := 1.2
 ## 面板離畫面邊緣、面板之間的距離
 const MARGIN := 24.0
 const GAP := 12.0
@@ -55,12 +57,12 @@ func _ready() -> void:
 	_place_panel(delta_bar, Vector2(-HudDeltaBar.W * 0.5 * PANEL_SCALE, MARGIN), Control.PRESET_CENTER_TOP)
 
 	map_card = HudMapCard.new()
-	_place_panel(map_card, Vector2(-HudMapCard.W * PANEL_SCALE - MARGIN, MARGIN), Control.PRESET_TOP_RIGHT)
+	_place_panel(map_card, Vector2(-HudMapCard.W * MAP_SCALE - MARGIN, MARGIN), Control.PRESET_TOP_RIGHT, MAP_SCALE)
 
 	var status_panel := PanelContainer.new()
 	status_panel.add_theme_stylebox_override(&"panel", _pill_style(16))
-	status_panel.custom_minimum_size = Vector2(HudMapCard.W, 0)
-	_place_panel(status_panel, Vector2(map_card.offset_left, _below(HudMapCard.H)), Control.PRESET_TOP_RIGHT)
+	status_panel.custom_minimum_size = Vector2(HudMapCard.W * MAP_SCALE / PANEL_SCALE, 0)  # 和地圖一樣寬
+	_place_panel(status_panel, Vector2(map_card.offset_left, MARGIN + HudMapCard.H * MAP_SCALE + GAP), Control.PRESET_TOP_RIGHT)
 	status_label = UiStyle.label("", UiStyle.mono(), 12, UiStyle.TEXT_DIM)
 	status_panel.add_child(status_label)
 
@@ -126,12 +128,12 @@ func _place(c: Control, offset: Vector2, preset: Control.LayoutPreset) -> void:
 
 
 ## 縮小後的面板；offset 是左上角相對於錨點的位置。
-func _place_panel(c: Control, offset: Vector2, preset: Control.LayoutPreset) -> void:
+func _place_panel(c: Control, offset: Vector2, preset: Control.LayoutPreset, factor := PANEL_SCALE) -> void:
 	_place(c, offset, preset)
-	c.scale = Vector2.ONE * PANEL_SCALE
+	c.scale = Vector2.ONE * factor
 
 
-## 左上 / 右上角，高度 height 的面板下面接著放的位置。
+## 左上角，高度 height 的面板下面接著放的位置。
 func _below(height: float) -> float:
 	return MARGIN + height * PANEL_SCALE + GAP
 

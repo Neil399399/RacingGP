@@ -80,7 +80,7 @@ func _side_buttons() -> Array:
 		items.append([&"gear_down", "−"])
 		items.append([&"gear_up", "+"])
 	var out := []
-	var y := Hud.MARGIN + (HudMapCard.H + 54.0) * Hud.PANEL_SCALE + Hud.GAP + 18.0  # 54 = 狀態列高度
+	var y := Hud.MARGIN + HudMapCard.H * Hud.MAP_SCALE + 54.0 * Hud.PANEL_SCALE + Hud.GAP + 18.0  # 54 = 狀態列高度
 	var x := s.x - MARGIN - BTN
 	for it in items:
 		out.append([it[0], it[1], Rect2(x, y, BTN, BTN)])
