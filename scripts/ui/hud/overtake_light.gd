@@ -7,12 +7,12 @@ extends HudModeLight
 const W := 140.0
 const H := 112.0
 ## 浮動時的大小
-const FLOATING := Vector2(240, 38)
+const FLOATING := Vector2(110, 38)
 ## 弧線的圓心、半徑與粗細；儀表用同一組位置畫檔位和空的弧線
 const CENTER := Vector2(W * 0.5, 72)
 const RADIUS := 62.0
 const THICKNESS := 8.0
-const LABEL := Rect2(2, 86, W - 4.0, 26)
+const LABEL := Rect2((W - 76.0) * 0.5, 84, 76, 28)
 
 
 func _init() -> void:
@@ -31,14 +31,11 @@ func is_on() -> bool:
 	return car.overtake.active
 
 
+## 縮寫 OT（Overtake）；可以按的時候加上按鍵。方向盤的按鈕沒有名稱，只留縮寫。
 func text() -> String:
-	if is_on():
-		return I18n.t("OVERTAKE ON")
-	if has_news() and not can_use():
-		return I18n.t("OT READY")
-	if InputSetup.is_using_wheel():
-		return I18n.t("OVERTAKE")  # 方向盤的按鈕沒有名稱
-	return "%s   %s" % [I18n.t("OVERTAKE"), InputSetup.gamepad_label(&"overtake") if InputSetup.is_using_joypad() else "F"]
+	if is_on() or not can_use() or InputSetup.is_using_wheel():
+		return "OT"
+	return "OT  %s" % (InputSetup.gamepad_label(&"overtake") if InputSetup.is_using_joypad() else "F")
 
 
 func color() -> Color:
@@ -57,7 +54,7 @@ func _draw() -> void:
 		draw_state(LABEL)
 		return
 	draw_state(Rect2(Vector2.ZERO, FLOATING))
-	var bar := Rect2(20, FLOATING.y - 7.0, FLOATING.x - 40.0, 3.0)
+	var bar := Rect2(14, FLOATING.y - 7.0, FLOATING.x - 28.0, 3.0)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * charge(), bar.size.y)), UiStyle.ON_ACCENT if is_on() else fill)
 
 
