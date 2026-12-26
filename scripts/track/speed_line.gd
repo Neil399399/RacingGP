@@ -1,13 +1,15 @@
 class_name SpeedLine
 extends MeshInstance3D
-## 賽道上的煞車參考線（虛線），依目前車速即時變色：
+## 賽道上的煞車參考線（虛線），畫在賽車線（外、內、外的建議走線）上，依目前車速即時變色：
 ## 綠 = 以目前車速過得去，黃 = 接近極限，紅 = 太快，到那裡之前必須減速。
 ##
-## 每 STEP 公尺一個取樣點，先由彎道半徑、側傾與車輛的抓地力 / 下壓力算出過彎極速，
+## 每 STEP 公尺一個取樣點，先由賽車線的半徑、側傾與車輛的抓地力 / 下壓力算出過彎極速，
 ## 再從彎道往回推「現在開始煞車還來得及」的速度，得到每點的安全速度。
 ## 上色在 speed_line.gdshader 做，每幀只需要更新車速與輪胎狀態。
 
 const STEP := 2.0
+## 曲率看前後各幾個取樣點（8 m，和 RaceLine 相同）
+const CURVE_REACH := 4
 const HALF_WIDTH := 0.4
 ## 每 3 段（6 m）畫 2 段
 const DASH := 3
@@ -17,6 +19,8 @@ const NO_LIMIT := 130.0
 ## 過彎 / 煞車時算進多少理論抓地力（留給轉向修正與反應時間）
 const CORNER_USE := 0.9
 const BRAKE_USE := 0.8
+## 坡頂的弧度看前後各幾公尺的坡度變化
+const CREST_REACH := 12.0
 ## 輪胎狀態（溫度 × 磨耗）最差時的抓地力倍率；安全速度在這個值與 1.0 之間內插
 const GRIP_LOW := 0.75
 
@@ -38,13 +42,19 @@ func build(geo: TrackGeometry) -> void:
 		return
 	for arr: PackedFloat32Array in [_curvature, _downhill, _bank_sin]:
 		arr.resize(n)
+	var frames: Array[Transform3D] = []
+	var path := PackedVector2Array()
+	for i in n:
+		var f := geo.transform_at_progress(i * STEP, geo.racing_line_at(i * STEP).x, Track.ROAD_TOP + 0.012)
+		frames.append(f)
+		path.append(Vector2(f.origin.x, f.origin.z))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in n:
 		var p := i * STEP
-		var a := geo.transform_at_progress(p, 0.0, Track.ROAD_TOP + 0.012)
-		var b := geo.transform_at_progress(p + STEP, 0.0, Track.ROAD_TOP + 0.012)
-		_curvature[i] = absf(geo.curvature_at(p, 8.0))
+		var a := frames[i]
+		var b := frames[(i + 1) % n]
+		_curvature[i] = absf(TrackGeometry.path_curvature(path, i, CURVE_REACH))
 		_downhill[i] = (a.origin.y - b.origin.y) / STEP
 		_bank_sin[i] = sin(absf(geo.bank_at(p)))
 		if i % DASH == DASH - 1:
@@ -113,9 +123,16 @@ static func solve(curvature: PackedFloat32Array, downhill: PackedFloat32Array, b
 	var drag := setup.drag_coef / setup.mass
 	var v := PackedFloat32Array()
 	v.resize(n)
-	# 過彎極速：v²·κ = μ(g + aero·v²) + g·sin(側傾)
+	# 每 (m/s)² 增加多少垂直加速度：下壓力，減掉越過坡頂時車子變輕的部分（只算變輕，壓縮時不多算）
+	var load_gain := PackedFloat32Array()
+	load_gain.resize(n)
+	var reach := maxi(1, roundi(CREST_REACH / step))
 	for i in n:
-		var room := curvature[i] - CORNER_USE * mu * aero
+		var crest := (downhill[(i + reach) % n] - downhill[posmod(i - reach, n)]) / (2.0 * reach * step)
+		load_gain[i] = aero - maxf(crest, 0.0)
+	# 過彎極速：v²·κ = μ(g + load_gain·v²) + g·sin(側傾)
+	for i in n:
+		var room := curvature[i] - CORNER_USE * mu * load_gain[i]
 		v[i] = NO_LIMIT
 		if room > 0.0:
 			v[i] = minf(NO_LIMIT, sqrt((CORNER_USE * mu + bank_sin[i]) * G / room))
@@ -126,7 +143,7 @@ static func solve(curvature: PackedFloat32Array, downhill: PackedFloat32Array, b
 		if v[i] <= next:
 			continue
 		var v2 := next * next
-		var grip := mu * (G + aero * v2)
+		var grip := maxf(mu * (G + load_gain[i] * v2), 0.1)
 		# 摩擦圓：過彎用掉的抓地力不能拿來煞車
 		var lat := clampf((v2 * curvature[i] - G * bank_sin[i]) / grip, 0.0, 1.0)
 		var dec := minf(grip * sqrt(1.0 - lat * lat), setup.max_brake_force / setup.mass) * BRAKE_USE

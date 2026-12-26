@@ -42,14 +42,12 @@ func _init(p_geometry: TrackGeometry) -> void:
 	limit = maxf(geometry.road_half_width - 1.1, 1.0)
 	for arr: PackedFloat32Array in [_curv_line, _curv_center, _downhill, _bank, turn]:
 		arr.resize(count)
-	var lat := PackedFloat32Array()
 	for i in count:
 		var f := geometry.transform_at_progress(i * step)
 		center.append(f.origin)
 		right.append(f.basis.x)
 		_bank[i] = sin(absf(geometry.bank_at(i * step)))
-		lat.append(geometry.racing_line_at(i * step).x)
-	lateral = TrackGeometry.smooth_loop(lat, 2.0)
+		lateral.append(geometry.racing_line_at(i * step).x)
 	var line := PackedVector2Array()
 	for i in count:
 		var p := center[i] + right[i] * lateral[i]
@@ -57,16 +55,9 @@ func _init(p_geometry: TrackGeometry) -> void:
 		_downhill[i] = (center[i].y - center[(i + 1) % count].y) / step
 	# turn：前後各 8 公尺的弦，和賽車線的曲率取樣方式相同，兩條線的安全速度才能互相比較
 	for i in count:
-		_curv_line[i] = absf(_curvature(line, i))
+		_curv_line[i] = absf(TrackGeometry.path_curvature(line, i, 2))
 		turn[i] = geometry.curvature_at((i - 1) * step, step, step * 2.0)
 		_curv_center[i] = absf(turn[i])
-
-
-## 賽車線的曲率：前後各兩個取樣點的方向差 / 弧長。賽車線不是中心線，所以要從它自己的點算。
-func _curvature(pts: PackedVector2Array, i: int) -> float:
-	var a := pts[i] - pts[posmod(i - 2, count)]
-	var b := pts[(i + 2) % count] - pts[i]
-	return a.angle_to(b) / maxf((a.length() + b.length()) * 0.5, 0.1)
 
 
 func make_profile(setup: CarSetup, tyre_grip_coef: float) -> Profile:

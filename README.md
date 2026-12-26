@@ -343,7 +343,7 @@ fastest of those is the circuit's track record.
 - Tyre card (bottom left): compound, temperature and remaining tread of each tyre.
 - Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts; the deadzone is saved in `user://settings.cfg`.
 - Cockpit view: gear, speed and rev lights move to the steering wheel's own screen and the bottom dash is hidden.
-- Braking line on the track, coloured live from your current speed: green = you can take that stretch at this speed, yellow = close to the limit, red = too fast, brake before you get there (toggle with L). The limits come from the corner radius, the car's grip / downforce / brakes, the tyre compound and its temperature and wear.
+- Braking line on the track, drawn along the racing line (outside, inside, outside) and coloured live from your current speed: green = you can take that stretch at this speed, yellow = close to the limit, red = too fast, brake before you get there (toggle with L). The limits come from the racing line's radius, crests, the car's grip / downforce / brakes, the tyre compound and its temperature and wear.
 - The visual style is inspired by [LibreCorsa](https://github.com/librecorsa/librecorsa). All code and assets were written from scratch; none of its AGPL code or assets are used.
 - Fonts: Oxanium for Latin text and digits, Chiron Hei HK for Chinese (SIL OFL, licences in `ui/fonts/`). Both ship with the game, so it looks the same on every system. `tools/make_ui_fonts.py` rebuilds them.
 
@@ -377,7 +377,7 @@ scripts/
   track/     track_geometry.gd  pure calculation from a TrackDefinition, no scene needed: length, position / direction / banking at any distance, curvature, turns, sectors, racing line, nearest position
              track.gd         generated road / run-off meshes, kerbs, start line, grid
              track_bounds.gd   where the barriers stand and what counts as outside, shared by walls and bounds_guard.gd
-             speed_line.gd     braking line coloured by current speed
+             speed_line.gd     racing line drawn on the road, coloured by current speed
              track_environment.gd  walls, grandstands, pits, trees, buildings and lights by style (placement)
              trackside_kit.gd  meshes and materials for the trackside objects
   race/      race.gd, lap_timer.gd (lap / best / S1-S3 / delta), motion_blur.gd

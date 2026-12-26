@@ -17,11 +17,11 @@ const NAMES: Array[String] = [
 	"H. LARSEN", "G. MONTE", "B. WHITLOCK", "Y. CHEN", "F. DUARTE",
 ]
 ## 各難度：[過彎 / 煞車速度倍率, 直線油門上限]
-const LEVELS := [[0.80, 0.80], [0.88, 0.90], [0.94, 0.97], [0.975, 1.0]]
+const LEVELS := [[0.76, 0.80], [0.84, 0.90], [0.90, 0.97], [0.935, 1.0]]
 ## 同一難度裡車手之間的差距
 const PACE_SPREAD := 0.018
 ## 窄的街道賽牆就在路邊，再快就常常撞牆
-const NARROW_MAX_PACE := 0.965
+const NARROW_MAX_PACE := 0.915
 ## 名次多久重排一次（秒）
 const SORT_INTERVAL := 0.1
 ## 完全停住這麼久就重置回賽道
