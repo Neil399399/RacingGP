@@ -17,4 +17,4 @@
 
 - 賽道資料：bacinger/f1-circuits — MIT
 - 引擎與換檔音效（assets/audio/engine）：本專案以 tools/make_engine_sounds.py 合成，沒有使用錄音或第三方素材
-- 賽前背景音樂（assets/audio/music）：本專案的原創曲，以 tools/make_menu_music.py 合成，沒有使用錄音或第三方素材
+- 賽前背景音樂（assets/audio/music）：「賽道風速」，專案作者以 Suno 製作，並以付費下載額度取得（https://suno.com/song/a271e027-2fb0-42dd-8893-3b662891b9e7）。檔案內的 Suno 來源資訊請保留，不要移除；單獨取用這首歌須遵守 Suno 條款

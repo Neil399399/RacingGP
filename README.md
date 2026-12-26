@@ -63,9 +63,9 @@ ffmpeg -i input.mp4 -vf "scale=1920:1080:force_original_aspect_ratio=increase,cr
 
 ## Menu music
 
-Two original tracks take turns from the home menu through track select, car select, race setup and the loading screen, and fade
-out when the start lights sequence begins. They are composed and synthesised by `python3 tools/make_menu_music.py`
-(needs numpy and ffmpeg), with no recordings or third-party samples.
+One track (`assets/audio/music/menu_theme.mp3`) loops from the home menu through track select, car select, race setup and the
+loading screen, and fades out when the start lights sequence begins. It was made with Suno; see [CREDITS.md](CREDITS.md).
+Keep the Suno information embedded in the file.
 
 To play your own tracks instead, put MP3 or Ogg Vorbis files whose names start with `menu_music` (`menu_music.mp3`,
 `menu_music_2.mp3` …) in the game's user data folder. One track loops, several take turns in order of name:
@@ -413,8 +413,8 @@ scripts/
   split/     split_seats.gd (players join and pick cars), split_race.gd (the race and its views), split_seat.gd, pad_driver.gd
   resources/ custom Resource classes: car_definition.gd, car_setup.gd, tyre_compound.gd, race_settings.gd, rival_model.gd, track_definition.gd, input_settings.gd, gamepad_bindings.gd, wheel_profile.gd …
 resources/   tracks/*.tres (circuits), cars/ (cars, their setups and the garage catalog), input/input_settings.tres, materials/, shaders/
-assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds), audio/music/ (synthesised menu music)
-tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py, make_menu_music.py, add_straight_zones.py (straight mode zones), bake_rival_cars.gd (lighter car models for AI drivers)
+assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds), audio/music/ (menu music)
+tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py, add_straight_zones.py (straight mode zones), bake_rival_cars.gd (lighter car models for AI drivers)
 ui/          hud.tscn, fonts/
 tests/       headless autopilot laps and checks, see Headless tests
 docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README screenshots)

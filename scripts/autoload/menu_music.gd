@@ -1,18 +1,17 @@
 extends Node
 ## 賽前背景音樂：首頁 → 選賽道 → 選車 → 比賽設定 → 載入畫面連續播放（換場景不中斷），起跑燈程序開始時淡出。
 ##
-## 內建曲是原創的，由 tools/make_menu_music.py 合成。玩家在 user:// 放 menu_music 開頭的 mp3 / ogg
+## 內建曲是「賽道風速」（授權見 CREDITS.md）。玩家在 user:// 放 menu_music 開頭的 mp3 / ogg
 ## （menu_music.mp3、menu_music_2.mp3 …）就會改播自己的曲子；放在使用者資料夾而不是專案裡，
 ## 有版權的曲子才不會跟著公開的 repo 或 Release 散布出去。
 ## 只有一首就循環；有好幾首就依檔名輪流，每次從比賽回到選單會接著換下一首。
 
 const BUS := &"Music"
 const BUILT_IN: Array[String] = [
-	"res://assets/audio/music/menu_redline.ogg",
-	"res://assets/audio/music/menu_podium.ogg",
+	"res://assets/audio/music/menu_theme.mp3",
 ]
 const FILE_PREFIX := "menu_music"
-const VOLUME_DB := -8.0
+const VOLUME_DB := -4.0
 const SILENT_DB := -60.0
 const FADE_OUT := 1.5
 
