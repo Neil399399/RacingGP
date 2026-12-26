@@ -149,7 +149,7 @@ func _lap_text() -> String:
 	return I18n.f("LAP %d/%d", [mini(entry.current_lap(), laps), laps])
 
 
-## 畫面中間的大字：完賽名次、最後一圈（剛開始的 3 秒）。
+## 畫面中間的大字：完賽名次、最後一圈、超出賽道（各顯示 3 秒）。
 func _draw_message() -> void:
 	var laps := director.settings.laps
 	var text := ""
@@ -157,6 +157,12 @@ func _draw_message() -> void:
 		text = I18n.f("FINISH · P%d", entry.position)
 	elif laps > 1 and entry.laps_done == laps - 1 and director.time - entry.lap_start < 3.0:
 		text = I18n.t("FINAL LAP")
+	if driver and not entry.finished and director.time - entry.track_limits_at < 3.0:
+		var warning := entry.track_limits_text()
+		var y := _overlay.size.y * 0.4 + 44.0
+		var color := UiStyle.TEXT if entry.track_limits < RaceDirector.LIMITS_WARNING else (UiStyle.RED if entry.penalty > 0.0 else UiStyle.YELLOW)
+		_overlay.draw_string_outline(UiStyle.body(), Vector2(0, y), warning, HORIZONTAL_ALIGNMENT_CENTER, _overlay.size.x, 24, 8, Color(0, 0, 0, 0.7))
+		_overlay.draw_string(UiStyle.body(), Vector2(0, y), warning, HORIZONTAL_ALIGNMENT_CENTER, _overlay.size.x, 24, color)
 	if text.is_empty():
 		return
 	var at := Vector2(0, _overlay.size.y * 0.4)

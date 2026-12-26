@@ -255,13 +255,13 @@ func show_center(text: String, duration: float, color := UiStyle.TEXT) -> void:
 	_center_time = duration
 
 
-func toast(text: String) -> void:
+func toast(text: String, duration := 1.8) -> void:
 	toast_label.text = text
 	toast_panel.visible = true
 	toast_panel.reset_size()
 	toast_panel.offset_left = -toast_panel.size.x * 0.5
 	toast_panel.offset_right = toast_panel.size.x * 0.5
-	_toast_time = 1.8
+	_toast_time = duration
 
 
 ## 暫停時把駕駛介面藏起來，選單畫面比較乾淨；繼續時恢復原本的顯示狀態（H 鍵）。
