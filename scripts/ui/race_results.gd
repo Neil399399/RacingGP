@@ -106,7 +106,7 @@ func _link_focus() -> void:
 func _update_text() -> void:
 	if director == null:
 		return
-	title.text = I18n.f("YOU FINISHED P%d", director.player.position) if director.entries.size() > 1 else I18n.t("RACE FINISHED")
+	_update_title()
 	info.text = "%s   ·   %s   ·   %s" % [director.track.def.display_name.to_upper(), I18n.f("%d LAPS", director.settings.laps),
 		I18n.t(RaceSettings.LEVEL_NAMES[director.settings.level])]
 	for i in buttons.size():
@@ -115,12 +115,18 @@ func _update_text() -> void:
 	table.queue_redraw()
 
 
+## 有罰時的時候，後面的車完賽後名次還會變。
+func _update_title() -> void:
+	title.text = I18n.f("YOU FINISHED P%d", director.player.position) if director.entries.size() > 1 else I18n.t("RACE FINISHED")
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_refresh -= delta
 	if _refresh <= 0.0:
 		_refresh = 0.25
+		_update_title()
 		table.queue_redraw()
 	if InputSetup.is_controller_setup_open():
 		return
@@ -159,6 +165,8 @@ func _draw_table() -> void:
 		table.draw_circle(Vector2(700, y + ROW * 0.5 - 1.0), 11.0, Color(0.07, 0.07, 0.08))
 		table.draw_string(UiStyle.display(), Vector2(680, by), e.tyre.letter, HORIZONTAL_ALIGNMENT_CENTER, 40, 16, e.tyre.color)
 		table.draw_string(mono, Vector2(760, by), result_text(director, i), HORIZONTAL_ALIGNMENT_RIGHT, 200, 17, col if e.finished else dim)
+		if e.penalty > 0.0:
+			table.draw_string(mono, Vector2(760, by), I18n.f("+%d s", int(e.penalty)), HORIZONTAL_ALIGNMENT_LEFT, 80, 14, col if me else UiStyle.RED)
 		var best_col := UiStyle.PURPLE if e.best_lap == fastest and not me else col
 		table.draw_string(mono, Vector2(980, by), UiStyle.fmt_time(e.best_lap), HORIZONTAL_ALIGNMENT_RIGHT, 180, 17, best_col)
 		var points := Career.points_for(i)
@@ -167,14 +175,15 @@ func _draw_table() -> void:
 		y += ROW
 
 
-## 第 i 名的成績：冠軍是總時間，其他人是差距。分割畫面的成績表也用。
+## 第 i 名的成績（含罰時）：冠軍是總時間，其他人是差距。分割畫面的成績表也用。
 static func result_text(director: RaceDirector, i: int) -> String:
 	var e := director.order[i]
 	if not e.finished:
 		return I18n.t("ON TRACK")
 	var first := director.order[0]
-	if i == 0:
-		return UiStyle.fmt_time(e.finish_time)
+	# 前面的車還沒過線（估計會因為罰時排在它後面）時也先顯示總時間
+	if i == 0 or not first.finished:
+		return UiStyle.fmt_time(e.total_time())
 	if e.laps_done < first.laps_done:
 		return I18n.f("+%d LAP", first.laps_done - e.laps_done)
-	return "+%.3f" % (e.finish_time - first.finish_time)
+	return "+%.3f" % (e.total_time() - first.total_time())

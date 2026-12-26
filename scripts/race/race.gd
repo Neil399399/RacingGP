@@ -48,12 +48,17 @@ func _ready() -> void:
 		_setup_race()
 	_place_on_grid()
 	timer.setup(track, car)
-	timer.track_limits_exceeded.connect(func(): hud.toast(I18n.t("Track limits (lap invalidated)")))
+	if director and director.has_penalties():
+		director.track_limits_exceeded.connect(_on_track_limits)
+	else:
+		timer.track_limits_exceeded.connect(func(): hud.toast(I18n.t("Track limits (lap invalidated)")))
 	var guard := car.get_node(^"BoundsGuard") as BoundsGuard
 	guard.setup(track)
 	guard.contained.connect(_on_car_contained)
 	car.aero.setup(track)
 	car.aero.auto = settings.auto_straight
+	car.damage.enabled = settings.damage
+	car.damage.part_broken.connect(_on_part_broken)
 	_load_lap_records()
 	hud.bind(car, timer, camera)
 	if director:
@@ -222,6 +227,12 @@ func begin() -> void:
 	if director:
 		director.start()
 	hud.show_center(I18n.t("GO!"), 0.8, UiStyle.ACCENT)
+
+
+## 比賽中玩家四輪都超出賽道：提示第幾次、警告或罰時。
+func _on_track_limits(e: RaceEntry) -> void:
+	if e.is_player:
+		hud.toast(e.track_limits_text(), 1.8 if e.track_limits < RaceDirector.LIMITS_WARNING else 3.5)
 
 
 ## 玩家完賽：停止計時、車子交給 AI 繞場，稍後顯示成績表。
@@ -404,6 +415,11 @@ func _switch_drivetrain() -> void:
 		hud.toast(I18n.f("Drivetrain: %s (lap invalidated)", car.setup.drivetrain_name()))
 	else:
 		hud.toast(I18n.f("Drivetrain: %s", car.setup.drivetrain_name()))
+
+
+func _on_part_broken(part: CarDamage.Part) -> void:
+	if not director or not director.player.finished:
+		hud.toast(I18n.f("%s · reset the car to repair it", I18n.t(CarDamage.PART_NAMES[part])))
 
 
 ## 車子掉出賽道、被 BoundsGuard 放回來（只是被擋在牆邊時不用處理）。

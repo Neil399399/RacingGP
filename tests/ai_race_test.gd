@@ -101,6 +101,10 @@ func _judge() -> void:
 	var km := 0.0
 	for e in director.entries:
 		km += e.laps_done * director.track.geometry.length / 1000.0
+	var limits := 0
+	for e in director.entries:
+		limits += e.track_limits
+	print("track limits exceeded %d time(s)" % limits)
 	print("%s  cars %d  rescues %d  off-track %.1f s  position changes %d  body overlaps %d  wing openings %d  %.2f ms/step" % [
 		director.track.def.display_name, n, rescues, off_track, overtakes / 2, _overlap, openings, (Time.get_ticks_usec() - _t0) / 1000.0 / maxi(ticks, 1)])
 	expect(director.order.all(func(e: RaceEntry) -> bool: return e.finished), "every car finishes within %.0f s" % limit)

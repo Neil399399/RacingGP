@@ -21,6 +21,8 @@ var level: int = Level.MEDIUM
 var grid: int = Grid.MIDDLE
 ## 車子之間會不會碰撞；關閉時會互相穿過
 var contact := true
+## 撞車會不會影響操控，見 CarDamage
+var damage := true
 ## 直線模式自動開翼片；false = 自己按鍵。iPad 預設自動
 var auto_straight := OS.has_feature("mobile")
 ## 生涯賽季的一站：對手與發車格由賽季決定；一般比賽是 null，也不會存檔
@@ -50,6 +52,7 @@ static func load_saved() -> RaceSettings:
 		s.level = int(cfg.get_value("race", "level", s.level))
 		s.grid = int(cfg.get_value("race", "grid", s.grid))
 		s.contact = bool(cfg.get_value("race", "contact", s.contact))
+		s.damage = bool(cfg.get_value("race", "damage", s.damage))
 		s.auto_straight = bool(cfg.get_value("race", "auto_straight", s.auto_straight))
 	s.opponents = clampi(s.opponents, 0, max_opponents())
 	if not s.laps in LAP_CHOICES:
@@ -67,6 +70,7 @@ func save() -> void:
 	cfg.set_value("race", "level", level)
 	cfg.set_value("race", "grid", grid)
 	cfg.set_value("race", "contact", contact)
+	cfg.set_value("race", "damage", damage)
 	cfg.set_value("race", "auto_straight", auto_straight)
 	cfg.save(SaveFolder.file(SAVE_FILE))
 
