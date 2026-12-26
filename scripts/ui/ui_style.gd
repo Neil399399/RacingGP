@@ -19,7 +19,6 @@ const GOOD := Color("4db5ff")              ## 較快 / 油門
 const NORMAL := Color("e8ecf2")            ## 正常範圍：低轉速、工作胎溫
 const PURPLE := Color("b45cff")
 const YELLOW := Color("ffd400")
-const BATTERY := Color("39ff14")           ## 超車模式的電量；介面裡只有這裡用綠色
 ## S1 紅、S2 藍、S3 黃（同 F1 轉播的分段配色）
 const SECTOR_COLORS := [Color("ff2a3c"), Color("2f80ff"), Color("ffd92e")]
 

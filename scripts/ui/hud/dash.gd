@@ -110,7 +110,7 @@ func _draw() -> void:
 		var charge := car.overtake.charge() if car.overtake.granted else 0.0
 		var ink := UiStyle.TEXT_FAINT
 		if charge > 0.0:
-			ink = UiStyle.BATTERY if car.overtake.usable else Color(UiStyle.BATTERY, 0.6)
+			ink = UiStyle.ACCENT if car.overtake.usable else Color(UiStyle.ACCENT, 0.6)
 		draw_string(wide, Vector2(612, 76), I18n.t("BATT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
 		draw_string(mono, Vector2(662, 80), "%d%%" % ceili(charge * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, 90, 32, ink)
 	UiStyle.draw_round_rect(self, pill, Color(1, 1, 1, 0.06), 15, UiStyle.LINE)
