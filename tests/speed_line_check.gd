@@ -66,10 +66,21 @@ func _make_pilot() -> Autopilot:
 	return p
 
 
-## 轉向沿用；油門 / 煞車改成照線開。
+## 轉向瞄準線上前方一點，加上偏航角速度回授（和 AiDriver 相同）；油門 / 煞車照線的顏色開。
 class LinePilot extends Autopilot:
 	var line: SpeedLine
 	var pace := 1.0
+
+	func wanted_steer() -> float:
+		var v := maxf(car.forward_speed, 0.0)
+		var ahead := progress + clampf(5.0 + v * 0.2, 7.0, 20.0)
+		var aim := geometry.transform_at_progress(ahead, geometry.racing_line_at(ahead).x).origin
+		var local := car.global_transform.affine_inverse() * aim
+		var dist := maxf(Vector2(local.x, local.z).length(), 3.0)
+		var curvature := 2.0 * sin(atan2(local.x, -local.z)) / dist
+		var yaw_rate := -car.angular_velocity.dot(car.global_basis.y)
+		var angle := atan(AiDriver.WHEELBASE * curvature) + (curvature * v - yaw_rate) * 0.09
+		return angle / car.setup.max_steer_angle(v * 3.6)
 
 	func _pedals() -> void:
 		var v := car.forward_speed

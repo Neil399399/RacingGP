@@ -104,6 +104,9 @@ func _build_surfaces() -> void:
 	var frames: Array = []
 	for i in n + 1:
 		frames.append(geometry.frame_at(geometry.length * i / n))
+	var covered := {}
+	for side in [-1.0, 1.0]:
+		covered[side] = frames.map(func(f: Array) -> bool: return _on_other_road(f, side * (w + r) * 0.5))
 	var road := SurfaceTool.new()
 	road.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var runoff := SurfaceTool.new()
@@ -119,6 +122,8 @@ func _build_surfaces() -> void:
 		_strip(road, a, b, -w, ROAD_TOP, w, ROAD_TOP, a[3], [Vector2(-w, oa), Vector2(w, oa), Vector2(-w, ob), Vector2(w, ob)], [la, lb])
 		for side in [-1.0, 1.0]:
 			_strip(road, a, b, side * w, ROAD_TOP, side * w, -0.4, a[2] * side)
+			if covered[side][i] or covered[side][i + 1]:
+				continue
 			# 緩衝區：平面段 + 斜坡（或平鋪到牆）
 			_strip(runoff, a, b, side * w, RUNOFF_TOP, side * r, RUNOFF_TOP, a[3], [Vector2(0, oa), Vector2(r - w, oa), Vector2(0, ob), Vector2(r - w, ob)])
 			if ramp:
@@ -133,6 +138,13 @@ func _build_surfaces() -> void:
 		mesh.surface_set_material(0, pair[1])
 		var body := _add_static_mesh(pair[2], mesh, pair[3])
 		(body.get_child(0) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## 緩衝區的這一點是不是落在隔壁路段的路面上（巴庫有兩段靠得比路寬還近）。
+## 那裡不能鋪緩衝區，不然會蓋住隔壁的柏油，開在上面會被當成出界。
+func _on_other_road(f: Array, lateral: float) -> bool:
+	var at := _on_surface(f, lateral, 0.0)
+	return geometry.curve.get_closest_point(at).distance_to(at) < geometry.road_half_width - 0.2
 
 
 func _road_material() -> ShaderMaterial:
