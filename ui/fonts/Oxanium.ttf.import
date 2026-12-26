@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ul2nhqt7rrpi"
-path="res://.godot/imported/JetBrainsMono-Bold.ttf-c4c820a69fba946e9f67cecaadddf964.fontdata"
+uid="uid://dpgm3khb0m72w"
+path="res://.godot/imported/Oxanium.ttf-b7e61b7e75acb16c47a272f105b14831.fontdata"
 
 [deps]
 
-source_file="res://ui/fonts/JetBrainsMono-Bold.ttf"
-dest_files=["res://.godot/imported/JetBrainsMono-Bold.ttf-c4c820a69fba946e9f67cecaadddf964.fontdata"]
+source_file="res://ui/fonts/Oxanium.ttf"
+dest_files=["res://.godot/imported/Oxanium.ttf-b7e61b7e75acb16c47a272f105b14831.fontdata"]
 
 [params]
 

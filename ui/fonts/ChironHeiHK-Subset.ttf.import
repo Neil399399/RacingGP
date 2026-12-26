@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bxehueiajqym4"
-path="res://.godot/imported/Saira-ExtraBoldItalic.ttf-fb60a58315ef8bc1e77023095a266acf.fontdata"
+uid="uid://dssgaxce6i6yk"
+path="res://.godot/imported/ChironHeiHK-Subset.ttf-8ae2cfb376af3490ee96959b9032ee81.fontdata"
 
 [deps]
 
-source_file="res://ui/fonts/Saira-ExtraBoldItalic.ttf"
-dest_files=["res://.godot/imported/Saira-ExtraBoldItalic.ttf-fb60a58315ef8bc1e77023095a266acf.fontdata"]
+source_file="res://ui/fonts/ChironHeiHK-Subset.ttf"
+dest_files=["res://.godot/imported/ChironHeiHK-Subset.ttf-8ae2cfb376af3490ee96959b9032ee81.fontdata"]
 
 [params]
 
