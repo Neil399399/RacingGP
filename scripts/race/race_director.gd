@@ -7,6 +7,8 @@ signal lap_done(entry: RaceEntry)
 signal entry_finished(entry: RaceEntry)
 ## 玩家開始最後一圈
 signal final_lap
+## 四輪都超出賽道，次數與罰時已經記在 entry
+signal track_limits_exceeded(entry: RaceEntry)
 
 ## 虛構的車手名單
 const NAMES: Array[String] = [
@@ -24,6 +26,11 @@ const NARROW_MAX_PACE := 0.965
 const SORT_INTERVAL := 0.1
 ## 完全停住這麼久就重置回賽道
 const STUCK_TIME := 4.0
+## 賽道界線：第幾次警告；之後每次加罰幾秒，完賽時加進總時間
+const LIMITS_WARNING := 3
+const LIMITS_PENALTY := 5.0
+## 回到賽道這麼多秒後再出去，才算另一次（在草地上彈跳、沿著邊線滑行都只算一次）
+const LIMITS_REJOIN := 1.0
 
 var track: Track
 var settings: RaceSettings
@@ -40,6 +47,10 @@ var leader_finished := false
 
 var _sort_timer := 0.0
 var _stuck := {}   # RaceEntry -> 秒
+var _outside := {}   # RaceEntry -> 還要在賽道上待幾秒，這次出界才算結束
+## 第一台完賽的車的平均速度（m/s），估計其他車何時完賽
+var _winner_speed := 0.0
+var _lap_length := 0.0
 
 
 ## 建立參賽名單並把所有車排上發車格。parent：AI 車要加到哪個節點底下。
@@ -48,6 +59,7 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 	track = p_track
 	settings = p_settings
 	line = RaceLine.new(track.geometry)
+	_lap_length = track.geometry.length
 	var garage := GameState.get_garage()
 	var rivals := settings.career.rivals_on_grid() if settings.career else _random_rivals(garage)
 	var ai_index := 0
@@ -171,6 +183,7 @@ func _exit_tree() -> void:
 	entries.clear()
 	order.clear()
 	_stuck.clear()
+	_outside.clear()
 
 
 ## 起跑燈亮起前：解除凍結，煞住等燈滅。
@@ -204,6 +217,7 @@ func _physics_process(delta: float) -> void:
 		e.distance = e.line_count * track.geometry.length + e.progress
 		if running:
 			e.record_marks(time)
+			_check_track_limits(e, delta)
 			_check_lap(e)
 			if e.ai:
 				_check_stuck(e, delta)
@@ -229,6 +243,32 @@ func _locate(e: RaceEntry) -> void:
 		e.line_count -= 1
 
 
+## 有對手、有終點的比賽才計算出界次數與罰時；練習和計時只作廢單圈（LapTimer）。
+func has_penalties() -> bool:
+	return entries.size() > 1 and settings.laps > 0
+
+
+func _check_track_limits(e: RaceEntry, delta: float) -> void:
+	if e.finished or not has_penalties():
+		return
+	if e.car.wheels_off_track < 4:
+		# 只要還有兩輪以上在外面就不算回來
+		if _outside.has(e) and e.car.wheels_off_track < 2:
+			_outside[e] -= delta
+			if _outside[e] <= 0.0:
+				_outside.erase(e)
+		return
+	var again := _outside.has(e)
+	_outside[e] = LIMITS_REJOIN
+	if again:
+		return
+	e.track_limits += 1
+	e.track_limits_at = time
+	if e.track_limits > LIMITS_WARNING:
+		e.penalty += LIMITS_PENALTY
+	track_limits_exceeded.emit(e)
+
+
 func _check_lap(e: RaceEntry) -> void:
 	if e.finished or e.line_count <= e.laps_done:
 		return
@@ -244,6 +284,8 @@ func _check_lap(e: RaceEntry) -> void:
 	if e.laps_done >= settings.laps or leader_finished:
 		e.finished = true
 		e.finish_time = crossed
+		if not leader_finished:
+			_winner_speed = settings.laps * _lap_length / crossed
 		leader_finished = true
 		_update_positions()
 		if e.ai:
@@ -255,7 +297,7 @@ func _check_lap(e: RaceEntry) -> void:
 
 
 ## 名次：比賽中依里程。領先者完賽後，每台車下一次過線就完賽，
-## 所以先比最後會跑完幾圈，圈數相同時已完賽的在前（依時間），其餘依里程。
+## 所以先比最後會跑完幾圈，圈數相同時比含罰時的總時間；還沒過線的先用估計的。
 func _update_positions() -> void:
 	order.sort_custom(func(a: RaceEntry, b: RaceEntry) -> bool:
 		if not leader_finished:
@@ -264,11 +306,17 @@ func _update_positions() -> void:
 		var laps_b := b.laps_done + (0 if b.finished else 1)
 		if laps_a != laps_b:
 			return laps_a > laps_b
-		if a.finished != b.finished:
-			return a.finished
-		return a.finish_time < b.finish_time if a.finished else a.distance > b.distance)
+		return _expected_time(a) < _expected_time(b))
 	for i in order.size():
 		order[i].position = i + 1
+
+
+## 含罰時的總時間；還沒完賽的車假設用冠軍的平均速度開到線上。
+func _expected_time(e: RaceEntry) -> float:
+	if e.finished:
+		return e.total_time()
+	var left := (e.laps_done + 1) * _lap_length - e.distance
+	return time + left / _winner_speed + e.penalty
 
 
 ## 玩家完賽後由 AI 接手繞場，才不會停在路中間。

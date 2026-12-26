@@ -73,6 +73,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_table.queue_redraw()  # 還在跑的 AI 會陸續完賽
+	_update_title()  # 有罰時的話冠軍可能換人
 	if _lock > 0.0:
 		_lock -= delta
 		if _lock <= 0.0:
@@ -90,10 +91,14 @@ func _process(delta: float) -> void:
 func _update_text() -> void:
 	if _director == null:
 		return
-	_title.text = I18n.f("P%d WINS", _seat_of(_director.order[0]).number)
+	_update_title()
 	_info.text = "%s   ·   %s" % [_director.track.def.display_name, I18n.f("%d LAPS", _director.settings.laps)]
 	for i in buttons.size():
 		buttons[i].text = I18n.t(BUTTON_TEXTS[i])
+
+
+func _update_title() -> void:
+	_title.text = I18n.f("P%d WINS", _seat_of(_director.order[0]).number)
 
 
 func _seat_of(e: RaceEntry) -> SplitSeat:
@@ -125,4 +130,6 @@ func _draw_table() -> void:
 		t.draw_circle(Vector2(705, y + 38), 19, Color(0.07, 0.07, 0.08))
 		t.draw_string(UiStyle.display(), Vector2(675, by - 3), e.tyre.letter, HORIZONTAL_ALIGNMENT_CENTER, 60, 25, e.tyre.color)
 		t.draw_string(mono, Vector2(770, by - 1), RaceResults.result_text(_director, i), HORIZONTAL_ALIGNMENT_RIGHT, 220, 26, UiStyle.TEXT if e.finished else UiStyle.TEXT_DIM)
+		if e.penalty > 0.0:
+			t.draw_string(mono, Vector2(765, by - 3), I18n.f("+%d s", int(e.penalty)), HORIZONTAL_ALIGNMENT_LEFT, 70, 17, UiStyle.RED)
 		t.draw_string(mono, Vector2(1010, by - 1), UiStyle.fmt_time(e.best_lap), HORIZONTAL_ALIGNMENT_RIGHT, 206, 26, UiStyle.PURPLE if e.best_lap == fastest and fastest < INF else UiStyle.TEXT)
