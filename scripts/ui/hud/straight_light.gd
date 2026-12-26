@@ -1,39 +1,22 @@
 class_name HudStraightLight
-extends Control
-## 儀表上方的直線模式燈：進入可用區段時出現，翼片打開時整條亮起。手動時一起顯示要按哪個鍵。
+extends HudModeLight
+## 直線模式燈（縮寫 SM）：在可用區段裡亮外框，翼片打開時整塊亮起。要按哪個鍵寫在左下的按鍵提示。
 
-const W := 380.0
-const H := 44.0
-
-var car: CarController
+const W := 68.0
+const H := 30.0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(W, H)
-	size = custom_minimum_size
-	mouse_filter = MOUSE_FILTER_IGNORE
+	super(Vector2(W, H))
 
 
-func _process(_d: float) -> void:
-	visible = car != null and car.aero != null and (car.aero.in_zone or car.aero.is_open)
-	if visible:
-		queue_redraw()
+func can_use() -> bool:
+	return car.aero != null and car.aero.in_zone
 
 
-## 要顯示的字。
+func is_on() -> bool:
+	return car.aero != null and car.aero.is_open
+
+
 func text() -> String:
-	if car.aero.is_open:
-		return I18n.t("STRAIGHT MODE ON")
-	if car.aero.auto:
-		return I18n.t("STRAIGHT MODE")
-	if InputSetup.is_using_joypad():
-		return "%s   %s" % [I18n.t("STRAIGHT MODE"), InputSetup.gamepad_label(&"straight_mode")]
-	if InputSetup.is_using_wheel():
-		return I18n.t("STRAIGHT MODE")
-	return "%s   %s" % [I18n.t("STRAIGHT MODE"), I18n.t("SPACE")]
-
-
-func _draw() -> void:
-	var on := car.aero.is_open
-	UiStyle.draw_round_rect(self, Rect2(0, 0, W, H), UiStyle.INFO if on else UiStyle.PANEL, 22, UiStyle.INFO)
-	draw_string(UiStyle.mono_wide(), Vector2(0, H * 0.5 + 6.0), text(), HORIZONTAL_ALIGNMENT_CENTER, W, 17, UiStyle.TEXT)
+	return "SM"

@@ -108,8 +108,11 @@ func engine_torque(rpm: float) -> float:
 
 ## 這個車速下少了多少電力（kW）。2026 規則的上限：290 km/h 前 350 kW，之後每 km/h 少 5 kW，
 ## 340 到 345 km/h 之間降到零。扭力曲線是全電力的，所以高速時要扣掉這個。
-func electric_loss_kw(speed_kmh: float) -> float:
+## 超車模式的上限較高：約 337 km/h 前都是 350 kW，355 km/h 才歸零。
+func electric_loss_kw(speed_kmh: float, overtake := false) -> float:
 	var limit := 1800.0 - 5.0 * speed_kmh if speed_kmh < 340.0 else 6900.0 - 20.0 * speed_kmh
+	if overtake:
+		limit = 7100.0 - 20.0 * speed_kmh
 	return electric_power_kw - clampf(limit, 0.0, electric_power_kw)
 
 

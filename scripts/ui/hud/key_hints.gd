@@ -2,15 +2,17 @@ class_name HudKeyHints
 extends Control
 ## 左下按鍵提示列（依目前輸入裝置切換）。
 
-const KEYBOARD := [["ESC", "Pause"], ["C", "Camera"], ["L", "Line"], ["R", "Reset"]]
+const KEYBOARD := [["ESC", "Pause"], ["C", "Camera"], ["L", "Line"], ["R", "Reset"], ["SPACE", "Straight mode"]]
 ## 手把：[動作, 說明]，按鍵名稱依玩家的按鍵對應。
-const JOYPAD := [[&"pause", "Pause"], [&"toggle_camera", "Camera"], [&"reset_car", "Reset"]]
+const JOYPAD := [[&"pause", "Pause"], [&"toggle_camera", "Camera"], [&"reset_car", "Reset"], [&"straight_mode", "Straight mode"]]
 const WHEEL := [["PADDLES", "Shift"], ["F3", "Controllers"], ["ESC", "Pause"], ["R", "Reset"]]
+
+const H := 52.0
 
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(440, 52)
+	custom_minimum_size = Vector2(440, H)
 	size = custom_minimum_size
 
 

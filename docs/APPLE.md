@@ -62,7 +62,7 @@ On a touch screen an on-screen layout appears during a session:
 | Paused | Resume, Reset car, Menu and 中文 / EN buttons in the middle |
 
 Straight mode (the wings that open on the straights) is automatic on iPad. The pause menu can change it to
-manual, which needs a controller or keyboard: there is no on-screen button yet.
+manual, which needs a controller or keyboard: there is no on-screen button yet. The same goes for overtake mode.
 
 Menus are tapped directly. A Bluetooth controller (Xbox, PlayStation, MFi) also works; the touch layout
 hides while a controller is in use and comes back as soon as you touch the screen.

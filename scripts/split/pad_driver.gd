@@ -20,6 +20,7 @@ func drive(command: DriveCommand, delta: float, speed_kmh: float, setup: CarSetu
 	var down := is_down(&"straight_mode")
 	command.straight_mode = down and not _straight_down
 	_straight_down = down
+	command.overtake = is_down(&"overtake")
 
 
 func let_go() -> void:

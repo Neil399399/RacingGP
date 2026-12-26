@@ -65,6 +65,7 @@ OPTIONS = {
     "engine_audio_check": (FIXED, {"": []}),
     "car_damage_check": (FIXED, {"": []}),
     "straight_mode_check": (FIXED, {"": []}),
+    "overtake_mode_check": (FIXED, {"": []}),
     "race_setup_check": (FIXED, {"": []}),
     "career_check": (FIXED, {"": []}),
     "split_screen_check": (FIXED, {"": []}),

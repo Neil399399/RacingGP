@@ -108,11 +108,11 @@ func _check_race(auto: bool) -> void:
 	_car.driver = pedals
 	var zone := ZONE
 	await _place(zone.x - 80.0, 60.0)
-	expect(not _car.aero.is_open and not _race.hud.straight_light.visible, "%s: closed before the zone" % label)
+	expect(not _car.aero.is_open and not _race.hud.straight_light.has_news(), "%s: closed before the zone" % label)
 	await _until(func() -> bool: return _car.aero.in_zone)
 	await physics_frames(3)
 	await frames(2)
-	expect(_race.hud.straight_light.visible, "%s: the light shows inside the zone" % label)
+	expect(_race.hud.straight_light.visible and _race.hud.straight_light.can_use(), "%s: the light shows inside the zone" % label)
 	expect(_car.aero.is_open == auto, "%s: %s when the zone starts" % [label, "opens" if auto else "waits"])
 	if not auto:
 		_car.command.straight_mode = true

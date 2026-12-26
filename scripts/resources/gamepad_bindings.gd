@@ -17,6 +17,7 @@ const ACTIONS := [
 	[&"gear_up", "Shift up"],
 	[&"gear_down", "Shift down"],
 	[&"straight_mode", "Straight mode"],
+	[&"overtake", "Overtake mode (hold)"],
 	[&"toggle_gearbox", "Auto / manual gearbox"],
 	[&"pause", "Pause"],
 	[&"toggle_camera", "Change camera"],

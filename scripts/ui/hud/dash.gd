@@ -1,12 +1,17 @@
 class_name HudDash
 extends Control
-## 底部中央儀表：轉速燈條、TC 指示、驅動 / 輪胎、時速、油門 / 煞車條、檔位方塊、煞車平衡、Delta。
+## 底部中央儀表：轉速燈條、TC 指示、驅動 / 輪胎、時速、油門 / 煞車條、檔位、超車模式電量、Delta。
+## 直線模式燈在輪胎配方上方，超車模式的電量繞著檔位。兩個燈都由 Hud 放上去。
 
 var car: CarController
 var timer: LapTimer
+var has_rivals := false   ## 有對手才有超車模式，才顯示電量
 
 const W := 940.0
 const H := 156.0
+## 超車模式與直線模式燈的左上角
+const OVERTAKE := Vector2(462, 32)
+const STRAIGHT := Vector2(160, 46)
 const SEGMENTS := 24
 
 
@@ -50,7 +55,7 @@ func _draw() -> void:
 	var disp := UiStyle.display()
 	var mono := UiStyle.mono()
 	var wide := UiStyle.mono_wide()
-	UiStyle.draw_round_rect(self, Rect2(0, 0, W, H), UiStyle.PANEL, 24, UiStyle.LINE)
+	UiStyle.draw_round_rect(self, Rect2(Vector2.ZERO, size), UiStyle.PANEL, 24, UiStyle.LINE)
 
 	# 轉速燈條
 	var lit := rev_lit(car, SEGMENTS)
@@ -72,11 +77,11 @@ func _draw() -> void:
 	draw_string(wide, Vector2(110, 110), car.setup.drivetrain_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
 	# 輪胎配方（彩色胎圈 + 字母）
 	if car.tyre:
-		var tc := Vector2(166, 105)
+		var tc := Vector2(STRAIGHT.x + HudStraightLight.W * 0.5, 105)
 		draw_circle(tc, 12, Color(0, 0, 0, 0.45))
 		draw_arc(tc, 10, 0, TAU, 24, car.tyre.color, 3.0, true)
 		draw_string(wide, tc + Vector2(-12, 4.5), car.tyre.letter, HORIZONTAL_ALIGNMENT_CENTER, 24, 12, car.tyre.color)
-	draw_line(Vector2(190, 44), Vector2(190, 136), UiStyle.LINE, 1.0)
+	draw_line(Vector2(244, 44), Vector2(244, 136), UiStyle.LINE, 1.0)
 
 	# 時速
 	draw_string(mono, Vector2(210, 110), str(int(round(car.speed_kmh))), HORIZONTAL_ALIGNMENT_RIGHT, 200, 64, UiStyle.TEXT)
@@ -94,18 +99,20 @@ func _draw() -> void:
 			UiStyle.draw_round_rect(self, Rect2(r.position.x, r.end.y - bar_h * v, 10, bar_h * v), c, 5)
 
 	# 檔位
-	var g := Rect2(476, 34, 112, 108)
-	UiStyle.draw_round_rect(self, g, UiStyle.ACCENT, 20)
-	draw_string(disp, Vector2(g.position.x, g.position.y + 86), gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, g.size.x, 82, UiStyle.ON_ACCENT)
+	var gear_at := OVERTAKE + HudOvertakeLight.CENTER
+	HudOvertakeLight.draw_ring(self, gear_at, 1.0, Color(1, 1, 1, 0.1))
+	draw_string(disp, gear_at + Vector2(-60, 6), gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 120, 68, UiStyle.TEXT)
 
-	# 煞車平衡 + 變速箱
-	var bias := car.setup.brake_bias_front
-	draw_string(wide, Vector2(612, 62), I18n.t("BIAS"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
-	draw_string(mono, Vector2(752 - (80), 62), "%d%%" % int(round(bias * 100.0)), HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, UiStyle.TEXT)
-	var br := Rect2(612, 74, 140, 6)
-	UiStyle.draw_round_rect(self, br, Color(1, 1, 1, 0.1), 3)
-	UiStyle.draw_round_rect(self, Rect2(br.position, Vector2(br.size.x * inverse_lerp(0.45, 0.7, bias), br.size.y)), UiStyle.INFO, 3)
-	var pill := Rect2(612, 96, 140, 30)
+	# 超車模式電量 + 變速箱
+	var pill := Rect2(612, 74, 140, 30)
+	if has_rivals:
+		pill.position.y = 100
+		var charge := car.overtake.charge() if car.overtake.granted else 0.0
+		var ink := UiStyle.TEXT_FAINT
+		if charge > 0.0:
+			ink = UiStyle.ACCENT if car.overtake.usable else Color(UiStyle.ACCENT, 0.6)
+		draw_string(wide, Vector2(612, 76), I18n.t("BATT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
+		draw_string(mono, Vector2(662, 80), "%d%%" % ceili(charge * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, 90, 32, ink)
 	UiStyle.draw_round_rect(self, pill, Color(1, 1, 1, 0.06), 15, UiStyle.LINE)
 	draw_string(wide, Vector2(pill.position.x, pill.position.y + 20), I18n.t("AUTO" if car.auto_gearbox else "MANUAL"), HORIZONTAL_ALIGNMENT_CENTER, pill.size.x, 13, UiStyle.TEXT)
 

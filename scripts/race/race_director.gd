@@ -41,6 +41,8 @@ var player: RaceEntry
 ## 指定發車格上的 AI 車要用的車款與輪胎（分割畫面用）；沒有指定的隨機
 var lineup: Array[SplitPlayer] = []
 var running := false
+## 超車模式的判定
+var overtake: OvertakeDetection
 var time := 0.0
 ## 已有人跑完設定的圈數：其他車下一次過線就完賽
 var leader_finished := false
@@ -59,6 +61,7 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 	track = p_track
 	settings = p_settings
 	line = RaceLine.new(track.geometry)
+	overtake = OvertakeDetection.new(track.geometry, track.def.straight_zones)
 	_lap_length = track.geometry.length
 	var garage := GameState.get_garage()
 	var rivals := settings.career.rivals_on_grid() if settings.career else _random_rivals(garage)
@@ -214,9 +217,11 @@ func _physics_process(delta: float) -> void:
 	if running:
 		time += delta
 	for e in entries:
+		var last := e.distance
 		_locate(e)
 		e.distance = e.line_count * track.geometry.length + e.progress
 		if running:
+			overtake.update(e, last, time)
 			e.record_marks(time)
 			_check_track_limits(e, delta)
 			_check_lap(e)
@@ -285,6 +290,7 @@ func _check_lap(e: RaceEntry) -> void:
 	if e.laps_done >= settings.laps or leader_finished:
 		e.finished = true
 		e.finish_time = crossed
+		e.car.overtake.revoke()
 		if not leader_finished:
 			_winner_speed = settings.laps * _lap_length / crossed
 		leader_finished = true
