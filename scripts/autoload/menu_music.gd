@@ -9,7 +9,7 @@ extends Node
 const BUS := &"Music"
 const BUILT_IN: Array[String] = [
 	"res://assets/audio/music/menu_redline.ogg",
-	"res://assets/audio/music/menu_apex.ogg",
+	"res://assets/audio/music/menu_podium.ogg",
 ]
 const FILE_PREFIX := "menu_music"
 const VOLUME_DB := -8.0

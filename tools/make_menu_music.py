@@ -7,7 +7,7 @@ Two original pieces written for this game: no recordings, samples or existing me
     python3 tools/make_menu_music.py redline out.mp3    # one, to a file of your choice
 
     redline   G minor, 142.5 BPM: driving, distorted guitars and a synth lead
-    apex      A major, 120 BPM: slow build, deep bass, plucks
+    podium    A major, 120 BPM: cinematic, with drum ensemble, string ostinato and brass
 
 Everything, reverb and echo tails included, is mixed on a circular timeline, so the end of a song runs
 into its start without a seam.
@@ -188,27 +188,24 @@ class Song:
             out[side] = filt(amp, low=5500, high=110, order=3)
         return out
 
-    def lead(self, parts, low, octave_bars=(), harmony_bars=(), soft=False):
+    def lead(self, parts, low, octave_bars=(), harmony_bars=()):
         """parts: (first bar, tune); a tune is a list of bars with (beat, length in beats, MIDI note)."""
         out = self.track()
         for start, tune in parts:
             for bar, notes in enumerate(tune, start):
                 for beat, length, note in notes:
-                    self.add(out, bar, beat, self._lead_note(note, length, soft), 0.9)
+                    self.add(out, bar, beat, self._lead_note(note, length), 0.9)
                     if bar in octave_bars:
-                        self.add(out, bar, beat, self._lead_note(note + 12, length, soft), 0.36, -0.3)
+                        self.add(out, bar, beat, self._lead_note(note + 12, length), 0.36, -0.3)
                     if bar in harmony_bars and note % 12 in self.scale:
-                        self.add(out, bar, beat, self._lead_note(self._third_below(note), length, soft), 0.42, 0.4)
+                        self.add(out, bar, beat, self._lead_note(self._third_below(note), length), 0.42, 0.4)
         out = filt(out, low=low, high=180)
         return out + 0.22 * np.roll(out[::-1], int(0.75 * self.beat), axis=1) + 0.1 * np.roll(out, int(1.5 * self.beat), axis=1)
 
-    def _lead_note(self, note, length, soft):
+    def _lead_note(self, note, length):
         n = int(length * 0.96 * self.beat) + int(0.06 * SR)
         t = np.arange(n) / SR
         pitch = 1 + 0.004 * np.sin(2 * np.pi * 5.3 * t) * np.clip((t - 0.25) / 0.3, 0, 1)
-        if soft:  # plucked: quick decay, sine body
-            tone = 0.7 * supersaw(note, n, (-7, 0, 6), pitch) + 0.6 * np.sin(2 * np.pi * hz(note) * t)
-            return tone * env(n, 0.004, 0.07, 0.28, 0.35)
         pitch = pitch * 2 ** (-0.5 / 12 * np.exp(-t / 0.018))
         tone = supersaw(note, n, (-8, 0, 7), pitch) + 0.55 * supersaw(note - 12, n, (-4, 5), pitch)
         return tone * env(n, 0.012, 0.07, 0.5, 0.75)
@@ -216,6 +213,71 @@ class Song:
     def _third_below(self, note):
         want = self.scale[(self.scale.index(note % 12) - 2) % 7]
         return next(x for x in range(note - 1, note - 6, -1) if x % 12 == want)
+
+    def ensemble(self, notes, low, attack=0.12):
+        """Sustained string section, wide. notes: (bar, beat, length, MIDI note, gain)."""
+        out = self.track()
+        for bar, beat, length, note, gain in notes:
+            n = int(length * self.beat) + int(0.35 * SR)
+            t = np.arange(n) / SR
+            sides = []
+            for _ in range(2):
+                players = 0
+                for cents in (-13, -5, 3, 10):
+                    vib = 1 + 0.003 * np.sin(2 * np.pi * rng.uniform(4.6, 6.0) * t + rng.uniform(0, 6)) * np.clip(t / 0.4, 0, 1)
+                    players = players + saw(hz(note) * 2 ** (cents / 1200) * vib, n, rng.random())
+                sides.append(players / 4)
+            self.add(out, bar, beat, np.stack(sides) * env(n, attack, 0.35), gain)
+        return filt(out, low=low, high=150)
+
+    def spiccato(self, bars, shape, low):
+        """Short bowed eighths. shape = index into the chord per eighth."""
+        out = self.track()
+        n = int(0.24 * SR)
+        for bar in bars:
+            v = self.voicings[self.chords[bar]][1]
+            for s, k in enumerate(shape):
+                accent = 1.0 if s % 4 == 0 else 0.75
+                for up, pan in ((0, -0.5), (12, 0.5)):
+                    sig = np.stack([supersaw(v[k] + up, n, c) for c in ((-9, 1, 7), (-6, 3, 11))])
+                    sig = sig * env(n, 0.012, 0.08, 0.09, 0.15) + 0.12 * rng.standard_normal((2, n)) * decay(n, 0.015)
+                    self.add(out, bar, s / 2 + rng.uniform(0, 0.012), sig * np.array([[1 - pan * 0.5], [1 + pan * 0.5]]), 0.5 * accent)
+        return filt(out, low=low, high=170)
+
+    def brass(self, parts, power=1.0, gain=1.0):
+        """Additive brass section: louder parts of a note are brighter. parts: (first bar, tune, transpose)."""
+        out = self.track()
+        for start, tune, up in parts:
+            for bar, notes in enumerate(tune, start):
+                for beat, length, note in notes:
+                    n = int(length * 0.97 * self.beat) + int(0.09 * SR)
+                    t = np.arange(n) / SR
+                    level = env(n, 0.045, 0.1, 0.35, 0.72) * (1 + 0.12 * np.clip(t / 1.5, 0, 1))
+                    f = hz(note + up)
+                    for player, pan in enumerate((-0.45, 0.0, 0.45)):
+                        drift = 1 + rng.uniform(-0.0025, 0.0025) + 0.0025 * np.sin(2 * np.pi * rng.uniform(4.8, 5.6) * t) * np.clip((t - 0.3) / 0.4, 0, 1)
+                        scoop = 1 - 0.012 * np.exp(-t / 0.03)
+                        phase = 2 * np.pi * np.cumsum(f * drift * scoop) / SR + rng.uniform(0, 6)
+                        dull = 0.9 / (0.25 + 2.2 * power * level * (600 / (f + 300)))
+                        sig = sum(np.sin(k * phase) * np.exp(-0.32 * dull * (k - 1)) / k ** 0.35 for k in range(1, min(22, int(9000 / f))))
+                        self.add(out, bar, beat + rng.uniform(0, 0.02) * (player > 0), sig * level, 0.24 * gain, pan)
+        return out
+
+    def low_strings(self, bars, pulse, low):
+        """Cellos and basses holding the root in octaves, leaning into every eighth; pulse = depth of that."""
+        out = self.track()
+        for bar in bars:
+            root = self.voicings[self.chords[bar]][0]
+            n = self.bar + int(0.06 * SR)
+            t = np.arange(n) / SR
+            lean = 1 - pulse + pulse * np.exp(-(np.arange(n) % (self.beat // 2)) / SR / 0.11)
+            for note, gain in ((root + 12, 0.9), (root + 19, 0.6), (root + 24, 0.6)):
+                sig = np.stack([supersaw(note, n, c) for c in ((-7, 0, 6), (-5, 2, 9))])
+                sig = 0.7 * sig + 0.3 * sig[::-1]  # keep the low end near the middle
+                self.add(out, bar, 0, sig * lean * env(n, 0.03, 0.07), gain)
+            deep = root if root > 30 else root + 12
+            self.add(out, bar, 0, np.sin(2 * np.pi * hz(deep) * t) * (0.5 + 0.5 * lean) * env(n, 0.02, 0.06), 0.2)
+        return filt(out, low=low)
 
     def crash(self, out, bars, gain):
         n = int(2.5 * SR)
@@ -258,6 +320,21 @@ def snare_sound(tau):
     n = int(0.35 * SR)
     t = np.arange(n) / SR
     return 0.55 * noise(0.35, low=9000, high=900) * np.exp(-t / tau) + 0.7 * np.sin(2 * np.pi * (185 * t + 1.5 * (1 - np.exp(-t / 0.02)))) * np.exp(-t / 0.07)
+
+
+def drum_sound(f, tau, skin):
+    """Large ensemble drum: a few players, slightly apart."""
+    n = int(0.7 * SR)
+    t = np.arange(n) / SR
+    out = np.zeros((2, n))
+    for _ in range(4):
+        tune = f * rng.uniform(0.96, 1.05)
+        hit = np.sin(2 * np.pi * (tune * t + tune * 0.022 * (1 - np.exp(-t / 0.03)))) * np.exp(-t / tau)
+        hit += 0.35 * np.sin(2 * np.pi * tune * 1.59 * t) * np.exp(-t / tau / 0.5)
+        hit += skin * noise(0.7, low=2600, high=250) * np.exp(-t / 0.022)
+        side = rng.uniform(0.6, 1.0)
+        out += np.roll(hit * env(n, 0.001, 0.1), int(rng.uniform(0, 0.007) * SR)) * np.array([[side], [1.6 - side]]) * 0.3
+    return out
 
 
 def hat_sound(tau):
@@ -340,71 +417,82 @@ def redline():
                        + 0.72 * lead + 0.8 * kicks + 0.95 * perc + 0.28 * song.reverb(send, 1.9, 6500), (8, 32), 0.32)
 
 
-def apex():
-    """Bars: 0 pads and plucks, 8 groove, 16 theme, 32 lift, 40 bass alone, 44 theme (full), 52 fade to the intro."""
+def podium():
+    """Bars: 0 strings, 8 drums and ostinato, 16 brass theme, 24 answer, 32 theme (fuller), 40 drums, 44 answer (full), 52 strings."""
     theme = [
-        [(0, 1, 78), (1, 1, 76), (2, .5, 73), (2.5, 1.5, 74)],
-        [(0, 3, 73), (3, .5, 71), (3.5, .5, 73)],
-        [(0, 1, 76), (1, 1, 71), (2, .5, 73), (2.5, 1.5, 71)],
-        [(0, 3, 69), (3, 1, 71)],
-        [(0, 1, 74), (1, 1, 78), (2, .5, 81), (2.5, 1.5, 78)],
-        [(0, 3, 76), (3, .5, 73), (3.5, .5, 76)],
-        [(0, 1, 80), (1, 1, 76), (2, .5, 73), (2.5, 1.5, 76)],
-        [(0, 3, 71), (3, 1, 76)],
+        [(0, 1.5, 69), (1.5, .5, 71), (2, 1, 73), (3, 1, 76)],
+        [(0, 2.5, 73), (2.5, .5, 71), (3, 1, 69)],
+        [(0, 1.5, 73), (1.5, .5, 71), (2, 1, 69), (3, 1, 66)],
+        [(0, 3, 69), (3, .5, 71), (3.5, .5, 73)],
+        [(0, 1.5, 74), (1.5, .5, 73), (2, 1, 71), (3, 1, 66)],
+        [(0, 2, 69), (2, 1, 74), (3, 1, 78)],
+        [(0, 3, 76), (3, 1, 71)],
+        [(0, 2, 71), (2, 2, 68)],
     ]
-    lift = [
-        [(0, 1.5, 81), (1.5, 1.5, 80), (3, 1, 76)],
-        [(0, 3, 78), (3, 1, 74)],
-        [(0, 1.5, 76), (1.5, 1.5, 78), (3, 1, 81)],
-        [(0, 3, 80), (3, 1, 76)],
-        [(0, 1.5, 81), (1.5, 1.5, 83), (3, 1, 85)],
-        [(0, 3, 81), (3, 1, 78)],
-        [(0, 1.5, 80), (1.5, 1.5, 78), (3, 1, 76)],
-        [(0, 4, 71)],
+    answer = [
+        [(0, 1, 78), (1, 1, 76), (2, 1.5, 74), (3.5, .5, 76)],
+        [(0, 2, 76), (2, 1, 71), (3, 1, 74)],
+        [(0, 1, 76), (1, 1, 73), (2, 2, 80)],
+        [(0, 3, 78), (3, 1, 73)],
+        [(0, 1, 74), (1, 1, 78), (2, 2, 81)],
+        [(0, 2, 81), (2, 1, 76), (3, 1, 73)],
+        [(0, 2, 78), (2, 1, 74), (3, 1, 71)],
+        [(0, 4, 76)],
     ]
-    a = "D A E F#m D A C#m E".split()
-    chords = "D A E F#m".split() * 2 + a * 3 + "F#m D A E F#m D E E".split() + "D D E E".split() + a + "D A E E".split()
+    a = "A A F#m D Bm D E E".split()
+    b = "D E C#m F#m D A Bm E".split()
+    chords = "F#m D A E F#m D Bm E".split() + "F#m F#m D D A A E E".split() + a + b + a + "F#m D Bm E".split() + b + "D A Bm E".split()
     song = Song(22050, chords, {
-        "D": (26, (57, 62, 66, 69)), "A": (33, (57, 61, 64, 69)), "E": (28, (56, 59, 64, 68)),
-        "F#m": (30, (57, 61, 66, 69)), "C#m": (37, (56, 61, 64, 68)),
+        "A": (33, (57, 61, 64, 69)), "F#m": (30, (57, 61, 66, 69)), "D": (26, (57, 62, 66, 69)),
+        "Bm": (35, (59, 62, 66, 71)), "E": (28, (56, 59, 64, 68)), "C#m": (37, (56, 61, 64, 68)),
     }, scale=[9, 11, 1, 2, 4, 6, 8])
-    full = bars((16, 40), (44, 52))
+    drive, full = bars((8, 52)), bars((16, 40), (44, 52))
 
-    kick, clap, hat, open_hat = kick_sound(0.17), snare_sound(0.12), hat_sound(0.02), hat_sound(0.08)
-    kicks, perc = song.track(), song.track()
-    hits = [(b, x) for b in bars((8, 54)) for x in range(4)]
-    for bar, x in hits:
-        song.add(kicks, bar, x, kick)
-    for bar in bars((8, 40), (44, 52)):
-        for x in range(4):
-            song.add(perc, bar, x + 0.5, open_hat, 0.18, 0.2)
-    for bar in full:
-        for x in (1, 3):
-            song.add(perc, bar, x, clap, 0.5)
+    boom, tom, tap = drum_sound(52, 0.24, 0.5), drum_sound(88, 0.16, 0.8), drum_sound(150, 0.09, 1.2)
+    snare, hat = snare_sound(0.13), hat_sound(0.03)
+    low, perc = song.track(), song.track()
+    booms = [(bar, x) for bar in drive for x in ((0, 1, 2, 3) if bar in full else (0, 1.5, 3))]
+    booms += [(bar, x) for bar in full if bar % 2 for x in (2.5, 3.5)]
+    for bar, x in booms:
+        song.add(low, bar, x, boom, 1.0 if x == 0 else 0.8)
+    for bar in drive:
+        for s, g in enumerate((1, .45, .6, .5, .9, .45, .65, .75)):
+            song.add(low, bar, s / 2, tom, 0.55 * g)
         for s in range(16):
-            song.add(perc, bar, s / 4, hat, (0.14, 0.06, 0.1, 0.08)[s % 4], -0.25)
-    song.crash(perc, (16, 32, 44), 0.3)
-    song.build(perc, 16, 2, clap)
-    song.build(perc, 44, 2, clap)
-    for end, length in ((8, 4), (16, 4), (32, 2), (44, 4)):
-        song.riser(perc, end, length, 0.12)
+            if s % 4:
+                song.add(perc, bar, s / 4, tap, 0.16 + 0.1 * (s % 2 == 0))
+        for s in range(8):
+            song.add(perc, bar, s / 2, hat, 0.16 if s % 2 else 0.24, 0.3)
+        if bar in full:
+            for x in (1, 3):
+                song.add(perc, bar, x, snare, 0.5)
+        if bar % 8 == 7:  # fill
+            for s in range(8, 16):
+                song.add(low, bar, s / 4, tom, 0.3 + 0.05 * (s - 8))
+                song.add(perc, bar, s / 4, snare, 0.1 + 0.05 * (s - 8))
+    song.crash(perc, (8, 16, 24, 32, 44, 52), 0.4)
+    for end, length in ((8, 3), (16, 2), (24, 1), (32, 1), (44, 3)):
+        song.riser(perc, end, length, 0.14)
 
-    duck = song.duck(hits, 0.11)
-    pad = song.pads(600, 2600, song.ramp((0, .15), (8, .25), (16, .4), (32, 1), (39.9, 1), (40, .05), (44, .9), (52, .5), (56, .15)))
-    pad *= song.ramp((0, 1.1), (39.9, 1), (40, .45), (43, .6), (44, 1), (56, 1.1))
-    pluck = song.plucks([0, None, 2, None, 1, 3, None, 2, 4, None, 2, 1, None, 3, 2, None], 2800, 0.09)
-    pluck *= song.ramp((0, 1), (8, 1), (16, .6), (32, .6), (39.9, .7), (40, .25), (44, .6), (52, 1), (56, 1))
-    off = [(x + 0.5, 0.45, 0) for x in range(4)]
-    rolling = [(x + s, 0.23, 12 if (x, s) == (3, .75) else 0) for x in range(4) for s in (.25, .5, .75)]
-    bass = song.bass(bars((4, 16)), off, 900, 0.6) + song.bass(bars((16, 54)), rolling, 1300, 0.6)
-    lead = song.lead([(16, theme), (24, theme), (44, theme)], 3000, octave_bars=bars((44, 52)), harmony_bars=bars((24, 32), (44, 52)), soft=True)
-    lead += 0.8 * song.lead([(32, lift)], 3400, harmony_bars=bars((36, 40)))
-    send = 0.5 * pad + 0.5 * pluck + 0.5 * lead + 0.12 * perc
-    return song.master(0.95 * pad * (1 - 0.7 * duck) + 0.85 * pluck * (1 - 0.3 * duck) + 0.62 * bass * (1 - 0.75 * duck)
-                       + 0.85 * lead * (1 - 0.15 * duck) + 0.62 * kicks + 0.95 * perc + 0.6 * song.reverb(send, 3.0, 4500) * (1 - 0.4 * duck), (16, 40), 0.31)
+    held = []
+    for bar, name in enumerate(chords):
+        gain = 0.5 if bar in full else 0.12 if 40 <= bar < 44 else 0.75
+        held += [(bar, 0, 4, note + (12 if i > 1 else 0), gain) for i, note in enumerate(song.voicings[name][1])]
+    strings = song.ensemble(held, 4200)
+    line = [(start + i, beat, length, note + 12, 0.62) for start, tune in ((24, answer), (44, answer)) for i, notes in enumerate(tune) for beat, length, note in notes]
+    counter = [(32 + i, x, 2, note, 0.5) for i, pair in enumerate(((81, 80), (81, 85), (81, 78), (78, 81), (78, 83), (81, 78), (80, 83), (80, 76))) for x, note in zip((0, 2), pair)]
+    strings += song.ensemble(line + counter, 5500, attack=0.05)
+    ostinato = song.spiccato(range(song.bars), (0, 2, 1, 2, 3, 2, 1, 2), 3800)
+    ostinato *= song.ramp((0, 1), (40, 1.1), (44, .9), (52, 1), (56, 1))
+    brass = song.brass([(16, theme, 0), (24, answer, -12), (32, theme, 0), (44, answer, 0)]) + song.brass([(32, theme, -12), (44, answer, -12)], 0.8, 0.8)
+    basses = song.low_strings(bars((6, 54)), 0.5, 420) * song.ramp((0, 0), (6, 0), (8, 1), (51.9, 1), (54, .3), (56, 0))
+    duck = song.duck(booms, 0.07)
+    send = 0.6 * strings + 0.45 * ostinato + 0.6 * brass + 0.3 * perc + 0.12 * low
+    return song.master(0.7 * strings + 0.55 * ostinato + 0.85 * brass + 1.7 * basses * (1 - 0.35 * duck) + 0.5 * low + 0.8 * perc
+                       + 0.42 * song.reverb(send, 2.8, 5500), (16, 40), 0.33)
 
 
-SONGS = {"redline": redline, "apex": apex}
+SONGS = {"redline": redline, "podium": podium}
 
 
 def write(name, path):
