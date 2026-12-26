@@ -17,6 +17,7 @@ const PEDALS := [["throttle", "THROTTLE", false], ["brake", "BRAKE", false], ["c
 const BUTTON_NAMES := {
 	&"gear_up": "Pull the RIGHT paddle (shift up)",
 	&"gear_down": "Pull the LEFT paddle (shift down)",
+	&"straight_mode": "Press the button for STRAIGHT MODE",
 	&"toggle_camera": "Press the button for CAMERA",
 	&"reset_car": "Press the button for RESET CAR",
 	&"pause": "Press the button for PAUSE",

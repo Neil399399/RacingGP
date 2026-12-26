@@ -132,6 +132,7 @@ func prepare_race() -> void:
 	s.laps = laps
 	s.level = level
 	s.contact = contact
+	s.auto_straight = RaceSettings.load_saved().auto_straight
 	GameState.race_settings = s
 
 

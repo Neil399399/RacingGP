@@ -144,6 +144,7 @@ func _spawn(e: RaceEntry, parent: Node) -> CarController:
 	var guard := car.get_node_or_null(^"BoundsGuard")
 	if guard:
 		guard.call(&"setup", track)
+		car.aero.setup(track)
 	return car
 
 
@@ -275,6 +276,7 @@ func take_over_player() -> void:
 	if player.ai:
 		return
 	player.car.auto_gearbox = true
+	player.car.aero.auto = true
 	_give_ai(player, 0.0)
 	player.ai.pace = 0.8
 	player.ai.power = 0.7

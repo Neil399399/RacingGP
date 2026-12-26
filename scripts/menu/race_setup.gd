@@ -42,6 +42,8 @@ func _change(id: StringName, step: int) -> void:
 			settings.grid = wrapi(settings.grid + step, 0, RaceSettings.GRID_NAMES.size())
 		&"contact":
 			settings.contact = not settings.contact
+		&"straight":
+			settings.auto_straight = not settings.auto_straight
 	_refresh()
 
 
@@ -59,6 +61,8 @@ func _refresh() -> void:
 				r.show_value(I18n.t(RaceSettings.GRID_NAMES[settings.grid]), true, true)
 			&"contact":
 				r.show_value(I18n.t("ON" if settings.contact else "OFF"), true, true)
+			&"straight":
+				r.show_value(I18n.t("AUTOMATIC" if settings.auto_straight else "BUTTON"), true, true)
 		# 沒有對手時這幾項沒有作用
 		if r.id in [&"level", &"grid", &"contact"]:
 			r.modulate.a = 0.35 if alone else 1.0
@@ -151,7 +155,7 @@ func _build_ui() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override(&"separation", 14)
 	hbox.add_child(left)
-	for it: Array in [[&"opponents", "OPPONENTS"], [&"laps", "LAPS"], [&"level", "AI LEVEL"], [&"grid", "STARTING POSITION"], [&"contact", "CAR CONTACT"]]:
+	for it: Array in [[&"opponents", "OPPONENTS"], [&"laps", "LAPS"], [&"level", "AI LEVEL"], [&"grid", "STARTING POSITION"], [&"contact", "CAR CONTACT"], [&"straight", "STRAIGHT MODE"]]:
 		var r := StepperRow.new(it[0], it[1])
 		r.changed.connect(func(step: int): _change(r.id, step))
 		left.add_child(r)

@@ -62,6 +62,7 @@ OPTIONS = {
     "drivetrain_records_check": (FIXED, {"": []}),
     "track_limits_check": (FIXED, {"": []}),
     "engine_audio_check": (FIXED, {"": []}),
+    "straight_mode_check": (FIXED, {"": []}),
     "race_setup_check": (FIXED, {"": []}),
     "career_check": (FIXED, {"": []}),
     "split_screen_check": (FIXED, {"": []}),

@@ -13,10 +13,12 @@ var rescues := 0
 var off_track := 0.0
 var close_time := 0.0
 var overtakes := 0
+var openings := 0
 var _t0 := 0
 var ticks := 0
 var _last_order: Array = []
 var _last_pos := {}
+var _was_open := {}
 var _overlap := 0
 
 
@@ -63,6 +65,9 @@ func _physics_process(delta: float) -> void:
 			rescues += 1
 			print("  RESCUE %s at %.0f m (t %.1f)" % [e.driver_name, e.progress, elapsed])
 		_last_pos[e] = e.car.global_position
+		if e.car.aero.is_open and not _was_open.get(e, false):
+			openings += 1
+		_was_open[e] = e.car.aero.is_open
 		if e.car.wheels_off_track >= 3:
 			off_track += delta
 	if ticks % 12 == 0:
@@ -96,9 +101,16 @@ func _judge() -> void:
 	var km := 0.0
 	for e in director.entries:
 		km += e.laps_done * director.track.geometry.length / 1000.0
-	print("%s  cars %d  rescues %d  off-track %.1f s  position changes %d  body overlaps %d  %.2f ms/step" % [
-		director.track.def.display_name, n, rescues, off_track, overtakes / 2, _overlap, (Time.get_ticks_usec() - _t0) / 1000.0 / maxi(ticks, 1)])
+	print("%s  cars %d  rescues %d  off-track %.1f s  position changes %d  body overlaps %d  wing openings %d  %.2f ms/step" % [
+		director.track.def.display_name, n, rescues, off_track, overtakes / 2, _overlap, openings, (Time.get_ticks_usec() - _t0) / 1000.0 / maxi(ticks, 1)])
 	expect(director.order.all(func(e: RaceEntry) -> bool: return e.finished), "every car finishes within %.0f s" % limit)
 	expect(director.order[0].laps_done == laps, "the winner drives %d lap(s)" % laps)
 	# 平均每 25 車公里最多被重置一次
 	expect(rescues <= maxf(1.0, km / 25.0), "at most one rescue per 25 km (%d in %.0f km)" % [rescues, km])
+	# 每個直線區段平均打開一次左右：太少 = AI 沒在用，太多 = 跟車時一直開開關關
+	var zones := 0
+	for z in director.track.def.straight_zones:
+		# 跨過起終點線的區段，起跑時會多用一次
+		zones += n * (laps + (1 if z.x > z.y else 0))
+	if zones > 0:
+		expect(openings >= zones * 0.7 and openings <= zones * 1.6, "wings open about once per straight zone (%d for %d zones)" % [openings, zones])

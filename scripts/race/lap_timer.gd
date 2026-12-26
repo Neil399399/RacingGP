@@ -68,8 +68,9 @@ func load_records(track_id: String, combo: String) -> void:
 	_best_trace = PackedFloat32Array()
 	_trace_from_record = false
 	delta_to_best = NAN
-	# 起終點移動過：整圈時間仍可比，分段和軌跡的起算點不同，不能比
-	if rec.is_empty() or int(rec.get("start_revision", 0)) != _start_revision():
+	# 起終點移動過或車子性能改過：整圈時間仍留著，分段和軌跡不能再比
+	if rec.is_empty() or int(rec.get("start_revision", 0)) != _start_revision() \
+			or int(rec.get("car_revision", 0)) != LapRecords.CAR_REVISION:
 		return
 	var secs: Array = rec.get("sectors", [])
 	for i in mini(3, secs.size()):

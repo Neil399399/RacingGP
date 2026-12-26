@@ -61,6 +61,9 @@ On a touch screen an on-screen layout appears during a session:
 | Pause, camera, reset | Round buttons on the right, under the track map (manual gearbox adds − / + shift buttons) |
 | Paused | Resume, Reset car, Menu and 中文 / EN buttons in the middle |
 
+Straight mode (the wings that open on the straights) is automatic on iPad. The pause menu can change it to
+manual, which needs a controller or keyboard: there is no on-screen button yet.
+
 Menus are tapped directly. A Bluetooth controller (Xbox, PlayStation, MFi) also works; the touch layout
 hides while a controller is in use and comes back as soon as you touch the screen.
 On a desktop you can try the touch layout with `-- --touch` and *Emulate Touch From Mouse*.

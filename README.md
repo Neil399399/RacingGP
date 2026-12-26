@@ -15,6 +15,7 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 - **Split screen (test version):** 2 to 4 players on one device, one gamepad each
 - **24 real circuits** of the 2026 calendar at real scale, with elevation and banking, plus a test circuit
 - **Five 2026 cars** with pace gaps modelled on the real season, and three tyre compounds with temperature and wear, in RWD or AWD
+- **Straight mode:** 2026-style active aero opens the wings on the straights, for you and the AI
 - **Keyboard, gamepad, steering wheel and iPad touch** controls, with remappable gamepad buttons
 - **Chase, cockpit and T-cam** views, a live braking line, sector times and saved lap records
 - **English and Traditional Chinese**
@@ -89,6 +90,7 @@ After picking a car, the race settings screen decides what kind of session follo
 | AI level | Rookie, Amateur, Pro, Elite | Amateur |
 | Starting position | Pole, midfield, back, random | Midfield |
 | Car contact | On, or off to drive through other cars | On |
+| Straight mode | Manual (press the button on each straight) or automatic | Manual (automatic on iPad) |
 
 - **Same car, same physics:** AI cars run the same suspension, tyre and aero simulation as yours, with no speed boost and no catch-up. The AI level sets how close to the limit they corner and brake and how much power they use.
 - **Driving:** they follow a racing line worked out from each circuit, brake for corners, overtake when there is room, queue up on narrow streets, go around stopped cars and ease off when their tyres overheat or wear. One that stays stuck for 4 seconds is put back on the track.
@@ -121,15 +123,15 @@ Home menu → **Split screen (test)** puts 2 to 4 players in one race on the sam
 
 Before every race the pre-race setup screen lets you pick a car and a tyre compound (↑↓ car, ←→ tyres, X drivetrain, Esc / B back).
 
-| Car | Lap time vs W17: real 2026 / in game | Top speed RWD / AWD | Character |
+| Car | Lap time vs W17: real 2026 / in game | Top speed RWD, wings open / shut | Character |
 | --- | --- | --- | --- |
-| Mercedes W17 | fastest / fastest | 329 / 314 km/h | Strong everywhere, forgiving on the limit |
-| McLaren MCL40 | +0.37% / +0.28% | 322 / 307 km/h | Superb in fast corners, but draggy and hard to catch once it slides |
-| Ferrari SF-26 | +0.41% / +0.40% | 320 / 305 km/h | Sharp chassis and the best launch, down on power |
-| Red Bull RB22 (default) | +0.43% / +0.41% | 333 / 318 km/h | Strongest power unit, gives a little away in fast corners |
-| Audi R26 | +1.64% / +1.62% | 322 / 307 km/h | Short on power and downforce |
+| Mercedes W17 | fastest / fastest | 323 / 311 km/h | Strong everywhere, forgiving on the limit |
+| McLaren MCL40 | +0.37% / +0.16% | 319 / 307 km/h | Superb in fast corners, but draggy and hard to catch once it slides |
+| Ferrari SF-26 | +0.41% / +0.32% | 317 / 306 km/h | Sharp chassis and the best launch, down on power |
+| Red Bull RB22 (default) | +0.43% / +0.45% | 325 / 313 km/h | Strongest power unit, gives a little away in fast corners |
+| Audi R26 | +1.64% / +1.74% | 319 / 307 km/h | Short on power and downforce |
 
-The order and the gaps follow the real 2026 season: average one-lap pace from [RaceFans](https://www.racefans.net/2026/12/23/the-formula-1-cars-of-2026-ranked-from-slowest-to-fastest/), with the character of each car taken from season reports ([RaceFans](https://www.racefans.net/2026/12/23/the-formula-1-cars-of-2026-ranked-from-slowest-to-fastest/), [Motorsport.com](https://www.motorsport.com/f1/news/were-just-a-step-behind-what-mclaren-is-trying-to-solve-with-its-final-2026-upgrades-10867601/10867601/), [Motor Sport Magazine](https://www.motorsportmagazine.com/archive/article/january-2027/60/mclarens-development-swings-and-ferraris-engine-deficit-shape-the-2026-f1-season/)). Teams do not publish grip, downforce or drag figures, so the `CarSetup` values are not real data: they were tuned until the same AI driver, on medium tyres and eight circuits, came close to those gaps. `tests/car_pace_check.tscn` keeps them in place. Top speeds are measured in game on medium tyres. The 3D models are by Dave Love (CC BY 4.0, see [Credits](#credits)); [assets/cars/README.md](assets/cars/README.md) explains how to add another car.
+The order and the gaps follow the real 2026 season: average one-lap pace from [RaceFans](https://www.racefans.net/2026/12/23/the-formula-1-cars-of-2026-ranked-from-slowest-to-fastest/), with the character of each car taken from season reports ([RaceFans](https://www.racefans.net/2026/12/23/the-formula-1-cars-of-2026-ranked-from-slowest-to-fastest/), [Motorsport.com](https://www.motorsport.com/f1/news/were-just-a-step-behind-what-mclaren-is-trying-to-solve-with-its-final-2026-upgrades-10867601/10867601/), [Motor Sport Magazine](https://www.motorsportmagazine.com/archive/article/january-2027/60/mclarens-development-swings-and-ferraris-engine-deficit-shape-the-2026-f1-season/)). Teams do not publish grip, downforce or drag figures, so the `CarSetup` values are not real data: they were tuned until the same AI driver, on medium tyres and eight circuits, came close to those gaps. `tests/car_pace_check.tscn` keeps them in place. Top speeds are measured in game on medium tyres; AWD is about 8 km/h slower. The 3D models are by Dave Love (CC BY 4.0, see [Credits](#credits)); [assets/cars/README.md](assets/cars/README.md) explains how to add another car.
 
 | Tyre | Grip coefficient | Working range | Wear | Character |
 | --- | --- | --- | --- | --- |
@@ -146,6 +148,19 @@ The tyre model follows the behaviour Pirelli describes for its F1 slicks:
 - The HUD's tyre card (bottom left) shows each tyre's temperature (blue cold, white in range, red overheated) and remaining tread.
 
 Cars are `CarDefinition` resources (`resources/cars/*.tres`, each pointing at a `CarSetup`), tyres are `TyreCompound` resources (`resources/tyres/`), and both are listed in `resources/cars/garage_catalog.tres`. The livery colour only tints the built-in box car, which is used when a car has no 3D model.
+
+### Straight mode (active aero)
+
+The 2026 cars can flatten their front and rear wings on the straights. In the game:
+
+- Each circuit has fixed zones where the wings may open (Monaco has none). Every car can use them on every lap, whatever the gap to the car ahead.
+- Press Space / A inside a zone, or up to a second before it. The wings close by themselves when you brake, lift off or leave the zone, or when you press again. They take 0.35 s to move.
+- Set it to automatic on the race settings screen or in the pause menu to have the wings open by themselves. AI drivers use the same system.
+- Open wings cut drag by 20% and downforce by 35% (`straight_drag_scale` and `straight_downforce_scale` in `CarSetup`). Teams do not publish these figures; they are estimates chosen to give realistic top speeds.
+- Electric power fades with speed as in the 2026 rules: 350 kW up to 290 km/h, falling to nothing at 345 km/h.
+- Leaving the wings shut costs more than top speed: the tyres also run about 12 °C hotter at Monza, for about 4% of lap time in total.
+- The zones are in `ZONES` in `tools/add_straight_zones.py`, which writes them to the track files and lists the sources. They follow the zones announced for the 2026 races, converted to metres on the game's own circuit shape, so the ends are approximate. Sakhir and Jeddah had no 2026 race to copy and two of Barcelona's four are a guess.
+- There is no Overtake Mode or battery management yet.
 
 ## Circuits
 
@@ -248,6 +263,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | RWD / AWD | X | X | – |
 | Chase / cockpit / T-cam | C | Y | Assignable |
 | Reset onto the track (lap invalidated) | R | Back | Assignable |
+| Straight mode (open / close the wings) | Space | A | Assignable |
 | Electronics tab (TC / BIAS / DZ) | Tab | Right stick press | – |
 | Current tab value −/+ | [ / ] (or - / =) | D-pad ↓ / ↑ | – |
 | Braking line on / off | L | Assignable | – |
@@ -261,7 +277,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | Back to main menu (while paused) | Backspace | Pause menu | Pause menu |
 | Restart race | F5 | Pause menu | Pause menu |
 
-The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**. All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Camera, reset and pause can be put on wheel buttons during calibration. The iPad touch layout is described in [docs/APPLE.md](docs/APPLE.md#ipad-controls).
+The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**. All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Straight mode, camera, reset and pause can be put on wheel buttons during calibration. The iPad touch layout is described in [docs/APPLE.md](docs/APPLE.md#ipad-controls).
 
 ### Gamepads and wheels
 
@@ -270,8 +286,8 @@ The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**
 - **Wheels** are detected by name (Logitech G923 / G29 / G920, Thrustmaster, Fanatec, Moza…). If yours is not, open F3 and press *Set as wheel*. Steering works straight away; open **F3 → Calibrate wheel** once so the game learns the pedals and paddles:
   1. turn the wheel about 90° right and hold, then back to centre;
   2. press each pedal (throttle, brake, optional clutch) all the way and hold, then release;
-  3. pull the right and left paddles, then optionally pick buttons for camera, reset and pause (Enter skips).
-  The result is saved to `user://wheel_profile.tres`.
+  3. pull the right and left paddles, then optionally pick buttons for straight mode, camera, reset and pause (Enter skips).
+  The result is saved to `user://wheel_profile.tres`. A wheel calibrated before straight mode was added has no button for it: calibrate again, or set straight mode to automatic.
 - **Steering lock**: set *Wheel rotation* to the rotation set in Logitech G HUB (G923 default 900°) and *Steering lock* to how far you want to turn for full lock (an F1 car is about 360°). The wheel is passed straight through, with no smoothing.
 - Gamepad bindings are bound per gamepad, so a wheel's pedal axes (which often rest at ±1) never act as triggers or menu navigation.
 - Force feedback on wheels is not supported yet: Godot only exposes simple rumble, so true wheel FFB would need a native plug-in (for example the Logitech SDK).
@@ -287,6 +303,7 @@ fastest of those is the circuit's track record.
 - Pre-race setup shows your best for the chosen car / tyre / drivetrain, and the track record if another setup holds it.
 - In the HUD, PB is the saved record for this setup and RECORD the track record. The delta bar races against your saved record lap from the first lap, and purple sectors mean a sector faster than your record.
 - Switching RWD / AWD during a race voids the current lap. Later laps count for the new combination, and PB, purple sectors and the delta switch to its record.
+- Records from before straight mode are kept. Their sector times and delta are not compared with new laps, because the cars now drive differently.
 - Track limits: a lap is invalid as soon as all four wheels are off the road and the kerbs at the same time. Driving on a kerb, or with only some of the wheels off, is fine.
 - Invalid laps (track limits, car reset) are never saved. Delete the file to clear all records.
 
@@ -297,6 +314,7 @@ fastest of those is the circuit's track record.
 - Delta bar (top): time gained or lost against your best lap at the same point on track (±1 s scale).
 - Map (top right): coloured by sector, with your car, the AI cars, the current sector and the next corner number (T1, T2…, detected automatically from curvature).
 - Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.
+- Straight mode light (above the dash): appears inside a straight mode zone, names the button to press, and lights up while the wings are open.
 - Tyre card (bottom left): compound, temperature and remaining tread of each tyre.
 - Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts; the deadzone is saved in `user://settings.cfg`.
 - Cockpit view: gear, speed and rev lights move to the steering wheel's own screen and the bottom dash is hidden.
@@ -323,6 +341,7 @@ scripts/
              driving_device.gd and one file per device: keyboard, gamepad, wheel, touch
              gamepad_rumble.gd  rumble from the state of the car
   vehicle/   car_controller.gd (raycast suspension vehicle physics), surfaces.gd
+             active_aero.gd    straight mode: when the wings open and close
              car_model.gd      turns a glTF into a car: fits it, splits the wheels out, skins the tyres; shared by the race and the setup turntable
              car_materials.gd  the material names a car model needs
              car_model_loader.gd (puts a car_model on the race car), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
@@ -347,7 +366,7 @@ scripts/
   resources/ custom Resource classes: car_definition.gd, car_setup.gd, tyre_compound.gd, race_settings.gd, rival_model.gd, track_definition.gd, input_settings.gd, gamepad_bindings.gd, wheel_profile.gd …
 resources/   tracks/*.tres (circuits), cars/ (cars, their setups and the garage catalog), input/input_settings.tres, materials/, shaders/
 assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds)
-tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py, bake_rival_cars.gd (lighter car models for AI drivers)
+tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py, add_straight_zones.py (straight mode zones), bake_rival_cars.gd (lighter car models for AI drivers)
 ui/          hud.tscn, fonts/
 tests/       headless autopilot laps and checks, see Headless tests
 docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README screenshots)
@@ -373,8 +392,8 @@ docs/        WINDOWS.md, APPLE.md (builds and install steps), images/ (README sc
 - Keyboard throttle is digital, so it ramps to full over ~0.3 s (`keyboard_throttle_ramp_time` in `resources/input/input_settings.tres`) and releases in ~0.1 s; triggers and pedals stay linear.
 - Hitting walls: the collision shape matches the visible car (about 1.9 × 5.5 m). Tyres only grip surfaces flatter than about 70° and downforce fades when the car tips over, so a car cannot drive up a wall.
 - Surface detection: the collider's `surface` metadata (asphalt / kerb / runoff / grass) sets grip, rolling resistance and a speed cap (about 140 km/h on grass).
-- Downforce and drag scale with v²; front / rear downforce split is adjustable.
-- `drag_coef` and rolling resistance are the only things that limit top speed: the car body replaces Godot's default linear damping (0.1) with 0, otherwise it acts as hidden extra drag and costs about 80 km/h.
+- Downforce and drag scale with v² and drop while straight mode is open; front / rear downforce split is adjustable.
+- `drag_coef`, rolling resistance and the fading electric power are what limit top speed: the car body replaces Godot's default linear damping (0.1) with 0, otherwise it acts as hidden extra drag and costs about 80 km/h.
 - All parameters live in `CarSetup` resources: `resources/cars/f1_car_setup.tres` for the Red Bull RB22 and `<car id>_setup.tres` for the others. After changing one, run `tests/car_pace_check.tscn` to see how the gaps between the cars moved.
 
 **Track**: `TrackGeometry` answers every question about a circuit's shape from its `TrackDefinition` alone. The race, the AI, the HUD, the 3D circuit model and the tests all ask it (`track.geometry` in a race), so nothing else should work out curvature, turns or sectors again. To find where a car is, pass its last known distance to `progress_near()`: searching the whole lap can land on another section that runs close by (Baku) or crosses over (Suzuka). The centreline is smoothed with Catmull-Rom (test circuit: about 2.2 km, long straight → hairpin → esses → fast left). `track.gd` turns the geometry into a scene; it is a `@tool` script, so the track is visible in the editor. Kerbs are placed only in corners (detected from curvature) as one mesh and one draw call. The road and run-off are generated meshes with matching collision that follow the elevation and banking. The barriers have no gaps, and their collision is taller than what you see (12 m), because cars take off over crests at full speed. Where Suzuka crosses over itself, the upper road has its own barriers.
@@ -407,7 +426,7 @@ godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 400 awd it-1922 
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 60 rwd grass      # top speed on grass
 godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- 200 rwd test_circuit df2 soft   # car id + tyre compound
 godot --headless res://tests/tyre_skin_check.tscn   # every car wears the chosen compound's sidewall texture
-godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out: top speed, 0-200, braking distance
+godot --headless --fixed-fps 120 res://tests/top_speed_check.tscn   # every car flat out, wings shut and open: top speed, 0-200, braking distance
 godot --headless --fixed-fps 120 res://tests/car_pace_check.tscn   # the same AI driver laps in every car; the gaps must stay close to the real 2026 season (optional: circuit ids, comma separated)
 godot --headless --fixed-fps 120 res://tests/ai_race_test.tscn -- it-1922 9 2 1   # full AI race: circuit, AI drivers, laps, difficulty 0-3 (optional: time limit, seed)
 godot --headless res://tests/race_setup_check.tscn   # race settings: every option, saving, menu flow, grid, finish and results
@@ -418,6 +437,7 @@ godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962  
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: height data present, relief, grade, terrain poking through the road
 godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
 godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
+godot --headless --fixed-fps 120 res://tests/straight_mode_check.tscn   # straight mode: zones on every circuit, opening and closing, button and automatic
 godot --headless --fixed-fps 120 res://tests/surface_warning_check.tscn   # the off-track warning names the surface under the wheels: run-off, sand or grass
 godot --headless res://tests/lap_records_check.tscn   # lap record save / load / compare
 godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination

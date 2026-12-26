@@ -88,4 +88,5 @@ func _drive_alone(e: RaceEntry, def: CarDefinition, director: RaceDirector) -> v
 	e.ai = ai
 	ai.setup(e, director)
 	e.car.auto_gearbox = true
+	e.car.aero.auto = true
 	e.car.driver = ai

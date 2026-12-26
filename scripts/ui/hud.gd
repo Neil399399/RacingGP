@@ -14,6 +14,7 @@ var map_card: HudMapCard
 var dash: HudDash
 var elec: HudElecPanel
 var hints: HudKeyHints
+var straight_light: HudStraightLight
 var tyres: HudTyreCard
 var lights: HudStartLights
 var standings: HudStandingsCard   ## 有對手時才顯示
@@ -59,6 +60,9 @@ func _ready() -> void:
 	dash = HudDash.new()
 	_place(dash, Vector2(-HudDash.W * 0.5, -HudDash.H - 28), Control.PRESET_CENTER_BOTTOM)
 
+	straight_light = HudStraightLight.new()
+	_place(straight_light, Vector2(-HudStraightLight.W * 0.5, -HudDash.H - 28 - 12 - HudStraightLight.H), Control.PRESET_CENTER_BOTTOM)
+
 	elec = HudElecPanel.new()
 	_place(elec, Vector2(-HudElecPanel.W - 28, -HudElecPanel.H - 28), Control.PRESET_BOTTOM_RIGHT)
 
@@ -95,7 +99,7 @@ func _ready() -> void:
 	warn_label = UiStyle.label("", UiStyle.mono_wide(), 18, UiStyle.TEXT)
 	warn_panel.add_child(warn_label)
 	warn_panel.visible = false
-	_place(warn_panel, Vector2(0, -HudDash.H - 28 - 70), Control.PRESET_CENTER_BOTTOM)
+	_place(warn_panel, Vector2(0, -HudDash.H - 28 - 120), Control.PRESET_CENTER_BOTTOM)
 
 	_build_pause()
 
@@ -140,6 +144,7 @@ func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void
 	dash.car = car
 	dash.timer = timer
 	elec.car = car
+	straight_light.car = car
 	tyres.car = car
 	_setup_wheel_screen()
 	timer.lap_completed.connect(_on_lap_completed)
@@ -247,8 +252,10 @@ func _process(delta: float) -> void:
 	# 駕駛艙視角：檔位與車速改由方向盤螢幕顯示，收起底部儀表；警告往上移，不擋方向盤
 	var on_wheel := wheel_screen != null and camera.mode == RaceCamera.Mode.COCKPIT
 	dash.visible = not on_wheel
-	warn_panel.offset_top = -HudDash.H - 28 - (180 if on_wheel else 70)
-	warn_panel.offset_bottom = warn_panel.offset_top + warn_panel.size.y
+	straight_light.offset_top = -HudDash.H - 28 - 12 - HudStraightLight.H - (110 if on_wheel else 0)
+	straight_light.offset_bottom = straight_light.offset_top + HudStraightLight.H
+	warn_panel.offset_top = -HudDash.H - 28 - (230 if on_wheel else 120)
+	warn_panel.offset_bottom = warn_panel.offset_top + warn_panel.get_combined_minimum_size().y
 
 	var off := car.wheels_off_track >= 2
 	warn_panel.visible = off

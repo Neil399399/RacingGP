@@ -21,6 +21,8 @@ var level: int = Level.MEDIUM
 var grid: int = Grid.MIDDLE
 ## 車子之間會不會碰撞；關閉時會互相穿過
 var contact := true
+## 直線模式自動開翼片；false = 自己按鍵。iPad 預設自動
+var auto_straight := OS.has_feature("mobile")
 ## 生涯賽季的一站：對手與發車格由賽季決定；一般比賽是 null，也不會存檔
 var career: Career
 
@@ -48,6 +50,7 @@ static func load_saved() -> RaceSettings:
 		s.level = int(cfg.get_value("race", "level", s.level))
 		s.grid = int(cfg.get_value("race", "grid", s.grid))
 		s.contact = bool(cfg.get_value("race", "contact", s.contact))
+		s.auto_straight = bool(cfg.get_value("race", "auto_straight", s.auto_straight))
 	s.opponents = clampi(s.opponents, 0, max_opponents())
 	if not s.laps in LAP_CHOICES:
 		s.laps = 3
@@ -64,6 +67,15 @@ func save() -> void:
 	cfg.set_value("race", "level", level)
 	cfg.set_value("race", "grid", grid)
 	cfg.set_value("race", "contact", contact)
+	cfg.set_value("race", "auto_straight", auto_straight)
+	cfg.save(SaveFolder.file(SAVE_FILE))
+
+
+## 只存這一項：比賽中從暫停選單改的，不動其他設定。
+static func save_auto_straight(on: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SaveFolder.file(SAVE_FILE))
+	cfg.set_value("race", "auto_straight", on)
 	cfg.save(SaveFolder.file(SAVE_FILE))
 
 
