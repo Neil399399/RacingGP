@@ -21,6 +21,7 @@ var hint: Label
 
 
 func _ready() -> void:
+	MenuMusic.play()
 	theme = UiStyle.menu_theme()
 	career = Career.load_saved()
 	if career == null:

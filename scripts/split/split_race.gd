@@ -89,6 +89,7 @@ func begin() -> void:
 	if started:
 		return
 	started = true
+	MenuMusic.stop()
 	director.arm()
 	for n in [3, 2, 1]:
 		_center.text = str(n)

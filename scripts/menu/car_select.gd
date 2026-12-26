@@ -29,6 +29,7 @@ var lang_button: Button
 
 
 func _ready() -> void:
+	MenuMusic.play()
 	theme = UiStyle.menu_theme()
 	var garage := GameState.get_garage()
 	if garage:

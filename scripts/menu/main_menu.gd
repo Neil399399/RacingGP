@@ -22,6 +22,7 @@ var hint: Label
 
 
 func _ready() -> void:
+	MenuMusic.play()
 	background = MenuBackground.new()
 	add_child(background)
 	add_child(_scrim())

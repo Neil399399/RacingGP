@@ -18,6 +18,7 @@ var controllers_button: Button
 
 
 func _ready() -> void:
+	MenuMusic.play()
 	theme = UiStyle.menu_theme()
 	_style_static()
 	var catalog := GameState.get_catalog()

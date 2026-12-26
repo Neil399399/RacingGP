@@ -35,6 +35,7 @@ var _leaving := false
 
 
 func _ready() -> void:
+	MenuMusic.play()
 	theme = UiStyle.menu_theme()
 	_build_ui()
 	_refresh()

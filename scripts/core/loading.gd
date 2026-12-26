@@ -32,6 +32,7 @@ var _shown := 0.0
 
 
 func _ready() -> void:
+	MenuMusic.play()
 	def = GameState.get_selected_track()
 	if GameState.split_screen:
 		target_scene = SplitRace.SCENE

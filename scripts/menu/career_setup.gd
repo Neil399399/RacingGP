@@ -28,6 +28,7 @@ var _current: Career
 
 
 func _ready() -> void:
+	MenuMusic.play()
 	theme = UiStyle.menu_theme()
 	_cars = GameState.get_garage().cars
 	car_index = maxi(0, _cars.find(GameState.get_selected_car()))

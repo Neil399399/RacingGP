@@ -61,6 +61,21 @@ ffmpeg -i input.mp4 -vf "scale=1920:1080:force_original_aspect_ratio=increase,cr
 - The video keeps its proportions, fills the screen and is cropped at the edges on other aspect ratios (iPad, ultrawide).
 - It plays muted. For a video with music, keep the audio (`-c:a libvorbis` instead of `-an`) and set `video_volume_db` in `scripts/menu/menu_background.gd` to 0.
 
+## Menu music
+
+One track (`assets/audio/music/menu_theme.mp3`) loops from the home menu through track select, car select, race setup and the
+loading screen, and fades out when the start lights sequence begins. It was made with Suno; see [CREDITS.md](CREDITS.md).
+Keep the Suno information embedded in the file.
+
+To play your own tracks instead, put MP3 or Ogg Vorbis files whose names start with `menu_music` (`menu_music.mp3`,
+`menu_music_2.mp3` …) in the game's user data folder. One track loops, several take turns in order of name:
+
+- Windows: `%APPDATA%\Godot\app_userdata\RacingGP\`
+- macOS: `~/Library/Application Support/Godot/app_userdata/RacingGP/`
+
+The same folder is used when running from the editor and from an exported build. The files stay on your
+computer: do not commit commercial music to this repository.
+
 ## Windows
 
 GitHub Actions builds a single, self-contained Windows `.exe` when a `v*` tag is pushed and
@@ -361,6 +376,7 @@ scripts/
              i18n.gd          English / Traditional Chinese strings and language switching
              volume.gd        game volume (Master bus), saved
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
+             menu_music.gd    music from the home menu until the race starts (built-in or player-supplied)
   career/    career.gd        a championship season: calendar, rivals, results, points, saving
   core/      loading.gd       threaded loading + material / particle warmup
              player_name.gd   the name you typed, shown in standings and results
@@ -397,7 +413,7 @@ scripts/
   split/     split_seats.gd (players join and pick cars), split_race.gd (the race and its views), split_seat.gd, pad_driver.gd
   resources/ custom Resource classes: car_definition.gd, car_setup.gd, tyre_compound.gd, race_settings.gd, rival_model.gd, track_definition.gd, input_settings.gd, gamepad_bindings.gd, wheel_profile.gd …
 resources/   tracks/*.tres (circuits), cars/ (cars, their setups and the garage catalog), input/input_settings.tres, materials/, shaders/
-assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds)
+assets/      textures/ (CC0 PBR surface textures), sky/ (CC0 HDRI skies), menu/ (home menu stills, rendered from the game), video/ (home menu video, optional), audio/engine/ (synthesised engine sounds), audio/music/ (menu music)
 tools/       convert_f1_circuits.py (GeoJSON → track resources), make_trackside_textures.py, make_engine_sounds.py, add_straight_zones.py (straight mode zones), bake_rival_cars.gd (lighter car models for AI drivers)
 ui/          hud.tscn, fonts/
 tests/       headless autopilot laps and checks, see Headless tests
@@ -480,6 +496,7 @@ godot --headless res://tests/player_driver_check.tscn   # every device: raw inpu
 godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wizard, pedal / steering mapping, bindings
 godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
+godot --headless res://tests/menu_music_check.tscn   # menu music plays across the menus and stops at the race
 godot --headless res://tests/track_select_check.tscn   # track select with a gamepad: D-pad, stick, another device resting on an axis, after F3
 godot --headless res://tests/menu_step_check.tscn   # left / right on tyres and race settings: one stick push or D-pad press is one step, holding a key keeps stepping
 godot --headless res://tests/track_model_check.tscn   # 3D circuit model: every track builds, signs not hiding the road, framing, loading fill

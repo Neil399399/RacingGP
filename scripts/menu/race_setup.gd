@@ -20,6 +20,7 @@ var hint: Label
 
 
 func _ready() -> void:
+	MenuMusic.play()
 	theme = UiStyle.menu_theme()
 	settings = RaceSettings.load_saved()
 	_build_ui()
