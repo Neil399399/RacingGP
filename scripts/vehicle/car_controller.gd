@@ -7,7 +7,7 @@ extends RigidBody3D
 ## 驅動輪的縱向需求超過抓地力時會打滑，並大幅降低側向抓地力：
 ## RWD 大油門出彎容易甩尾；AWD 把驅動力分散到四輪，出彎穩定。
 ##
-## 只收 DriveCommand（轉向、油門、煞車、換檔），不讀輸入裝置；指令由 driver 產生。
+## 只收 DriveCommand（轉向、油門、煞車、換檔、直線模式、超車模式），不讀輸入裝置；指令由 driver 產生。
 
 signal drivetrain_changed(name: String)
 signal gear_changed(gear: int)
@@ -41,6 +41,7 @@ var rpm := 4000.0
 var auto_gearbox := true
 var steer_angle := 0.0
 var wheels_on_grass := 0
+var wheels_on_sand := 0
 var wheels_off_track := 0
 var wheels_on_kerb := 0
 var wheels_on_loose := 0   ## 不在柏油也不在路肩上
@@ -75,14 +76,23 @@ const TYRE_COOL_H1 := 0.9
 ## 後胎較寬（F1 約 405 mm 對前胎 305 mm）：熱容與散熱面積都較大
 const TYRE_REAR_SIZE := 1.35
 ## 磨耗：每焦耳滑動能量的磨耗量（1.0 = 完全磨光）。
-## 依自動駕駛校準：中性胎約每公里 0.6%，約 115 km 後進入衰退斷崖。
-const TYRE_WEAR_PER_J := 8.0e-8
+## 依自動駕駛校準（RWD、中性胎的後輪）：蒙札與鈴鹿約每公里 0.6%，約 115 km 後進入衰退斷崖。
+## 改動車速、抓地力或胎溫後要重新校準，見 tests/tyre_wear_check。
+const TYRE_WEAR_PER_J := 4.0e-8
+## 過熱多少 °C（超出工作範圍的部分）時磨耗加倍；加倍就是上限
+const TYRE_HOT_WEAR_RANGE := 20.0
 
 var tyre_smoke: Array[GPUParticles3D] = []
 var _wheels: Array[Wheel] = []
 var _shift_timer := 0.0
 var _reverse_timer := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
+## 前後翼片（直線模式）；場景沒有掛時是 null，等於一直關著
+var aero: ActiveAero
+## 超車模式的額外電力；沒有對手時永遠拿不到
+var overtake := OvertakeMode.new()
+## 撞車損傷；預設關閉
+@onready var damage := $CarDamage as CarDamage
 var _model: CarModel   ## 外部車模；測試可能把它拿掉
 
 
@@ -102,6 +112,8 @@ class Wheel:
 	var wear := 0.0           ## 0 = 全新，1 = 磨光
 	var grip_factor := 1.0    ## 溫度 × 磨耗造成的抓地力倍率
 	var slip_power := 0.0     ## 本幀滑動功率（W）
+	var damage_grip := 1.0    ## 懸吊撞壞後剩下的抓地力倍率
+	var toe := 0.0            ## 懸吊撞壞後輪子自己偏多少（弧度，正值向右）
 
 
 func _ready() -> void:
@@ -117,6 +129,7 @@ func _ready() -> void:
 		w.is_front = wheel_name.begins_with("WheelF")
 		_wheels.append(w)
 	_model = get_node_or_null(^"ExternalModel") as CarModel
+	aero = get_node_or_null(^"ActiveAero") as ActiveAero
 	apply_setup(setup)
 
 	_ray.exclude = [get_rid()]
@@ -146,6 +159,12 @@ func set_tyre(compound: TyreCompound) -> void:
 		w.temp_c = TYRE_START_TEMP_C
 		w.wear = 0.0
 		w.grip_factor = tyre_grip_factor(w.temp_c, w.wear)
+
+
+## 第 index 顆輪子（FL, FR, RL, RR）的懸吊損傷，見 CarDamage。
+func set_wheel_damage(index: int, grip: float, toe: float) -> void:
+	_wheels[index].damage_grip = grip
+	_wheels[index].toe = toe
 
 
 ## 會不會和其他車碰撞；關閉時只和賽道 / 牆碰撞。
@@ -252,7 +271,7 @@ func toggle_gearbox() -> void:
 	auto_gearbox = not auto_gearbox
 
 
-## 把車放到指定位置並清除速度（重置 / 發車格）。
+## 把車放到指定位置、清除速度並修好損傷（重置 / 發車格）。
 func teleport(xform: Transform3D) -> void:
 	global_transform = xform
 	linear_velocity = Vector3.ZERO
@@ -260,6 +279,7 @@ func teleport(xform: Transform3D) -> void:
 	gear = 1
 	rpm = setup.idle_rpm
 	command.steer = 0.0
+	damage.repair()
 	reset_physics_interpolation()
 
 
@@ -269,6 +289,10 @@ func _apply_drivetrain() -> void:
 			w.drive_share = 0.0 if w.is_front else 0.5
 		else:
 			w.drive_share = (setup.awd_front_split if w.is_front else 1.0 - setup.awd_front_split) * 0.5
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	damage.read_contacts(state)
 
 
 func _physics_process(delta: float) -> void:
@@ -288,6 +312,11 @@ func _physics_process(delta: float) -> void:
 		command.release(delta)
 	steer_angle = command.steer * setup.max_steer_angle(command_speed)
 	_shift_manually()
+	if command.straight_mode:
+		command.straight_mode = false
+		if aero:
+			aero.press()
+	overtake.hold(command.overtake)
 
 	var pedals := _resolve_pedals(delta)
 	var throttle: float = pedals.x
@@ -302,6 +331,7 @@ func _physics_process(delta: float) -> void:
 	var total_drive_slip := 0.0
 	var driven := 0
 	wheels_on_grass = 0
+	wheels_on_sand = 0
 	wheels_off_track = 0
 	wheels_on_kerb = 0
 	wheels_on_loose = 0
@@ -329,6 +359,8 @@ func _physics_process(delta: float) -> void:
 		var surf := Surfaces.get_params(w.surface)
 		if w.surface == Surfaces.GRASS:
 			wheels_on_grass += 1
+		elif w.surface == Surfaces.SAND:
+			wheels_on_sand += 1
 		if surf.offroad:
 			wheels_off_track += 1
 		if w.surface == Surfaces.KERB:
@@ -347,13 +379,13 @@ func _physics_process(delta: float) -> void:
 		# --- 輪胎方向 ---
 		var wheel_fwd := fwd
 		if w.is_front:
-			wheel_fwd = fwd.rotated(up, -steer_angle)
+			wheel_fwd = fwd.rotated(up, -steer_angle - w.toe)
 		var wheel_right := wheel_fwd.cross(up)
 		var v_long := point_vel.dot(wheel_fwd)
 		var v_lat := point_vel.dot(wheel_right)
 
 		# --- 可用抓地力 ---
-		var mu: float = setup.tyre_grip * tyre_grip_coef() * w.grip_factor * surf.grip
+		var mu: float = setup.tyre_grip * tyre_grip_coef() * w.grip_factor * w.damage_grip * surf.grip
 		mu *= setup.front_grip_scale if w.is_front else setup.rear_grip_scale
 		if surf.offroad and setup.drivetrain == CarSetup.Drivetrain.AWD:
 			mu *= setup.awd_offroad_grip_bonus
@@ -436,6 +468,7 @@ func _process(delta: float) -> void:
 	# 輪胎視覺：懸吊位置、轉向、滾動（方塊輪胎與外部車模同一個姿態）
 	if _model:
 		_model.set_steer(steer_angle)
+		_model.set_flaps(aero.amount if aero else 0.0)
 	for w in _wheels:
 		var y := -(setup.rest_length - w.compression) if w.grounded else -setup.rest_length
 		var target := Vector3(0.0, y, 0.0)
@@ -504,6 +537,15 @@ func _update_engine(delta: float, throttle: float) -> float:
 		return 0.0  # 斷油
 	var torque := setup.engine_torque(rpm) * pow(throttle, setup.throttle_curve)
 	var force := torque * ratio * setup.drivetrain_efficiency() / setup.wheel_radius
+	var kmh := forward_speed * MS_TO_KMH
+	var loss := setup.electric_loss_kw(kmh)
+	if overtake.active and loss > 0.0:
+		var normal := loss
+		loss = setup.electric_loss_kw(kmh, true)
+		overtake.spend((normal - loss) * 1000.0 * pow(throttle, setup.throttle_curve) * delta)
+	if loss > 0.0:
+		force -= loss * 1000.0 * pow(throttle, setup.throttle_curve) * setup.drivetrain_efficiency() / forward_speed
+		force = maxf(force, 0.0)
 	force = minf(force, setup.max_wheel_force * throttle)
 	if gear < 0:
 		force = minf(force, mass * 4.0)  # 倒車限力
@@ -516,12 +558,13 @@ func _apply_aero(xf: Transform3D, fwd: Vector3, vel: Vector3) -> void:
 		return
 	var up := xf.basis.y
 	# 側翻 / 仰起時底板離開地面、下壓力消失，才不會把車吸在牆上（正常行駛與傾斜彎不受影響）
-	var down := setup.downforce_coef * forward_speed * forward_speed * smoothstep(0.3, 0.7, up.y)
+	var flaps := aero.amount if aero else 0.0
+	var down := setup.downforce_coef * lerpf(1.0, setup.straight_downforce_scale, flaps) * forward_speed * forward_speed * smoothstep(0.3, 0.7, up.y)
 	var front_pt := xf.basis * Vector3(0.0, 0.2, -1.8)
 	var rear_pt := xf.basis * Vector3(0.0, 0.2, 1.8)
-	apply_force(-up * down * setup.aero_balance_front, front_pt)
-	apply_force(-up * down * (1.0 - setup.aero_balance_front), rear_pt)
-	apply_central_force(-vel.normalized() * setup.drag_coef * v2)
+	apply_force(-up * down * setup.aero_balance_front * damage.front_downforce, front_pt)
+	apply_force(-up * down * (1.0 - setup.aero_balance_front) * damage.rear_downforce, rear_pt)
+	apply_central_force(-vel.normalized() * setup.drag_coef * lerpf(1.0, setup.straight_drag_scale, flaps) * v2)
 
 
 ## 手動換檔：切到手排。倒車中不管升檔降檔都回到一檔。
@@ -563,7 +606,7 @@ func _update_tyre_thermal(w: Wheel, slip_power: float, roll_power: float, speed:
 	var size := 1.0 if w.is_front else TYRE_REAR_SIZE
 	var cool := (TYRE_COOL_H0 + TYRE_COOL_H1 * speed) * size * (w.temp_c - ambient_temp_c)
 	w.temp_c += (heat - cool) / (TYRE_HEAT_CAPACITY * size) * delta
-	var hot := minf(2.0, maxf(0.0, w.temp_c - (tyre.optimal_temp_c + tyre.temp_window_c)) / 10.0)
+	var hot := clampf((w.temp_c - (tyre.optimal_temp_c + tyre.temp_window_c)) / TYRE_HOT_WEAR_RANGE, 0.0, 1.0)
 	var cold := maxf(0.0, (tyre.optimal_temp_c - tyre.temp_window_c) - w.temp_c) / 40.0
 	w.wear = minf(1.0, w.wear + slip_power * delta * TYRE_WEAR_PER_J * tyre.wear_rate * (1.0 + hot + cold))
 	w.grip_factor = tyre_grip_factor(w.temp_c, w.wear)

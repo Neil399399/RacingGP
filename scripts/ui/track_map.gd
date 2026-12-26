@@ -20,6 +20,9 @@ var _scale := 1.0
 var _offset := Vector2.ZERO
 var _car_pos := Vector2.INF
 var _others := PackedVector2Array()
+## 直線模式區段 (起點, 終點) 與超車模式的點，都是一圈的比例 0~1
+var _zones := PackedVector2Array()
+var _marks := PackedFloat32Array()
 
 
 ## points：俯視座標（公尺），從起終點開始依行駛方向排列。
@@ -38,6 +41,13 @@ func set_car(pos: Vector2) -> void:
 ## 其他車的位置（俯視公尺座標）。
 func set_others(positions: PackedVector2Array) -> void:
 	_others = positions
+	queue_redraw()
+
+
+## zones：在賽道外側畫一條線的區段；marks：橫過賽道的短線。都是一圈的比例，區段可以跨過起終點。
+func set_marks(zones: PackedVector2Array, marks: PackedFloat32Array) -> void:
+	_zones = zones
+	_marks = marks
 	queue_redraw()
 
 
@@ -69,6 +79,32 @@ func _to_map(p: Vector2) -> Vector2:
 	return (p - _min) * _scale + _offset
 
 
+## 一圈比例 f 處在地圖上的 [位置, 左側法線]。
+func _at(f: float) -> Array:
+	var n := _scaled.size() - 1  # 最後一點重複第一點
+	var x := fposmod(f, 1.0) * n
+	var i := mini(int(x), n - 1)
+	var dir := (_scaled[i + 1] - _scaled[i]).normalized()
+	return [_scaled[i].lerp(_scaled[i + 1], x - i), Vector2(dir.y, -dir.x)]
+
+
+func _draw_marks() -> void:
+	# 順時針的賽道，左邊是外側
+	var outside := -1.0 if Geometry2D.is_polygon_clockwise(_scaled) else 1.0
+	for z in _zones:
+		var span := fposmod(z.y - z.x, 1.0)
+		var steps := maxi(2, int(span * _scaled.size()))
+		var line := PackedVector2Array()
+		for k in steps + 1:
+			var a := _at(z.x + span * k / steps)
+			line.append(a[0] + a[1] * outside * (line_width + 4.0))
+		draw_polyline(line, UiStyle.INFO, 2.5, true)
+	for m in _marks:
+		var a := _at(m)
+		var reach: Vector2 = a[1] * (line_width + 4.0)
+		draw_line(a[0] - reach, a[0] + reach, UiStyle.ACCENT, 3.0, true)
+
+
 func _draw() -> void:
 	if background.a > 0.0:
 		UiStyle.draw_round_rect(self, Rect2(Vector2.ZERO, size), background, 14)
@@ -91,6 +127,7 @@ func _draw() -> void:
 		var dir := (_scaled[1] - p0).normalized()
 		var nrm := Vector2(-dir.y, dir.x) * (line_width * 1.8 + 4.0)
 		draw_line(p0 - nrm, p0 + nrm, UiStyle.TEXT, 3.0, true)
+	_draw_marks()
 	for p in _others:
 		var o := _to_map(p)
 		draw_circle(o, line_width + 1.5, UiStyle.BG)

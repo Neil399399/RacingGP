@@ -5,6 +5,8 @@ extends DrivingDevice
 
 ## 最近有動作的那支手把（震動用），-1 = 還沒有
 var joypad := -1
+## 只聽這一支手把（分割畫面一人一支）；-1 = 所有手把
+var only := -1
 var digital_throttle := false
 
 
@@ -37,7 +39,8 @@ func throttle(delta: float, settings: InputSettings) -> float:
 func _strength(action: StringName) -> float:
 	var strongest := 0.0
 	var deadzone := InputMap.action_get_deadzone(action)
-	for device: int in InputSetup.gamepads():
+	var pads: Array = InputSetup.gamepads() if only < 0 else [only]
+	for device: int in pads:
 		for code: String in InputSetup.gamepad_bindings.codes(action):
 			var v := GamepadBindings.strength(device, code)
 			if GamepadBindings.is_axis(code):

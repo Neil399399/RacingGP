@@ -81,10 +81,14 @@ func _run() -> void:
 	# 離合器：略過
 	_key(KEY_ENTER)
 	await wait(0.1)
-	# 4. 撥片 + 按鍵：右撥片 4、左撥片 5、視角 略過、重置 略過、暫停 9
+	# 4. 撥片 + 按鍵：右撥片 4、左撥片 5、直線模式 6、超車模式 7、視角 略過、重置 略過、暫停 9
 	_button(4)
 	await wait(0.05)
 	_button(5)
+	await wait(0.05)
+	_button(6)
+	await wait(0.05)
+	_button(7)
 	await wait(0.05)
 	_key(KEY_ENTER)
 	await wait(0.05)
@@ -99,7 +103,7 @@ func _run() -> void:
 	expect(p.throttle_axis == THROTTLE_AXIS and is_equal_approx(p.throttle_rest, 1.0) and is_equal_approx(p.throttle_full, -1.0), "throttle axis/range (got %d %.2f→%.2f)" % [p.throttle_axis, p.throttle_rest, p.throttle_full])
 	expect(p.brake_axis == BRAKE_AXIS and is_equal_approx(p.brake_rest, 1.0), "brake axis/range (got %d %.2f)" % [p.brake_axis, p.brake_rest])
 	expect(p.clutch_axis == -1, "clutch skipped")
-	expect(p.buttons.get(&"gear_up", -1) == 4 and p.buttons.get(&"gear_down", -1) == 5 and p.buttons.get(&"pause", -1) == 9, "paddles + pause bound (%s)" % str(p.buttons))
+	expect(p.buttons.get(&"gear_up", -1) == 4 and p.buttons.get(&"gear_down", -1) == 5 and p.buttons.get(&"straight_mode", -1) == 6 and p.buttons.get(&"overtake", -1) == 7 and p.buttons.get(&"pause", -1) == 9, "paddles + straight mode + overtake + pause bound (%s)" % str(p.buttons))
 	expect(FileAccess.file_exists(SaveFolder.file(WheelProfile.SAVE_FILE)), "profile saved")
 
 	# 換算：G923 900°，遊戲轉向角度 360° → 方向盤轉 90° (= 0.2) 時 steer = 0.5

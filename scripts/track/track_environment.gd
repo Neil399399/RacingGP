@@ -990,6 +990,7 @@ func _build_trackside_signs() -> void:
 			TracksideKit.box_basis(st, t * Vector3(0, 2.45, 0), Vector3(2.9, 0.14, 2.5), t.basis, Color(0.9, 0.9, 0.9))
 			_occupy(q, 2.0)
 			any = true
+	any = _build_mode_boards(st, ads) or any
 	any = _build_ad_bridges(st, ads) or any
 	if not any:
 		return
@@ -997,6 +998,30 @@ func _build_trackside_signs() -> void:
 	_add_mesh("TracksideSigns", st.commit(), _vc_mat)
 	ads.generate_normals()
 	_add_mesh("TracksideAds", ads.commit(), TracksideKit.ad_material()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## 直線模式（SM）與超車模式（OT）的立牌：兩側牆頂各一面，面向來車。啟動點就在最後一段直線模式的起點，疊在 SM 上面。
+func _build_mode_boards(st: SurfaceTool, ads: SurfaceTool) -> bool:
+	var boards: Array[Vector3] = []  # (進度, 牌子編號, 中心高度)
+	for z in def.straight_zones:
+		boards.append(Vector3(z.x, 3, 2.3))
+	var lines := geo.overtake_lines(def.straight_zones)
+	boards.append(Vector3(lines.x, 4, 2.3))
+	boards.append(Vector3(lines.y, 5, 2.3 if def.straight_zones.is_empty() else 3.9))
+	var grey := Color(0.4, 0.42, 0.44)
+	var any := false
+	for b in boards:
+		var f: Array = _frame2(b.x)
+		for side: float in [-1.0, 1.0]:
+			var w := _wall_point(b.x, side, 0.2, 0.0)
+			if not w.ok:
+				continue
+			var t := _facing(Vector3(w.inner.x, w.y, w.inner.y), Vector3(-f[1].x, 0, -f[1].y))
+			TracksideKit.box_basis(st, t * Vector3(0, b.z * 0.5, 0.08), Vector3(0.12, b.z, 0.08), t.basis, grey)
+			TracksideKit.box_basis(st, t * Vector3(0, b.z, 0.03), Vector3(1.56, 1.56, 0.06), t.basis, grey)
+			_sign_quad(ads, t, Vector3(0, b.z, -0.01), Vector2(1.5, 1.5), TracksideKit.sign_uv(int(b.y)))
+			any = true
+	return any
 
 
 ## t 的 -Z 面上、以 c 為中心的貼圖面。

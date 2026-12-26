@@ -6,7 +6,11 @@ var timer: LapTimer
 var track: Track
 var car: CarController
 ## 有對手時在地圖上標出其他車
-var director: RaceDirector
+var director: RaceDirector:
+	set(v):
+		director = v
+		if track:
+			_mark_modes()
 var map: TrackMap
 
 const W := 300.0
@@ -32,6 +36,19 @@ func setup(p_track: Track, p_timer: LapTimer, p_car: CarController) -> void:
 	timer = p_timer
 	car = p_car
 	map.set_points(track.geometry.centerline_2d(12.0))
+	_mark_modes()
+
+
+## 地圖上的直線模式區段；有對手時再加上超車模式的偵測點與啟動點。
+func _mark_modes() -> void:
+	var length := track.geometry.length
+	var zones := PackedVector2Array()
+	for z in track.def.straight_zones:
+		zones.append(z / length)
+	var marks := PackedFloat32Array()
+	if director and director.entries.size() > 1:
+		marks = [director.overtake.detection / length, director.overtake.activation / length]
+	map.set_marks(zones, marks)
 
 
 func _process(_d: float) -> void:

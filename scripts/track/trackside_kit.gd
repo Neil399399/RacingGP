@@ -136,7 +136,7 @@ static func ad_uv(index: int) -> Rect2:
 	return Rect2((index % 2) * 0.5 + 0.002, floorf(index / 2.0) / rows + 0.0015, 0.496, 1.0 / rows - 0.003)
 
 
-## 方形標示牌：0 = 150 m、1 = 100 m、2 = 50 m。
+## 方形標示牌：0 = 150 m、1 = 100 m、2 = 50 m、3 = 直線模式起點、4 = 超車模式偵測點、5 = 超車模式啟動點。
 static func sign_uv(index: int) -> Rect2:
 	var rows := ceili((AD_TEXTS.size() + 1) / 2.0)
 	return Rect2(0.5 + index / 16.0 + 0.001, (rows - 1.0) / rows + 0.001, 1.0 / 16.0 - 0.002, 1.0 / rows - 0.002)

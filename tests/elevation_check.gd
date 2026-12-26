@@ -1,7 +1,7 @@
 extends Check
-## 檢查每條賽道的高低起伏：地形不會凸出路面 / 緩衝區、路面可被射線打到、坡度合理。
+## 檢查每條賽道的高低起伏：有高度資料、地形不會凸出路面 / 緩衝區、路面可被射線打到、坡度合理。
 ## 用法：godot --headless res://tests/elevation_check.tscn [-- 賽道 id ...]
-## 通過條件：沒有地形凸出、射線全部命中、坡度不超過 MAX_GRADE。
+## 通過條件：elevation 不是空的、沒有地形凸出、射線全部命中、坡度不超過 MAX_GRADE。
 
 ## 真實賽道最陡約 18-20%（Spa 的 Raidillon、Monaco）；2026-12 量到最大 19.6%
 const MAX_GRADE := 0.25
@@ -9,6 +9,8 @@ const MAX_GRADE := 0.25
 
 func _run() -> void:
 	for def in tracks_to_check():
+		# 全平的賽道其他項目都會通過，所以資料不見了要另外擋
+		expect(not def.elevation.is_empty(), "%-8s has elevation data (if not, run tools/add_track_elevation.py)" % def.id)
 		var track: Track = (load("res://scenes/track/track.tscn") as PackedScene).instantiate()
 		track.definition = def
 		add_child(track)

@@ -39,6 +39,9 @@ enum Drivetrain { RWD, AWD }
 @export_range(0.0, 1.0) var aero_balance_front := 0.42
 ## 風阻係數：F = k * v²。
 @export var drag_coef := 0.85
+## 直線模式（翼片全開）時，風阻與下壓力剩下的倍率。FIA 沒有公布數字，這是估計值。
+@export_range(0.3, 1.0) var straight_drag_scale := 0.8
+@export_range(0.3, 1.0) var straight_downforce_scale := 0.65
 
 @export_group("Engine")
 @export var peak_torque_nm := 620.0
@@ -48,6 +51,8 @@ enum Drivetrain { RWD, AWD }
 ## 輪上最大驅動力（N）。模擬 F1 的扭力 map：低檔位不會無限放大扭力，
 ## 但仍大於後輪靜態抓地力 → RWD 大油門會甩尾，AWD 分散到四輪則穩定。
 @export var max_wheel_force := 13000.0
+## 峰值扭力裡來自電動馬達（MGU-K）的功率（kW）。高速時規則要求遞減，見 electric_loss_kw()。
+@export var electric_power_kw := 350.0
 ## 油門踏板曲線指數（>1 = 前段較細膩，方便控制出彎）。
 @export_range(1.0, 3.0, 0.05) var throttle_curve := 1.5
 ## 鬆油門時的引擎煞車（N，作用在驅動輪）。
@@ -99,6 +104,16 @@ func engine_torque(rpm: float) -> float:
 		return peak_torque_nm * lerpf(0.65, 1.0, clampf(t, 0.0, 1.0))
 	var t2 := inverse_lerp(peak_torque_rpm, redline_rpm, rpm)
 	return peak_torque_nm * lerpf(1.0, 0.82, clampf(t2, 0.0, 1.0))
+
+
+## 這個車速下少了多少電力（kW）。2026 規則的上限：290 km/h 前 350 kW，之後每 km/h 少 5 kW，
+## 340 到 345 km/h 之間降到零。扭力曲線是全電力的，所以高速時要扣掉這個。
+## 超車模式的上限較高：約 337 km/h 前都是 350 kW，355 km/h 才歸零。
+func electric_loss_kw(speed_kmh: float, overtake := false) -> float:
+	var limit := 1800.0 - 5.0 * speed_kmh if speed_kmh < 340.0 else 6900.0 - 20.0 * speed_kmh
+	if overtake:
+		limit = 7100.0 - 20.0 * speed_kmh
+	return electric_power_kw - clampf(limit, 0.0, electric_power_kw)
 
 
 func drivetrain_efficiency() -> float:

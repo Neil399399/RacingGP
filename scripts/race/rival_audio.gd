@@ -5,6 +5,9 @@ extends AudioStreamPlayer3D
 
 const HEAR_DISTANCE := 140.0
 
+## 分割畫面每個畫面各有一個攝影機，不看距離，一直播放
+var always := false
+
 var _car: CarController
 
 
@@ -21,7 +24,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
-	var near := cam != null and not _car.freeze and cam.global_position.distance_squared_to(global_position) < HEAR_DISTANCE * HEAR_DISTANCE
+	var near := not _car.freeze and (always or cam != null and cam.global_position.distance_squared_to(global_position) < HEAR_DISTANCE * HEAR_DISTANCE)
 	if near != playing:
 		if near:
 			play(randf() * stream.get_length())

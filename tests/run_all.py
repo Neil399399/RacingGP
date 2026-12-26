@@ -57,16 +57,27 @@ OPTIONS = {
     # This one filters on the circuit's id, which differs from the file name for the test circuit
     "containment_check": (FIXED, {t: ["test" if t == "test_circuit" else t] for t in TRACKS}),
     "ai_race_test": (FIXED, {"": ["it-1922", "9", "2", "1"]}),
+    "car_pace_check": (FIXED, {"": []}),
+    "tyre_wear_check": (FIXED, {"": ["400", "rwd", "it-1922", "gp1", "medium", "2"]}),
     "drivetrain_records_check": (FIXED, {"": []}),
+    "track_limits_check": (FIXED, {"": []}),
+    "race_penalty_check": (FIXED, {"": []}),
     "engine_audio_check": (FIXED, {"": []}),
+    "car_damage_check": (FIXED, {"": []}),
+    "straight_mode_check": (FIXED, {"": []}),
+    "overtake_mode_check": (FIXED, {"": []}),
     "race_setup_check": (FIXED, {"": []}),
+    "career_check": (FIXED, {"": []}),
+    "split_screen_check": (FIXED, {"": []}),
+    "split_seats_check": (FIXED, {"": []}),
+    "surface_warning_check": (FIXED, {"": []}),
     "top_speed_check": (FIXED, {"": []}),
     # The headless renderer does not keep object positions
     "trackside_check": (RENDERER, {"": []}),
 }
 
 # Rough seconds per run, only used to divide the work evenly
-SECONDS = {"ai_race_test": 100, "trackside_check": 45, "elevation_check": 40}
+SECONDS = {"car_pace_check": 125, "ai_race_test": 100, "trackside_check": 45, "elevation_check": 40}
 
 
 def all_runs():

@@ -10,7 +10,8 @@ extends Node3D
 ## - 前輪的立柱、煞車導風罩、卡鉗等跟車身共用材質，所以改用位置判斷：整個三角形落在
 ##   輪子圓柱（含往內一點）裡的就切出來，跟輪子一起轉向，但不滾動。
 ## - 方向盤：交給 CockpitRig 跟著轉向旋轉。
-## - 本節點不知道車子的物理：由車子每幀呼叫 set_steer() / set_wheel() 告訴它姿態。
+## - 前後翼片：交給 WingFlaps 在直線模式放平。
+## - 本節點不知道車子的物理：由車子每幀呼叫 set_steer() / set_wheel() / set_flaps() 告訴它姿態。
 ##
 ## 車模要有哪些材質，見 CarMaterials。
 
@@ -29,6 +30,8 @@ const STEERED_SLOTS := ["WheelFL", "WheelFR"]
 
 var model: Node3D
 var cockpit: CockpitRig
+## 直線模式會動的翼片；車模沒有單獨的翼片時為 null
+var flaps: WingFlaps
 ## 切出來的輪子：slot -> {pivot, roll, center, axle}
 var wheels := {}
 var _tyre: TyreCompound
@@ -36,7 +39,7 @@ var _tyre_materials: Array[ShaderMaterial] = []
 
 
 ## 換成這個車模。packed 無法使用時回傳 false，此時本節點是空的。
-## animated = false：輪子和方向盤留在原本的網格裡、不能動，外觀相同但載入快很多。
+## animated = false：輪子、方向盤和翼片留在原本的網格裡、不能動，外觀相同但載入快很多。
 func build(packed: PackedScene, yaw_degrees := 0.0, animated := true) -> bool:
 	clear()
 	model = packed.instantiate() as Node3D if packed else null
@@ -50,17 +53,19 @@ func build(packed: PackedScene, yaw_degrees := 0.0, animated := true) -> bool:
 	if animated:
 		_split_wheels(skin.axles)
 		cockpit = CockpitRig.build(model, self)
+		flaps = WingFlaps.build(model, self)
 	TyreSkin.set_compound(_tyre_materials, _tyre)
 	return true
 
 
-## 對手車：掛上精簡車模（RivalModel，已經貼合並切好輪子）。網格與材質由所有同款車共用。
+## 對手車：掛上精簡車模（RivalModel，已經貼合並切好輪子與翼片）。網格與材質由所有同款車共用。
 func build_rival(rival: RivalModel, compound: TyreCompound) -> void:
 	clear()
 	model = Node3D.new()
 	model.name = "Model"
 	add_child(model)
 	_add_mesh(model, "Body", rival.body)
+	flaps = WingFlaps.from_rival(rival, self)
 	for i in WHEEL_SLOTS.size():
 		var wheel := _add_wheel(WHEEL_SLOTS[i], rival.centers[i], rival.axles[i], rival.wheels[i], rival.uprights[i])
 		for s in wheel.mesh.get_surface_count():
@@ -84,6 +89,12 @@ func set_steer(angle: float) -> void:
 			(wheels[slot].pivot as Node3D).basis = Basis(Vector3.UP, -angle)
 
 
+## 翼片打開的程度：0 = 彎道模式，1 = 直線模式。
+func set_flaps(amount: float) -> void:
+	if flaps:
+		flaps.set_open(amount)
+
+
 ## 一顆輪子的姿態。travel：相對靜止位置的懸吊行程（公尺，正值向上）；roll：滾動角（弧度）。
 func set_wheel(slot: String, travel: float, roll: float) -> void:
 	if not wheels.has(slot):
@@ -102,6 +113,8 @@ func clear() -> void:
 		old.append(wheels[slot].pivot)
 	if cockpit:
 		old.append(cockpit)
+	if flaps:
+		old.append(flaps)
 	if model:
 		old.append(model)
 	for n in old:
@@ -109,6 +122,7 @@ func clear() -> void:
 		n.queue_free()
 	wheels.clear()
 	cockpit = null
+	flaps = null
 	model = null
 
 

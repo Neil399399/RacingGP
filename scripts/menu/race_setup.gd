@@ -1,5 +1,5 @@
 extends Control
-## 比賽設定：對手數量、圈數、AI 難度、起跑位置、碰撞。選完車與輪胎後、載入賽道前出現。
+## 比賽設定：對手數量、圈數、AI 難度、起跑位置、碰撞、損傷。選完車與輪胎後、載入賽道前出現。
 ## 鍵盤 / 手把：↑↓ 選項目，←→ 改數值，Enter / A 開始，Esc / B 回選車；滑鼠 / 觸控點箭頭。
 ## 設定會記住（RaceSettings），下次進來沿用。
 
@@ -8,6 +8,7 @@ const CAR_SELECT_SCENE := "res://scenes/menu/car_select.tscn"
 
 var settings: RaceSettings
 var rows: Array[StepperRow] = []
+var name_row: PlayerNameRow
 var title: Label
 var sub_label: Label
 var summary: Label
@@ -42,6 +43,10 @@ func _change(id: StringName, step: int) -> void:
 			settings.grid = wrapi(settings.grid + step, 0, RaceSettings.GRID_NAMES.size())
 		&"contact":
 			settings.contact = not settings.contact
+		&"damage":
+			settings.damage = not settings.damage
+		&"straight":
+			settings.auto_straight = not settings.auto_straight
 	_refresh()
 
 
@@ -59,6 +64,10 @@ func _refresh() -> void:
 				r.show_value(I18n.t(RaceSettings.GRID_NAMES[settings.grid]), true, true)
 			&"contact":
 				r.show_value(I18n.t("ON" if settings.contact else "OFF"), true, true)
+			&"damage":
+				r.show_value(I18n.t("ON" if settings.damage else "OFF"), true, true)
+			&"straight":
+				r.show_value(I18n.t("AUTOMATIC" if settings.auto_straight else "BUTTON"), true, true)
 		# 沒有對手時這幾項沒有作用
 		if r.id in [&"level", &"grid", &"contact"]:
 			r.modulate.a = 0.35 if alone else 1.0
@@ -89,6 +98,7 @@ func _apply_language() -> void:
 	sub_label.text = "%s · %s · %s" % [t.display_name.to_upper() if t else "", car.display_name if car else "", I18n.t(tyre.display_name) if tyre else ""]
 	for r in rows:
 		r.label.text = I18n.t(r.key)
+	name_row.update_text()
 	back_button.text = I18n.t("◀  BACK")
 	start_button.text = I18n.t("START  ▶")
 	hint.text = I18n.t("↑↓ SELECT · ←→ CHANGE · ENTER / A START · ESC / B BACK · F2 LANGUAGE")
@@ -150,11 +160,14 @@ func _build_ui() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override(&"separation", 14)
 	hbox.add_child(left)
-	for it: Array in [[&"opponents", "OPPONENTS"], [&"laps", "LAPS"], [&"level", "AI LEVEL"], [&"grid", "STARTING POSITION"], [&"contact", "CAR CONTACT"]]:
+	for it: Array in [[&"opponents", "OPPONENTS"], [&"laps", "LAPS"], [&"level", "AI LEVEL"], [&"grid", "STARTING POSITION"], [&"contact", "CAR CONTACT"], [&"damage", "CRASH DAMAGE"], [&"straight", "STRAIGHT MODE"]]:
 		var r := StepperRow.new(it[0], it[1])
 		r.changed.connect(func(step: int): _change(r.id, step))
+		r.custom_minimum_size.y = 68  # 七項加上名字要放得進一頁
 		left.add_child(r)
 		rows.append(r)
+	name_row = PlayerNameRow.new()
+	left.add_child(name_row)
 	summary = UiStyle.label("", UiStyle.display(), 34, UiStyle.ACCENT)
 	left.add_child(summary)
 	note = UiStyle.label("", UiStyle.body(), 18, UiStyle.TEXT_DIM)
@@ -193,87 +206,12 @@ func _build_ui() -> void:
 	for i in rows.size():
 		var r := rows[i]
 		r.focus_neighbor_top = r.get_path_to(rows[i - 1] if i > 0 else start_button)
-		r.focus_neighbor_bottom = r.get_path_to(rows[i + 1] if i < rows.size() - 1 else start_button)
+		r.focus_neighbor_bottom = r.get_path_to(rows[i + 1] if i < rows.size() - 1 else name_row.edit)
+	name_row.edit.focus_neighbor_top = name_row.edit.get_path_to(rows[-1])
+	name_row.edit.focus_neighbor_bottom = name_row.edit.get_path_to(start_button)
 	for b: Button in [start_button, back_button]:
-		b.focus_neighbor_top = b.get_path_to(rows[-1])
+		b.focus_neighbor_top = b.get_path_to(name_row.edit)
 		b.focus_neighbor_bottom = b.get_path_to(rows[0])
-
-
-## 一列設定：左邊名稱，右邊「◀ 數值 ▶」。取得焦點時整列亮起。
-class StepperRow extends PanelContainer:
-	signal changed(step: int)
-
-	var id: StringName
-	var key := ""
-	var label: Label
-	var value: Label
-	var _prev: Button
-	var _next: Button
-
-	func _init(p_id: StringName, p_key: String) -> void:
-		id = p_id
-		key = p_key
-		focus_mode = Control.FOCUS_ALL
-		custom_minimum_size = Vector2(0, 84)
-		var box := HBoxContainer.new()
-		box.mouse_filter = Control.MOUSE_FILTER_PASS
-		add_child(box)
-		label = UiStyle.label("", UiStyle.body(), 24)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.size_flags_vertical = Control.SIZE_FILL
-		box.add_child(label)
-		_prev = _arrow("◀", -1)
-		box.add_child(_prev)
-		value = UiStyle.label("", UiStyle.display(), 30)
-		value.custom_minimum_size = Vector2(330, 0)
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		value.size_flags_vertical = Control.SIZE_FILL
-		box.add_child(value)
-		_next = _arrow("▶", 1)
-		box.add_child(_next)
-		focus_entered.connect(_set_look.bind(true))
-		focus_exited.connect(_set_look.bind(false))
-		_set_look(false)
-
-	func _arrow(text: String, step: int) -> Button:
-		var b := Button.new()
-		b.text = text
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(72, 60)
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		UiStyle.make_secondary(b)
-		b.pressed.connect(func():
-			grab_focus()
-			changed.emit(step))
-		return b
-
-	func show_value(text: String, can_prev: bool, can_next: bool) -> void:
-		value.text = text
-		_prev.modulate.a = 1.0 if can_prev else 0.25
-		_next.modulate.a = 1.0 if can_next else 0.25
-
-	func _set_look(focused: bool) -> void:
-		var sb := UiStyle.panel(18, Color(1, 1, 1, 0.1) if focused else UiStyle.PANEL_SOLID)
-		sb.shadow_size = 0
-		sb.border_color = UiStyle.ACCENT if focused else UiStyle.LINE
-		sb.set_border_width_all(2 if focused else 1)
-		sb.content_margin_left = 28
-		sb.content_margin_right = 14
-		add_theme_stylebox_override(&"panel", sb)
-		value.add_theme_color_override(&"font_color", UiStyle.ACCENT if focused else UiStyle.TEXT)
-
-	func _gui_input(event: InputEvent) -> void:
-		if event.is_action_pressed(&"ui_left", true):
-			changed.emit(-1)
-			accept_event()
-		elif event.is_action_pressed(&"ui_right", true):
-			changed.emit(1)
-			accept_event()
-		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			grab_focus()
-			accept_event()
 
 
 ## 發車格俯視圖：依對手數量畫出車子，玩家的位置用主色標出來。

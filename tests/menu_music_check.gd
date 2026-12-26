@@ -7,6 +7,8 @@ const HOME := "res://scenes/menu/main_menu.tscn"
 const TRACK := "res://scenes/menu/track_select.tscn"
 const CAR := "res://scenes/menu/car_select.tscn"
 const RACE_SETUP := "res://scenes/menu/race_setup.tscn"
+const CAREER_SETUP := "res://scenes/menu/career_setup.tscn"
+const SPLIT_SEATS := "res://scenes/menu/split_seats.tscn"
 const LOADING := "res://scenes/loading.tscn"
 
 
@@ -31,7 +33,7 @@ func _run() -> void:
 	expect(MenuMusic.player.playing and MenuMusic.player.stream.resource_path != MenuMusic.BUILT_IN, "player file replaces the built-in theme")
 	print("      length %.1f s" % MenuMusic.player.stream.get_length())
 	var playback := MenuMusic.player.get_stream_playback()
-	for path in [TRACK, CAR, RACE_SETUP, LOADING]:
+	for path in [CAREER_SETUP, TRACK, SPLIT_SEATS, CAR, RACE_SETUP, LOADING]:
 		await _open(path)
 		expect(MenuMusic.player.playing and MenuMusic.player.get_stream_playback() == playback,
 			"keeps playing without a restart: " + path.get_file())
@@ -68,3 +70,8 @@ func _run() -> void:
 	MenuMusic.play()
 	await wait(MenuMusic.FADE_OUT + 0.3)
 	expect(MenuMusic.player.playing and MenuMusic.player.volume_db == MenuMusic.VOLUME_DB, "play() cancels a fade")
+
+	# 分割畫面的比賽是另一個場景，也要停
+	get_tree().change_scene_to_file(SplitRace.SCENE)
+	await wait(MenuMusic.FADE_OUT + 1.5)
+	expect(get_tree().current_scene is SplitRace and not MenuMusic.player.playing, "stops at a split-screen race")

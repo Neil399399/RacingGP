@@ -27,8 +27,27 @@ enum Style { PARK, CITY, DESERT }
 @export var night := false
 ## 曲線上起終點線的位置（公尺）；轉換器已把第 0 點旋轉到起終點，一般為 0
 @export var start_offset := 0.0
+## 起終點移動過幾次。圈速紀錄會記下當時的值：不同就只留單圈時間，分段和 Delta 軌跡不能再比。
+@export var start_revision := 0
+## 圈速紀錄存檔用的名稱，空的 = id。行駛方向改了就換新名稱，因為兩個方向的圈速不能比。
+@export var record_id := ""
+## 直線模式區段（公尺）：每個 Vector2 是（起點, 終點），沿行駛方向從起終點線算起；起點大於終點 = 跨過起終點線。
+## 由 tools/add_straight_zones.py 寫入，資料來源也在那裡。空的 = 這條賽道不開放。
+@export var straight_zones := PackedVector2Array()
 ## 環境隨機種子（樹 / 建築位置固定）
 @export var env_seed := 1
+
+
+func record_key() -> String:
+	return record_id if record_id != "" else id
+
+
+## 進度 progress（公尺）處能不能用直線模式。
+func in_straight_zone(progress: float) -> bool:
+	for z in straight_zones:
+		if (progress >= z.x and progress <= z.y) if z.x <= z.y else (progress >= z.x or (progress >= 0.0 and progress <= z.y)):
+			return true
+	return false
 
 
 func style_name() -> String:

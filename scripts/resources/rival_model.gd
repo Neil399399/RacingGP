@@ -11,3 +11,7 @@ extends Resource
 @export var uprights: Array[ArrayMesh] = []
 @export var centers := PackedVector3Array()
 @export var axles := PackedVector3Array()
+## 直線模式會動的翼片，依 WingFlaps.Flap 的順序；意義見 WingFlaps.pivots / turns
+@export var flaps: Array[ArrayMesh] = []
+@export var flap_pivots := PackedVector3Array()
+@export var flap_turns := PackedVector3Array()

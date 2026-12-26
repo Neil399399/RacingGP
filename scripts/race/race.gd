@@ -22,6 +22,8 @@ var started := false
 var director: RaceDirector
 var settings: RaceSettings
 var player_driver := PlayerDriver.new()
+## 這場是生涯賽季的第幾站（0 起算）
+var _career_round := 0
 var _motion_blur: MotionBlur
 var _slow_time := 0.0
 var _slow_frames := 0
@@ -39,16 +41,24 @@ func _ready() -> void:
 	car.driver = player_driver
 	_apply_garage_choice()
 	settings = GameState.race_settings
-	_apply_lighting(track.def)
+	RaceLighting.apply(track.def, $WorldEnvironment as WorldEnvironment, $Sun as DirectionalLight3D)
 	_apply_graphics()
 	Graphics.changed.connect(_apply_graphics.unbind(1))
 	if settings.is_race():
 		_setup_race()
 	_place_on_grid()
 	timer.setup(track, car)
+	if director and director.has_penalties():
+		director.track_limits_exceeded.connect(_on_track_limits)
+	else:
+		timer.track_limits_exceeded.connect(func(): hud.toast(I18n.t("Track limits (lap invalidated)")))
 	var guard := car.get_node(^"BoundsGuard") as BoundsGuard
 	guard.setup(track)
 	guard.contained.connect(_on_car_contained)
+	car.aero.setup(track)
+	car.aero.auto = settings.auto_straight
+	car.damage.enabled = settings.damage
+	car.damage.part_broken.connect(_on_part_broken)
 	_load_lap_records()
 	hud.bind(car, timer, camera)
 	if director:
@@ -153,12 +163,7 @@ func _apply_graphics() -> void:
 	var sun := $Sun as DirectionalLight3D
 	Graphics.apply(get_viewport(), env, sun)
 	var effects := Graphics.quality > Graphics.Quality.LOW
-	if track.def.night:
-		for l: Node3D in get_tree().get_nodes_in_group(TrackEnvironment.FLOODLIGHT_GROUP):
-			l.visible = effects
-		# 有逐盞照明時，整片的補光只留一點
-		sun.light_energy = 0.22 if effects else 0.9
-		env.ambient_light_energy = 0.4 if effects else 0.8
+	RaceLighting.set_floodlights(track.def, get_tree(), env, sun, effects)
 	if effects and _motion_blur == null:
 		_motion_blur = MotionBlur.new()
 		camera.compositor = Compositor.new()
@@ -186,6 +191,8 @@ func _setup_race() -> void:
 	director.name = "RaceDirector"
 	add_child(director)
 	director.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if settings.career:
+		_career_round = settings.career.round_index()
 	director.setup(track, car, settings, grid_position, self)
 
 
@@ -223,65 +230,15 @@ func begin() -> void:
 	hud.show_center(I18n.t("GO!"), 0.8, UiStyle.ACCENT)
 
 
-## HDRI 天空（Poly Haven，CC0）。sun_uv = 全景圖中太陽（夜晚為月亮）的位置，
-## 用 tools 量出來；執行時把天空轉到場景太陽的方位，並把 Sun 的仰角改成和 HDRI 一致，
-## 讓陰影方向 / 長度和天空裡看到的太陽吻合。
-const SKIES := {
-	"day": {"path": "res://assets/sky/kloofendal_48d_partly_cloudy_puresky_4k.hdr", "sun_uv": Vector2(0.5952, 0.2340), "exposure": 1.05},
-	"night": {"path": "res://assets/sky/qwantani_night_puresky_2k.hdr", "sun_uv": Vector2(0.7207, 0.0845), "exposure": 0.02},
-}
-
-
-## 依賽道設定日 / 夜、天空與太陽。
-func _apply_lighting(def: TrackDefinition) -> void:
-	var we := $WorldEnvironment as WorldEnvironment
-	var sun := $Sun as DirectionalLight3D
-	var env := we.environment.duplicate(true) as Environment
-	we.environment = env
-	var cfg: Dictionary = SKIES["night" if def.night else "day"]
-	var sky_mat := env.sky.sky_material as ShaderMaterial
-	if sky_mat:
-		sky_mat.set_shader_parameter(&"panorama", load(cfg.path))
-		sky_mat.set_shader_parameter(&"exposure", cfg.exposure)
-		_align_sun(sun, sky_mat, cfg.sun_uv)
-	if def.night:
-		sky_mat.set_shader_parameter(&"ground_color", Color(0.02, 0.02, 0.03))
-		# 夜賽都是有大型照明的賽道：從月亮方向（接近正上方）照下的偏暖白光當補光，
-		# 亮度依畫質在 _apply_graphics() 決定（低畫質沒有逐盞照明，全靠它）
-		sun.light_color = Color(1.0, 0.94, 0.86)
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.55, 0.55, 0.62)
-		env.fog_light_color = Color(0.08, 0.08, 0.12)
-		env.fog_aerial_perspective = 0.0
-		env.glow_intensity = 0.9
-		env.glow_hdr_threshold = 0.9
-	elif def.style == TrackDefinition.Style.DESERT:
-		sky_mat.set_shader_parameter(&"ground_color", Color(0.55, 0.45, 0.32))
-		env.fog_light_color = Color(0.9, 0.82, 0.7)
-		sun.light_energy = 2.9
-
-
-## 太陽方位沿用場景中 Sun 的方位（調好的陰影角度），仰角改用 HDRI 中的太陽仰角，
-## 再旋轉天空讓 HDRI 的太陽剛好在這個方向。
-func _align_sun(sun: DirectionalLight3D, sky_mat: ShaderMaterial, sun_uv: Vector2) -> void:
-	# hdri_sky.gdshader 的投影：u = atan(x, -z) / TAU + 0.5，v = acos(y) / PI
-	var phi := (sun_uv.x - 0.5) * TAU
-	var elev := (0.5 - sun_uv.y) * PI
-	var tex_dir := Vector3(sin(phi) * cos(elev), sin(elev), -cos(phi) * cos(elev))
-	var to_sun := sun.global_transform.basis.z.normalized()  # 光沿 -Z 照射
-	var flat := Vector2(to_sun.x, to_sun.z)
-	if flat.length() < 0.01:
-		flat = Vector2(0.0, -1.0)
-	flat = flat.normalized()
-	var sun_dir := Vector3(flat.x * cos(elev), sin(elev), flat.y * cos(elev))
-	sun.global_transform.basis = Basis.looking_at(-sun_dir)
-	# 著色器把視線在 xz 平面上旋轉 rotation 後才查表
-	var rot := Vector2(tex_dir.x, tex_dir.z).angle() - flat.angle()
-	sky_mat.set_shader_parameter(&"rotation", rot)
+## 比賽中玩家四輪都超出賽道：提示第幾次、警告或罰時。
+func _on_track_limits(e: RaceEntry) -> void:
+	if e.is_player:
+		hud.toast(e.track_limits_text(), 1.8 if e.track_limits < RaceDirector.LIMITS_WARNING else 3.5)
 
 
 ## 玩家完賽：停止計時、車子交給 AI 繞場，稍後顯示成績表。
 func _on_entry_finished(e: RaceEntry) -> void:
+	_save_career_result()
 	if not e.is_player:
 		return
 	hud.show_center(I18n.f("FINISH · P%d", e.position), 2.5, UiStyle.ACCENT)
@@ -292,12 +249,19 @@ func _on_entry_finished(e: RaceEntry) -> void:
 	hud.show_results(director)
 
 
+## 生涯：玩家完賽就存成績，之後中斷也不會遺失。還在跑的車先照目前名次算，
+## 有車完賽或離開比賽時再更新一次，存下來的會和成績表最後顯示的一樣。
+func _save_career_result() -> void:
+	if settings.career and director.player.finished:
+		settings.career.record(_career_round, director.order.map(func(e: RaceEntry) -> int: return e.career_driver))
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if InputSetup.is_controller_setup_open():
 		return  # 控制器設定開著時（它會暫停遊戲）不處理比賽按鍵
 	if director and director.player.finished:
 		# 成績表自己處理選單鍵；這裡只留重新開始與換視角
-		if event.is_action_pressed(&"restart_race"):
+		if event.is_action_pressed(&"restart_race") and settings.career == null:
 			restart()
 		elif event.is_action_pressed(&"toggle_camera") and not _is_menu_key(event):
 			camera.toggle_mode()
@@ -328,6 +292,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		player_driver.shift(1)
 	elif car.controls_enabled and event.is_action_pressed(&"gear_down"):
 		player_driver.shift(-1)
+	elif car.controls_enabled and event.is_action_pressed(&"straight_mode"):
+		player_driver.press_straight_mode()
 	elif event.is_action_pressed(&"toggle_camera"):
 		camera.toggle_mode()
 		hud.toast(I18n.f("Camera: %s", I18n.t(camera.mode_name())))
@@ -369,10 +335,17 @@ func _connect_pause_menu() -> void:
 	menu.resume_requested.connect(set_paused.bind(false))
 	menu.restart_requested.connect(restart)
 	menu.reset_car_requested.connect(_reset_car_from_menu)
-	menu.setup_requested.connect(go_to_setup)
+	if settings.career:
+		menu.setup_text = "BACK TO CAREER"
+		menu.setup_requested.connect(go_to_career)
+	else:
+		menu.setup_requested.connect(go_to_setup)
+	menu.straight_mode_requested.connect(_toggle_auto_straight)
+	menu.auto_straight = settings.auto_straight
 	menu.main_menu_requested.connect(go_to_main_menu)
 	hud.results.again_requested.connect(restart)
 	hud.results.settings_requested.connect(go_to_race_setup)
+	hud.results.career_requested.connect(go_to_career)
 	hud.results.main_menu_requested.connect(go_to_main_menu)
 
 
@@ -381,6 +354,14 @@ func _connect_pause_menu() -> void:
 func restart() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+## 直線模式自動 / 手動：馬上生效，下一場也沿用。
+func _toggle_auto_straight() -> void:
+	settings.auto_straight = not settings.auto_straight
+	RaceSettings.save_auto_straight(settings.auto_straight)
+	car.aero.auto = settings.auto_straight
+	hud.pause_menu.auto_straight = settings.auto_straight
 
 
 func go_to_setup() -> void:
@@ -393,7 +374,14 @@ func go_to_race_setup() -> void:
 	get_tree().change_scene_to_file(RACE_SETUP_SCENE)
 
 
+func go_to_career() -> void:
+	_save_career_result()
+	get_tree().paused = false
+	get_tree().change_scene_to_file(Career.HUB_SCENE)
+
+
 func go_to_main_menu() -> void:
+	_save_career_result()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 
@@ -416,7 +404,7 @@ func _reset_car() -> void:
 
 ## 每個「車款＋輪胎＋驅動方式」各有紀錄，計時器要用車子目前的驅動方式。
 func _load_lap_records() -> void:
-	timer.load_records(track.def.id if track.def else "", LapRecords.current_combo(car.setup.drivetrain))
+	timer.load_records(track.def.record_key() if track.def else "", LapRecords.current_combo(car.setup.drivetrain))
 
 
 ## 比賽中換驅動方式：這一圈混了兩種驅動方式，不計；之後的圈算在新組合。
@@ -428,6 +416,11 @@ func _switch_drivetrain() -> void:
 		hud.toast(I18n.f("Drivetrain: %s (lap invalidated)", car.setup.drivetrain_name()))
 	else:
 		hud.toast(I18n.f("Drivetrain: %s", car.setup.drivetrain_name()))
+
+
+func _on_part_broken(part: CarDamage.Part) -> void:
+	if not director or not director.player.finished:
+		hud.toast(I18n.f("%s · reset the car to repair it", I18n.t(CarDamage.PART_NAMES[part])))
 
 
 ## 車子掉出賽道、被 BoundsGuard 放回來（只是被擋在牆邊時不用處理）。

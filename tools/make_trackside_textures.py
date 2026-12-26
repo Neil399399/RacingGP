@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/textures/trackside"
-FONT = str(ROOT / "ui/fonts/Saira-ExtraBoldItalic.ttf")
+FONT = str(ROOT / "tools/fonts/Saira-ExtraBoldItalic.ttf")
 CELL = 512
 
 
@@ -169,13 +169,25 @@ def ad_boards(texts) -> Image.Image:
                 o = x + e + q * 26
                 d.polygon([(o + 24, y), (o + 42, y), (o + 18, y + h - 1), (o, y + h - 1)], fill=c)
         d.text((x + w / 2, y + h / 2), text, font=fit_font(text, w - 220, 84), fill=fg, anchor="mm")
-    # last cell: square signs (braking distances, marshal light panel)
+    # last cell: square signs (braking distances, mode boards); order = TracksideKit.sign_uv
     x0, y0 = ((rows * 2 - 1) % 2) * w, (rows - 1) * h
     for i, text in enumerate(("150", "100", "50")):
         x = x0 + i * h
         d.rectangle([x, y0, x + h - 1, y0 + h - 1], fill=(245, 245, 245))
         d.rectangle([x, y0 + h - 18, x + h - 1, y0 + h - 1], fill=(200, 24, 32))
         d.text((x + h / 2, y0 + h / 2 - 8), text, font=fit_font(text, h - 22, 70), fill=(16, 18, 24), anchor="mm")
+    # 2026 mode boards: straight mode, overtake detection point, overtake activation point
+    for i, (text, note, bg, fg) in enumerate((
+        ("SM", "", (0, 98, 200), (250, 250, 250)),
+        ("OT", "DETECTION", (20, 22, 28), (255, 122, 26)),
+        ("OT", "ACTIVATION", (255, 122, 26), (20, 22, 28)),
+    ), start=3):
+        x = x0 + i * h
+        d.rectangle([x, y0, x + h - 1, y0 + h - 1], fill=bg)
+        d.rectangle([x + 5, y0 + 5, x + h - 6, y0 + h - 6], outline=fg, width=4)
+        d.text((x + h / 2, y0 + h / 2 - (10 if note else 0)), text, font=fit_font(text, h - 32, 58), fill=fg, anchor="mm")
+        if note:
+            d.text((x + h / 2, y0 + h - 25), note, font=fit_font(note, h - 24, 18), fill=fg, anchor="mm")
     return out
 
 

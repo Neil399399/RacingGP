@@ -1,6 +1,6 @@
 class_name MainMenu
 extends Control
-## 首頁選單：影片背景 + 開始比賽 / 控制器 / 語言 / 離開遊戲。
+## 首頁選單：影片背景 + 開始比賽 / 生涯 / 控制器 / 音量 / 語言 / 離開遊戲。
 ## 滑鼠、觸控、鍵盤 ↑↓ + Enter、手把十字鍵 + A 都能操作。
 
 const TRACK_SELECT_SCENE := "res://scenes/menu/track_select.tscn"
@@ -8,7 +8,10 @@ const TRACK_SELECT_SCENE := "res://scenes/menu/track_select.tscn"
 ## [id, 英文文字（I18n 鍵）, 鍵盤快捷鍵提示]
 const ITEMS := [
 	[&"start", "START RACE", ""],
+	[&"career", "CAREER", ""],
+	[&"split", "SPLIT SCREEN (TEST)", ""],
 	[&"controllers", "CONTROLLERS", "F3"],
+	[&"volume", "VOLUME", ""],
 	[&"language", "中文 / EN", "F2"],
 	[&"quit", "QUIT GAME", ""],
 ]
@@ -45,7 +48,7 @@ func _ready() -> void:
 		# iPad 的 App 不自己關閉（Apple 的介面規範）
 		if it[0] == &"quit" and OS.has_feature("mobile"):
 			continue
-		var b := MenuItemButton.new(it[0] == &"start")
+		var b := VolumeButton.new() if it[0] == &"volume" else MenuItemButton.new(it[0] == &"start")
 		b.set_meta(&"id", it[0])
 		b.set_meta(&"text_key", it[1])
 		b.set_meta(&"shortcut", it[2])
@@ -89,10 +92,17 @@ func _update_text() -> void:
 
 func _on_pressed(id: StringName) -> void:
 	match id:
-		&"start":
+		&"start", &"split":
+			GameState.split_screen = id == &"split"
+			GameState.split_players.clear()
 			get_tree().change_scene_to_file(TRACK_SELECT_SCENE)
+		&"career":
+			GameState.split_screen = false
+			get_tree().change_scene_to_file(Career.HUB_SCENE if Career.load_saved() else Career.NEW_SEASON_SCENE)
 		&"controllers":
 			InputSetup.open_controller_setup()
+		&"volume":
+			Volume.toggle_mute()
 		&"language":
 			I18n.toggle()
 		&"quit":

@@ -124,7 +124,7 @@ func _check_race() -> void:
 	expect(absf(race.timer.last_lap - d.player.best_lap) < 15.0, "race lap and timed lap agree")
 	while not d.entries.all(func(e: RaceEntry) -> bool: return e.finished) and d.time < 150.0:
 		await physics_frames()
-	var times := d.order.map(func(e: RaceEntry) -> float: return e.finish_time)
+	var times := d.order.map(func(e: RaceEntry) -> float: return e.total_time())
 	var sorted := times.duplicate()
 	sorted.sort()
 	expect(times == sorted and times[-1] < INF, "everyone finishes, ordered by time")

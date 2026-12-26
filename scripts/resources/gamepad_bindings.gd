@@ -16,6 +16,8 @@ const ACTIONS := [
 	[&"steer_right", "Steer right"],
 	[&"gear_up", "Shift up"],
 	[&"gear_down", "Shift down"],
+	[&"straight_mode", "Straight mode"],
+	[&"overtake", "Overtake mode (hold)"],
 	[&"toggle_gearbox", "Auto / manual gearbox"],
 	[&"pause", "Pause"],
 	[&"toggle_camera", "Change camera"],
@@ -155,6 +157,13 @@ func load_saved() -> void:
 		var saved: Variant = cfg.get_value(SECTION, key)
 		if _defaults.has(action) and saved is PackedStringArray:
 			_map[action] = Array(saved).filter(_is_valid)
+	# 改過的按鍵可能是後來新增動作的預設鍵：那個鍵聽玩家的，新動作先空著
+	for action: StringName in _map:
+		if cfg.has_section_key(SECTION, action):
+			continue
+		for other: StringName in _map:
+			if cfg.has_section_key(SECTION, other):
+				_map[action] = _map[action].filter(func(code: String) -> bool: return not code in _map[other])
 
 
 ## 顯示用名稱，例如 "L STICK ← / D-PAD ←"；沒有指定時是 "—"。

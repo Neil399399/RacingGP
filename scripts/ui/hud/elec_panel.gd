@@ -1,7 +1,7 @@
 class_name HudElecPanel
 extends Control
 ## 右下電子設定面板：TC（牽引力控制）、BIAS（煞車平衡）、DZ（轉向死區）。
-## Tab 切換分頁，[ ] 或 -/= 調整（手把：按右搖桿切換，十字鍵上下調整）。
+## 煞車平衡在每一頁的底部都看得到。Tab 切換分頁，[ ] 或 -/= 調整（手把：按右搖桿切換，十字鍵上下調整）。
 
 var car: CarController
 var tab := 0
@@ -108,4 +108,10 @@ func _draw() -> void:
 			foot = I18n.t("INPUT")
 			foot_val = I18n.t(InputSetup.device_label())
 	draw_string(wide, Vector2(26, H - 20), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiStyle.TEXT_DIM)
-	draw_string(mono, Vector2(W - 26 - (200), H - 20), foot_val, HORIZONTAL_ALIGNMENT_RIGHT, 200, 14, UiStyle.ACCENT if tab == 0 and car.tc_cut > 0.03 else UiStyle.TEXT)
+	# 煞車配比一直顯示在右邊；切到 BIAS 分頁時大字就是它，不重複
+	var foot_w := W - 52.0
+	if tab != 1:
+		foot_w = 180.0
+		draw_string(wide, Vector2(W * 0.5 + 14.0, H - 20), I18n.t("BIAS"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiStyle.TEXT_DIM)
+		draw_string(mono, Vector2(W - 126.0, H - 20), "%d%%" % int(round(car.setup.brake_bias_front * 100.0)), HORIZONTAL_ALIGNMENT_RIGHT, 100, 14, UiStyle.TEXT)
+	draw_string(mono, Vector2(26, H - 20), foot_val, HORIZONTAL_ALIGNMENT_RIGHT, foot_w, 14, UiStyle.ACCENT if tab == 0 and car.tc_cut > 0.03 else UiStyle.TEXT)

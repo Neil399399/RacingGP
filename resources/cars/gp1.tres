@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "gp1"
 display_name = "RED BULL RB22"
-tagline = "Balanced all-rounder, the reference car"
+tagline = "Strongest power unit, gives a little away in fast corners"
 livery = Color(0.07, 0.11, 0.36, 1)
 setup = ExtResource("2")
 model_yaw_degrees = 180.0

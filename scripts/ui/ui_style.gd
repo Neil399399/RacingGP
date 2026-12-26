@@ -1,7 +1,7 @@
 class_name UiStyle
 ## 共用的介面風格：深色圓角面板、單一主色、等寬數字。
-## 字型：Saira ExtraBold Italic（標題 / 大數字）與 JetBrains Mono Bold（標籤 / 計時），皆為 OFL 授權。
-## 中文字會自動退回系統字型。
+## 字型：英數字用 Oxanium（數字本身等寬），中文用昭源黑體，皆為 OFL 授權，由 tools/make_ui_fonts.py 產生。
+## 兩者都沒有的字（例如其他語言的玩家名稱）會自動退回系統字型。
 
 const BG := Color("0c0b0a")
 const PANEL := Color(0.1, 0.09, 0.08, 0.9)
@@ -11,9 +11,9 @@ const LINE := Color(1, 1, 1, 0.1)
 const TEXT := Color("f5f7fa")
 const TEXT_DIM := Color(0.96, 0.97, 0.98, 0.5)
 const TEXT_FAINT := Color(0.96, 0.97, 0.98, 0.28)
-const ACCENT := Color("ff7a1a")            ## 主色：選取、主按鈕、檔位方塊、標誌
+const ACCENT := Color("ff7a1a")            ## 主色：選取、主按鈕、標誌
 const ON_ACCENT := Color("140a02")         ## 主色上的文字
-const INFO := Color("4db5ff")              ## 次要強調：轉向、煞車平衡、換檔提示
+const INFO := Color("4db5ff")              ## 次要強調：轉向、換檔提示
 const RED := Color("ff2a3c")
 const GOOD := Color("4db5ff")              ## 較快 / 油門
 const NORMAL := Color("e8ecf2")            ## 正常範圍：低轉速、工作胎溫
@@ -22,58 +22,63 @@ const YELLOW := Color("ffd400")
 ## S1 紅、S2 藍、S3 黃（同 F1 轉播的分段配色）
 const SECTOR_COLORS := [Color("ff2a3c"), Color("2f80ff"), Color("ffd92e")]
 
-const DISPLAY_FONT_PATH := "res://ui/fonts/Saira-ExtraBoldItalic.ttf"
-const MONO_FONT_PATH := "res://ui/fonts/JetBrainsMono-Bold.ttf"
+const LATIN_FONT_PATH := "res://ui/fonts/Oxanium.ttf"
+const CHINESE_FONT_PATH := "res://ui/fonts/ChironHeiHK-Subset.ttf"
+const TEXT_WEIGHT := 600
+const DISPLAY_WEIGHT := 750
 
 static var _display: Font
-static var _mono: Font
-static var _mono_wide: Font
+static var _mono_wide: FontVariation
 static var _body: Font
 
 
-static func _with_fallback(path: String) -> FontFile:
-	var f := load(path) as FontFile
-	f = f.duplicate() as FontFile
-	f.fallbacks = [body()]
-	return f
+## 指定粗細的英數字型，缺的字（中文、箭頭）用同樣粗細的中文字型補。
+## 每種粗細都直接從字型檔做：拿 FontVariation 再做一層 FontVariation，粗細會變回預設的細體。
+static func _font(weight: int) -> FontVariation:
+	var chinese := _weighted(CHINESE_FONT_PATH, weight)
+	var latin := _weighted(LATIN_FONT_PATH, weight)
+	latin.fallbacks = [chinese]
+	return latin
 
 
-## 一般文字（系統字型，含中文）。
+static func _weighted(path: String, weight: int) -> FontVariation:
+	var fv := FontVariation.new()
+	fv.base_font = load(path)
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	return fv
+
+
+## 一般文字。
 static func body() -> Font:
 	if _body == null:
-		var sf := SystemFont.new()
-		sf.font_names = PackedStringArray(["Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", "Segoe UI", "Helvetica Neue", "sans-serif"])
-		sf.font_weight = 600
-		_body = sf
+		_body = _font(TEXT_WEIGHT)
 	return _body
 
 
+## 標題與大數字。
 static func display() -> Font:
 	if _display == null:
-		_display = _with_fallback(DISPLAY_FONT_PATH)
+		_display = _font(DISPLAY_WEIGHT)
 	return _display
 
 
+## 計時與數值。Oxanium 的數字等寬，跳動時不會左右晃。
 static func mono() -> Font:
-	if _mono == null:
-		_mono = _with_fallback(MONO_FONT_PATH)
-	return _mono
+	return body()
 
 
-## 字距加寬的等寬字（小標籤用，例如 "SECTOR 1"）。
+## 字距加寬（小標籤用，例如 "SECTOR 1"）。
 static func mono_wide() -> Font:
 	if _mono_wide == null:
-		var fv := FontVariation.new()
-		fv.base_font = mono()
-		fv.spacing_glyph = 1 if I18n.is_zh() else 3
-		_mono_wide = fv
+		_mono_wide = _font(TEXT_WEIGHT)
+		update_language()
 	return _mono_wide
 
 
 ## 中文字距不需要拉那麼開。
 static func update_language() -> void:
 	if _mono_wide:
-		(_mono_wide as FontVariation).spacing_glyph = 1 if I18n.is_zh() else 3
+		_mono_wide.spacing_glyph = 1 if I18n.is_zh() else 2
 
 
 static func panel(radius := 18, color := PANEL, border := true) -> StyleBoxFlat:

@@ -1,7 +1,7 @@
 extends Check
 ## Headless 煙霧測試：載入比賽場景，用簡單的自動駕駛跑一圈，輸出速度 / 檔位 / 計時。
-## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass] [車款 gp1|df2|ld3|pu4] [輪胎 soft|medium|hard] [圈數]
-## 完成指定圈數（或時間到）就結束。通過條件見 _judge()：時間內跑完、每圈有效、重置不超過上限。
+## 用法：godot --headless --fixed-fps 120 res://tests/smoke_test.tscn -- [秒數] [rwd|awd] [賽道 id，例如 it-1922 | grass] [車款 gp1|df2|ld3|pu4|tr5] [輪胎 soft|medium|hard] [圈數]
+## 完成指定圈數（或時間到）就結束。通過條件見 _judge()：時間內跑完、出界的圈（而且只有出界的圈）作廢、重置不超過上限。
 ## grass 只量草地極速：在 test_circuit 內場的平坦草地上直線全油門，直到離開草地或時間到，極速在 GRASS_KMH 範圍內就通過。
 
 signal _drive_over
@@ -19,7 +19,8 @@ var grass_mode := false
 var laps_done := 0
 var max_laps := 1
 var resets := 0
-var invalid_laps := 0
+var misjudged_laps := 0  ## 有沒有四輪出界，和計時器判的有效 / 無效對不上的圈
+var _lap_off_track := false
 var _finished := false
 var _grass_kmh := 0.0
 var pilot: Autopilot  ## 草地模式不用
@@ -70,8 +71,9 @@ func _run() -> void:
 	timer.lap_completed.connect(func(t, best, valid):
 		print("LAP %s best=%s valid=%s  tyre temp %s wear %s" % [LapTimer.format_time(t), best, valid, _fmt(car.tyre_temps(), 1.0, "%.0f"), _fmt(car.tyre_wears(), 100.0, "%.1f%%")])
 		laps_done += 1
-		if not valid:
-			invalid_laps += 1
+		if valid == _lap_off_track:
+			misjudged_laps += 1
+		_lap_off_track = false
 		print("  avg slip power W %s  avg roll power kW %s" % [_sp.map(func(x): return int(x / t)), _rp.map(func(x): return int(x / t / 1000.0))])
 		_sp = [0.0, 0.0, 0.0, 0.0]
 		_rp = [0.0, 0.0, 0.0, 0.0]
@@ -83,6 +85,11 @@ func _run() -> void:
 	await _drive_over
 	print("max speed %.1f km/h, best lap %s, resets %d" % [max_speed, LapTimer.format_time(timer.best_lap), resets])
 	_judge()
+
+
+func _physics_process(_delta: float) -> void:
+	if timer and timer.state == LapTimer.State.RUNNING and car.wheels_off_track >= 4:
+		_lap_off_track = true
 
 
 func _process(delta: float) -> void:
@@ -124,7 +131,7 @@ func _judge() -> void:
 		expect(_grass_kmh >= ok[0] and _grass_kmh <= ok[1], "grass top speed %.1f km/h, expected %.0f-%.0f" % [_grass_kmh, ok[0], ok[1]])
 		return
 	_expect_laps_finished()
-	expect(invalid_laps == 0, "every lap is valid (%d invalid)" % invalid_laps)
+	expect(misjudged_laps == 0, "laps are invalid only when all four wheels left the track (%d misjudged)" % misjudged_laps)
 	_expect_few_resets()
 
 

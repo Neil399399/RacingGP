@@ -16,6 +16,9 @@ signal settings_changed
 signal joypads_changed
 
 const SETTINGS_PATH := "res://resources/input/input_settings.tres"
+const SAVE_FILE := "settings.cfg"
+## 停止調整幾秒後才寫檔：電控面板在比賽中一格一格調，不必每按一次就寫一次。
+const SAVE_DELAY := 1.0
 const CONTROLLER_SETUP_SCRIPT := "res://scripts/ui/controller_setup.gd"
 
 const KEYBOARD := &"keyboard"
@@ -49,6 +52,8 @@ const ACTIONS := [
 	[&"gear_up", &"button", [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	[&"gear_down", &"button", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], []],
 	[&"toggle_gearbox", &"button", [KEY_M], [JOY_BUTTON_LEFT_STICK], []],
+	[&"straight_mode", &"button", [KEY_SPACE], [JOY_BUTTON_A], []],
+	[&"overtake", &"button", [KEY_F], [JOY_BUTTON_B], []],
 	# 功能
 	[&"toggle_drivetrain", &"button", [KEY_X], [JOY_BUTTON_X], []],
 	[&"toggle_camera", &"button", [KEY_C], [JOY_BUTTON_Y], []],
@@ -67,7 +72,7 @@ const ACTIONS := [
 ]
 
 ## 方向盤上可以綁定的動作（校正精靈依序詢問）。
-const WHEEL_BUTTON_ACTIONS := [&"gear_up", &"gear_down", &"toggle_camera", &"reset_car", &"pause"]
+const WHEEL_BUTTON_ACTIONS := [&"gear_up", &"gear_down", &"straight_mode", &"overtake", &"toggle_camera", &"reset_car", &"pause"]
 
 var settings: InputSettings
 var wheel_profile: WheelProfile
@@ -79,33 +84,71 @@ var wheel_device := -1
 
 var _kinds := {}            ## device id -> JOYPAD / WHEEL
 var _axis_cache := {}       ## Vector2i(device, axis) -> float
-var _ui_joy_templates := {} ## ui_* 動作原本綁在「所有裝置」的手把事件
+var _ui_joy_templates := {} ## ui_* 動作原本綁在「所有裝置」的手把按鍵
+var _ui_sticks := []         ## [ui_* 動作, 軸, 方向]：操作選單的搖桿，見 _navigate_with_stick
+var _ui_stick_down := {}     ## [動作, 裝置] -> true，目前推著的
 var _overlay: Node
+var _save_timer := Timer.new()  ## 還在跑 = 有改過的設定還沒寫檔
 var _axis_buttons := []      ## [動作, 裝置, 輸入]：綁在扳機 / 搖桿上的開關類動作
 var _axis_down := {}         ## [動作, 裝置] -> true，目前按著的
 
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	settings = load(SETTINGS_PATH) as InputSettings
-	if settings == null:
-		settings = InputSettings.new()
+	_save_timer.one_shot = true
+	_save_timer.ignore_time_scale = true
+	_save_timer.timeout.connect(_save_settings)
+	add_child(_save_timer)
 	_capture_ui_templates()
 	load_saved()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
-## 讀玩家的方向盤校正與手把按鍵，並套用。
+## 離開遊戲（或 iPad 切到背景，之後可能直接被系統關掉）時，把還沒寫的設定寫進去。
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_APPLICATION_PAUSED:
+		if not _save_timer.is_stopped():
+			_save_settings()
+
+
+## 讀玩家的震動強度、轉向死區、方向盤校正與手把按鍵，並套用。
 func load_saved() -> void:
+	_load_settings()  # 要在 register_actions() 之前，轉向動作的死區在那裡設定
 	wheel_profile = WheelProfile.load_saved()
 	gamepad_bindings = GamepadBindings.new(_default_gamepad_bindings())
 	_scan_joypads()
 	register_actions()
 
 
+## 預設值來自 input_settings.tres，玩家調過的值蓋上去。
+func _load_settings() -> void:
+	_save_timer.stop()
+	var defaults := load(SETTINGS_PATH) as InputSettings
+	settings = defaults.duplicate() if defaults else InputSettings.new()
+	var cfg := ConfigFile.new()
+	cfg.load(SaveFolder.file(SAVE_FILE))
+	settings.steer_deadzone = _saved_number(cfg, "steer_deadzone", settings.steer_deadzone, 0.5)
+	settings.rumble_strength = _saved_number(cfg, "rumble_strength", settings.rumble_strength, 1.0)
+
+
+func _saved_number(cfg: ConfigFile, key: String, default: float, highest: float) -> float:
+	var v: Variant = cfg.get_value("input", key, default)
+	return clampf(v, 0.0, highest) if v is float or v is int else default
+
+
+func _save_settings() -> void:
+	_save_timer.stop()
+	var cfg := ConfigFile.new()
+	cfg.load(SaveFolder.file(SAVE_FILE))
+	cfg.set_value("input", "steer_deadzone", settings.steer_deadzone)
+	cfg.set_value("input", "rumble_strength", settings.rumble_strength)
+	cfg.save(SaveFolder.file(SAVE_FILE))
+
+
 func register_actions() -> void:
 	_axis_buttons.clear()
 	_axis_down.clear()
+	_ui_stick_down.clear()
 	for a in ACTIONS:
 		var action: StringName = a[0]
 		var dz := 0.5
@@ -261,6 +304,13 @@ func save_wheel_profile() -> void:
 
 # --- 震動 -------------------------------------------------------------------
 
+## 調整震動強度並記住。
+func set_rumble_strength(value: float) -> void:
+	settings.rumble_strength = clampf(snappedf(value, 0.01), 0.0, 1.0)
+	_save_timer.start(SAVE_DELAY)
+	settings_changed.emit()
+
+
 ## 對一支手把送出震動（weak = 高頻小馬達、strong = 低頻大馬達，0..1）。
 ## 方向盤不支援 Godot 的 rumble（力回饋需要 SDK），送了也不會有作用。
 func rumble(device: int, weak: float, strong: float, duration: float) -> void:
@@ -337,11 +387,12 @@ func _send_action(action: StringName, pressed: bool) -> void:
 
 # --- 死區 -------------------------------------------------------------------
 
-## 執行期調整轉向死區（會同步更新 InputMap）。
+## 執行期調整轉向死區並記住（會同步更新 InputMap）。
 func set_steer_deadzone(value: float) -> void:
-	settings.steer_deadzone = clampf(value, 0.0, 0.5)
+	settings.steer_deadzone = clampf(snappedf(value, 0.01), 0.0, 0.5)
 	for action in STEER_ACTIONS:
 		InputMap.action_set_deadzone(action, settings.steer_deadzone)
+	_save_timer.start(SAVE_DELAY)
 	settings_changed.emit()
 
 
@@ -390,15 +441,34 @@ func _input(event: InputEvent) -> void:
 			if m.device == wheel_device and _is_wheel_activity(m, prev):
 				kind = WHEEL
 				device = m.device
-		elif absf(m.axis_value) > 0.3:
-			kind = JOYPAD
-			device = m.device
+		else:
+			if absf(m.axis_value) > 0.3:
+				kind = JOYPAD
+				device = m.device
+			_navigate_with_stick(m)
 	if kind != last_device or device != last_joy_device:
 		var changed_kind := kind != last_device
 		last_device = kind
 		last_joy_device = device
 		if changed_kind:
 			device_changed.emit(kind)
+
+
+## 選單的搖桿：每支手把各自偵測「推過去的瞬間」，送出按一下（按下 + 放開）。
+## 不能放進 InputMap：Godot 把所有裝置合成一個按住狀態，只要有一支裝置的軸停在底（踏板、飄移的搖桿、
+## 沒認出來的方向盤），那個方向就一直算按著，其他手把的十字鍵再按都不算「剛按下」，選單選不動。
+func _navigate_with_stick(m: InputEventJoypadMotion) -> void:
+	for it in _ui_sticks:
+		if it[1] != m.axis:
+			continue
+		var key := [it[0], m.device]
+		var v: float = m.axis_value * it[2]
+		if v < AXIS_BUTTON_RELEASE:
+			_ui_stick_down.erase(key)
+		elif v > AXIS_BUTTON_PRESS and not _ui_stick_down.has(key):
+			_ui_stick_down[key] = true
+			_send_action(it[0], true)
+			_send_action(it[0], false)
 
 
 func _is_wheel_activity(m: InputEventJoypadMotion, prev: float) -> bool:
@@ -461,8 +531,11 @@ func _capture_ui_templates() -> void:
 			continue
 		var joy := []
 		for ev in InputMap.action_get_events(action):
-			if (ev is InputEventJoypadButton or ev is InputEventJoypadMotion) and ev.device == -1:
+			if ev is InputEventJoypadButton and ev.device == -1:
 				joy.append(ev)
+			elif ev is InputEventJoypadMotion and ev.device == -1:
+				_ui_sticks.append([action, ev.axis, signf(ev.axis_value)])
+				InputMap.action_erase_event(action, ev)
 		if not joy.is_empty():
 			_ui_joy_templates[action] = joy
 	# Godot 預設沒有把手把按鍵綁到確定 / 取消，補上 A / B，選單才能只用手把操作
@@ -473,12 +546,11 @@ func _capture_ui_templates() -> void:
 			_ui_joy_templates[pair[0]] = [jb]
 
 
-## 內建 ui_* 動作（選單導覽）預設綁在所有裝置；改成只綁手把，
-## 不然方向盤放開的踏板軸會一直觸發 ui_up / ui_down。
+## 內建 ui_* 動作（選單導覽）的按鍵預設綁在所有裝置；改成只綁手把，方向盤的按鍵才不會操作選單。
 func _rebind_ui_actions() -> void:
 	for action in _ui_joy_templates:
 		for ev in InputMap.action_get_events(action):
-			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+			if ev is InputEventJoypadButton:
 				InputMap.action_erase_event(action, ev)
 		for device in gamepads():
 			for tmpl in _ui_joy_templates[action]:

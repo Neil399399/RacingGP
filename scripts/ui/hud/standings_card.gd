@@ -1,6 +1,7 @@
 class_name HudStandingsCard
 extends Control
 ## 比賽名次表：名次、車手、和前一台車的時間差。車太多時顯示前三名與玩家前後幾名。
+## 有罰時的車在右側外面標出秒數；玩家還沒被罰時標出超出賽道的次數。
 
 const W := 300.0
 const ROW := 34.0
@@ -76,10 +77,27 @@ func _draw() -> void:
 		var dim := Color(UiStyle.ON_ACCENT, 0.75) if me else UiStyle.TEXT_DIM
 		draw_string(mono, Vector2(10, y + 24), str(i + 1), HORIZONTAL_ALIGNMENT_RIGHT, 28, 16, col)
 		draw_rect(Rect2(48, y + 9, 4, ROW - 18), e.car_def.livery.lightened(0.15) if not me else UiStyle.ON_ACCENT)
-		draw_string(body, Vector2(62, y + 24), e.driver_name if not me else I18n.t("YOU"), HORIZONTAL_ALIGNMENT_LEFT, 140, 17, col)
+		draw_string(body, Vector2(62, y + 24), e.driver_name if not me else PlayerName.display(), HORIZONTAL_ALIGNMENT_LEFT, 140, 17, col)
 		draw_string(mono, Vector2(W - 16 - 90, y + 24), _gap_text(i), HORIZONTAL_ALIGNMENT_RIGHT, 90, 15, dim)
+		_draw_limits(e, y)
 		prev = i
 		y += ROW
+
+
+func _draw_limits(e: RaceEntry, y: float) -> void:
+	var text := ""
+	var color := UiStyle.RED
+	if e.penalty > 0.0:
+		text = I18n.f("+%d s", int(e.penalty))
+	elif e.is_player and e.track_limits > 0:
+		text = I18n.f("LIMITS %d/%d", [e.track_limits, RaceDirector.LIMITS_WARNING])
+		color = UiStyle.YELLOW if e.track_limits == RaceDirector.LIMITS_WARNING else UiStyle.TEXT
+	if text.is_empty():
+		return
+	var font := UiStyle.body()
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 20.0
+	UiStyle.draw_round_rect(self, Rect2(W + 6, y + 3, w, ROW - 6), UiStyle.PANEL, 8, Color(color, 0.6))
+	draw_string(font, Vector2(W + 16, y + 23), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
 
 
 func _gap_text(i: int) -> String:

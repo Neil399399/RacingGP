@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CarSetup" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/car_setup.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+drivetrain = 0
+tyre_grip = 1.762
+rear_grip_scale = 1.07
+wheelspin_lateral_grip = 0.72
+downforce_coef = 3.45
+drag_coef = 0.86
+peak_torque_nm = 600.0
+max_wheel_force = 13500.0
