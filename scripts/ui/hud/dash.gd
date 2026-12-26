@@ -1,17 +1,15 @@
 class_name HudDash
 extends Control
-## 底部中央儀表：轉速燈條、TC 指示、驅動 / 輪胎、時速、油門 / 煞車條、檔位方塊、煞車平衡、Delta。
-## 直線模式燈在輪胎配方上方；有對手時加高一排放超車模式的電量。兩個燈都由 Hud 放上去。
+## 底部中央儀表：轉速燈條、TC 指示、驅動 / 輪胎、時速、油門 / 煞車條、檔位、煞車平衡、Delta。
+## 直線模式燈在輪胎配方上方，超車模式的電量繞著檔位。兩個燈都由 Hud 放上去。
 
 var car: CarController
 var timer: LapTimer
 
 const W := 940.0
 const H := 156.0
-## 有超車模式那一排時的高度，和那一排的範圍
-const H_OVERTAKE := 204.0
-const OVERTAKE := Rect2(24, 152, W - 48.0, HudOvertakeLight.H)
-## 直線模式燈的左上角
+## 超車模式與直線模式燈的左上角
+const OVERTAKE := Vector2(462, 32)
 const STRAIGHT := Vector2(160, 46)
 const SEGMENTS := 24
 
@@ -100,9 +98,9 @@ func _draw() -> void:
 			UiStyle.draw_round_rect(self, Rect2(r.position.x, r.end.y - bar_h * v, 10, bar_h * v), c, 5)
 
 	# 檔位
-	var g := Rect2(476, 34, 112, 108)
-	UiStyle.draw_round_rect(self, g, UiStyle.ACCENT, 20)
-	draw_string(disp, Vector2(g.position.x, g.position.y + 86), gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, g.size.x, 82, UiStyle.ON_ACCENT)
+	var gear_at := OVERTAKE + HudOvertakeLight.CENTER
+	HudOvertakeLight.draw_ring(self, gear_at, 1.0, Color(1, 1, 1, 0.1))
+	draw_string(disp, gear_at + Vector2(-60, 6), gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 120, 68, UiStyle.TEXT)
 
 	# 煞車平衡 + 變速箱
 	var bias := car.setup.brake_bias_front

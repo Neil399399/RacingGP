@@ -1,15 +1,18 @@
 class_name HudOvertakeLight
 extends HudModeLight
-## 超車模式的電量表：左邊是狀態和按鍵，右邊是一顆電池，格子是剩餘電量。
-## 在偵測點取得時電池充滿（待命，暗色），過啟動點亮起，使用時左邊的字整塊亮起、格子跟著減少。
+## 超車模式：繞著檔位上半圈的弧線是剩餘電量，檔位下面是狀態和按鍵。
+## 在偵測點取得時弧線充滿（待命，暗色），過啟動點亮起，使用時弧線跟著減少。
+## 駕駛艙視角沒有底部儀表，改成一條浮動的燈，電量是下緣的細線。
 
-## 最窄的寬度（駕駛艙視角）；放在儀表裡時拉長到整排，電池跟著變長
-const W := 560.0
-const H := 38.0
-const LABEL_W := 220.0
-## 電池右邊留給正極和百分比的寬度
-const PERCENT_W := 82.0
-const CELLS := 10
+const W := 140.0
+const H := 112.0
+## 浮動時的大小
+const FLOATING := Vector2(240, 38)
+## 弧線的圓心、半徑與粗細；儀表用同一組位置畫檔位和空的弧線
+const CENTER := Vector2(W * 0.5, 72)
+const RADIUS := 62.0
+const THICKNESS := 8.0
+const LABEL := Rect2(2, 86, W - 4.0, 26)
 
 
 func _init() -> void:
@@ -32,7 +35,7 @@ func text() -> String:
 	if is_on():
 		return I18n.t("OVERTAKE ON")
 	if has_news() and not can_use():
-		return I18n.t("OVERTAKE READY")
+		return I18n.t("OT READY")
 	if InputSetup.is_using_wheel():
 		return I18n.t("OVERTAKE")  # 方向盤的按鈕沒有名稱
 	return "%s   %s" % [I18n.t("OVERTAKE"), InputSetup.gamepad_label(&"overtake") if InputSetup.is_using_joypad() else "F"]
@@ -48,29 +51,22 @@ func charge() -> float:
 
 
 func _draw() -> void:
-	var on := is_on()
-	var live := on or can_use()
-	UiStyle.draw_round_rect(self, Rect2(Vector2.ZERO, size), UiStyle.PANEL_INNER if docked else UiStyle.PANEL, 14, UiStyle.LINE)
-	if on:
-		UiStyle.draw_round_rect(self, Rect2(0, 0, LABEL_W, H), color(), 14)
-	var ink := UiStyle.ON_ACCENT if on else (UiStyle.TEXT if has_news() else UiStyle.TEXT_FAINT)
-	draw_label(LABEL_W, ink)
+	var fill := Color(color(), 1.0 if is_on() or can_use() else 0.45)
+	if docked:
+		draw_ring(self, CENTER, charge(), fill)
+		draw_state(LABEL)
+		return
+	draw_state(Rect2(Vector2.ZERO, FLOATING))
+	var bar := Rect2(20, FLOATING.y - 7.0, FLOATING.x - 40.0, 3.0)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * charge(), bar.size.y)), UiStyle.ON_ACCENT if is_on() else fill)
 
-	# 電池外殼與正極
-	var battery := Rect2(LABEL_W + 14.0, 5.0, size.x - LABEL_W - 14.0 - PERCENT_W, H - 10.0)
-	var shell := color() if live else UiStyle.TEXT_FAINT
-	UiStyle.draw_round_rect(self, battery, Color(0, 0, 0, 0.35), 7, shell)
-	UiStyle.draw_round_rect(self, Rect2(battery.end.x + 2.0, H * 0.5 - 6.0, 5.0, 12.0), shell, 2)
 
-	# 電量格：最後一格依比例變窄
-	var inner := battery.grow(-4.0)
-	var step := (inner.size.x + 3.0) / CELLS
-	var filled := charge() * CELLS
-	for i in CELLS:
-		var cell := Rect2(inner.position.x + i * step, inner.position.y, step - 3.0, inner.size.y)
-		draw_rect(cell, Color(1, 1, 1, 0.06))
-		cell.size.x *= clampf(filled - i, 0.0, 1.0)
-		if cell.size.x > 0.0:
-			draw_rect(cell, Color(color(), 1.0 if live else 0.45))
-	if has_news():
-		draw_string(UiStyle.mono_wide(), Vector2(battery.end.x + 7.0, H * 0.5 + 5.0), "%d%%" % ceili(charge() * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, size.x - battery.end.x - 21.0, FONT_SIZE, UiStyle.TEXT)
+## 上半圈的弧線，從左邊往右填到 amount（0~1），兩端是圓頭。
+static func draw_ring(canvas: CanvasItem, center: Vector2, amount: float, fill: Color) -> void:
+	if amount <= 0.0:
+		return
+	var end := PI + PI * minf(amount, 1.0)
+	canvas.draw_arc(center, RADIUS, PI, end, 48, fill, THICKNESS, true)
+	if fill.a >= 1.0:  # 半透明時圓頭會和弧線疊出深色
+		for angle: float in [PI, end]:
+			canvas.draw_circle(center + Vector2.from_angle(angle) * RADIUS, THICKNESS * 0.5, fill, true, -1.0, true)

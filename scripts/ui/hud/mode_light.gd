@@ -1,12 +1,13 @@
 class_name HudModeLight
 extends Control
 ## 儀表裡的模式燈，直線模式與超車模式共用：不能用時暗著，可以用時亮外框，使用時整塊亮起。
-##駕駛艙視角沒有底部儀表，改成單獨浮在畫面上，只在有用時出現（docked = false）。
+## 駕駛艙視角沒有底部儀表，改成單獨浮在畫面上，只在有用時出現（docked = false）。
 
 const FONT_SIZE := 15
 
 var car: CarController
 var docked := true
+var enabled := true
 
 
 func _init(min_size: Vector2) -> void:
@@ -16,7 +17,7 @@ func _init(min_size: Vector2) -> void:
 
 
 func _process(_d: float) -> void:
-	visible = car != null and (docked or has_news())
+	visible = car != null and enabled and (docked or has_news())
 	if visible:
 		queue_redraw()
 
@@ -44,18 +45,18 @@ func color() -> Color:
 
 
 func _draw() -> void:
+	draw_state(Rect2(Vector2.ZERO, size))
+
+
+## 一塊圓角底和置中的狀態文字；手把按鍵名稱太長時縮小字，不會被切掉。
+func draw_state(rect: Rect2) -> void:
 	var on := is_on()
 	var ink := UiStyle.ON_ACCENT if on else (UiStyle.TEXT if has_news() else UiStyle.TEXT_FAINT)
 	var fill := color() if on else (UiStyle.PANEL_INNER if docked else UiStyle.PANEL)
-	UiStyle.draw_round_rect(self, Rect2(Vector2.ZERO, size), fill, 12, color() if on or can_use() else UiStyle.LINE)
-	draw_label(size.x, ink)
-
-
-## 狀態文字置中畫在左邊 width 寬的範圍；手把按鍵名稱太長時縮小字，不會被切掉。
-func draw_label(width: float, ink: Color) -> void:
+	UiStyle.draw_round_rect(self, rect, fill, 12, color() if on or can_use() else UiStyle.LINE)
 	var font := UiStyle.mono_wide()
 	var label := text()
 	var font_size := FONT_SIZE
-	while font_size > 9 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width - 20.0:
+	while font_size > 9 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > rect.size.x - 16.0:
 		font_size -= 1
-	draw_string(font, Vector2(0, size.y * 0.5 + font_size / 3.0), label, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, ink)
+	draw_string(font, rect.position + Vector2(0, rect.size.y * 0.5 + font_size / 3.0), label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, ink)

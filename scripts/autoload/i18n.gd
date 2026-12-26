@@ -117,7 +117,7 @@ const ZH := {
 	"STRAIGHT MODE": "直線模式",
 	"STRAIGHT MODE: %s": "直線模式：%s",
 	"OVERTAKE": "超車模式",
-	"OVERTAKE READY": "超車模式 待命",
+	"OT READY": "超車模式 待命",
 	"OVERTAKE ON": "超車模式 啟動",
 	"SPACE": "空白鍵",
 	"AUTOMATIC": "自動",

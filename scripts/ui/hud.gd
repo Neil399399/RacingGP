@@ -145,25 +145,26 @@ func _tyres_top() -> float:
 	return -MARGIN - (HudKeyHints.H + HudTyreCard.H) * PANEL_SCALE - GAP
 
 
-## 模式燈放在儀表裡；駕駛艙視角收起儀表時並排浮在方向盤上方。有對手才拿得到超車模式，沒有對手時不留那一排。
+## 模式燈放在儀表裡；駕駛艙視角收起儀表時並排浮在方向盤上方。有對手才拿得到超車模式。
 func _place_dash(on_wheel: bool) -> void:
 	dash.visible = not on_wheel
-	var height := HudDash.H_OVERTAKE if _has_rivals else HudDash.H
-	var corner := Vector2(-HudDash.W * 0.5 * PANEL_SCALE, -MARGIN - height * PANEL_SCALE)
-	_place_rect(dash, corner, Vector2(HudDash.W, height))
+	var corner := Vector2(-HudDash.W * 0.5 * PANEL_SCALE, -MARGIN - HudDash.H * PANEL_SCALE)
+	_place_rect(dash, corner, Vector2(HudDash.W, HudDash.H))
 	straight_light.docked = not on_wheel
-	overtake_light.docked = not on_wheel and _has_rivals
+	overtake_light.docked = not on_wheel
+	overtake_light.enabled = _has_rivals
 	var straight_size := Vector2(HudStraightLight.W, HudStraightLight.H)
 	if not on_wheel:
 		_place_rect(straight_light, corner + HudDash.STRAIGHT * PANEL_SCALE, straight_size)
-		_place_rect(overtake_light, corner + HudDash.OVERTAKE.position * PANEL_SCALE, HudDash.OVERTAKE.size)
+		_place_rect(overtake_light, corner + HudDash.OVERTAKE * PANEL_SCALE, Vector2(HudOvertakeLight.W, HudOvertakeLight.H))
 		return
-	straight_size.y = HudOvertakeLight.H
+	var floating := HudOvertakeLight.FLOATING
+	straight_size.y = floating.y
 	var total := HudStraightLight.W * PANEL_SCALE
 	if _has_rivals:
-		total += HudOvertakeLight.W * PANEL_SCALE + GAP
-	var top := -MARGIN - HudDash.H_OVERTAKE * PANEL_SCALE - 140.0
-	_place_rect(overtake_light, Vector2(-total * 0.5, top), Vector2(HudOvertakeLight.W, HudOvertakeLight.H))
+		total += floating.x * PANEL_SCALE + GAP
+	var top := corner.y - floating.y * PANEL_SCALE - GAP - 140.0
+	_place_rect(overtake_light, Vector2(-total * 0.5, top), floating)
 	_place_rect(straight_light, Vector2(total * 0.5 - HudStraightLight.W * PANEL_SCALE, top), straight_size)
 
 

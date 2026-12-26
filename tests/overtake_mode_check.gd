@@ -155,7 +155,7 @@ func _check_race() -> void:
 	race.car.overtake.grant()
 	await frames(2)
 	expect(race.hud.overtake_light.visible and race.hud.overtake_light.has_news(), "the light shows once it is granted")
-	expect(race.hud.overtake_light.text() == I18n.t("OVERTAKE READY"), "it says ready before the activation point")
+	expect(race.hud.overtake_light.text() == I18n.t("OT READY"), "it says ready before the activation point")
 	race.car.overtake.enable()
 	expect(not race.hud.overtake_light.get_global_rect().intersects(race.hud.straight_light.get_global_rect()), "it does not cover the straight mode light")
 	for light: HudModeLight in [race.hud.overtake_light, race.hud.straight_light]:
