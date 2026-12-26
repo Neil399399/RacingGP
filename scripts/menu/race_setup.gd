@@ -1,5 +1,5 @@
 extends Control
-## 比賽設定：對手數量、圈數、AI 難度、起跑位置、碰撞。選完車與輪胎後、載入賽道前出現。
+## 比賽設定：對手數量、圈數、AI 難度、起跑位置、碰撞、損傷。選完車與輪胎後、載入賽道前出現。
 ## 鍵盤 / 手把：↑↓ 選項目，←→ 改數值，Enter / A 開始，Esc / B 回選車；滑鼠 / 觸控點箭頭。
 ## 設定會記住（RaceSettings），下次進來沿用。
 
@@ -42,6 +42,8 @@ func _change(id: StringName, step: int) -> void:
 			settings.grid = wrapi(settings.grid + step, 0, RaceSettings.GRID_NAMES.size())
 		&"contact":
 			settings.contact = not settings.contact
+		&"damage":
+			settings.damage = not settings.damage
 		&"straight":
 			settings.auto_straight = not settings.auto_straight
 	_refresh()
@@ -61,6 +63,8 @@ func _refresh() -> void:
 				r.show_value(I18n.t(RaceSettings.GRID_NAMES[settings.grid]), true, true)
 			&"contact":
 				r.show_value(I18n.t("ON" if settings.contact else "OFF"), true, true)
+			&"damage":
+				r.show_value(I18n.t("ON" if settings.damage else "OFF"), true, true)
 			&"straight":
 				r.show_value(I18n.t("AUTOMATIC" if settings.auto_straight else "BUTTON"), true, true)
 		# 沒有對手時這幾項沒有作用
@@ -155,9 +159,10 @@ func _build_ui() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override(&"separation", 14)
 	hbox.add_child(left)
-	for it: Array in [[&"opponents", "OPPONENTS"], [&"laps", "LAPS"], [&"level", "AI LEVEL"], [&"grid", "STARTING POSITION"], [&"contact", "CAR CONTACT"], [&"straight", "STRAIGHT MODE"]]:
+	for it: Array in [[&"opponents", "OPPONENTS"], [&"laps", "LAPS"], [&"level", "AI LEVEL"], [&"grid", "STARTING POSITION"], [&"contact", "CAR CONTACT"], [&"damage", "CRASH DAMAGE"], [&"straight", "STRAIGHT MODE"]]:
 		var r := StepperRow.new(it[0], it[1])
 		r.changed.connect(func(step: int): _change(r.id, step))
+		r.custom_minimum_size.y = 68  # 七項加上名字要放得進一頁
 		left.add_child(r)
 		rows.append(r)
 	name_row = PlayerNameRow.new()
