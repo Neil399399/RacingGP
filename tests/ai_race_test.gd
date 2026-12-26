@@ -14,11 +14,15 @@ var off_track := 0.0
 var close_time := 0.0
 var overtakes := 0
 var openings := 0
+var overtake_grants := 0
+var overtake_used := 0
 var _t0 := 0
 var ticks := 0
 var _last_order: Array = []
 var _last_pos := {}
 var _was_open := {}
+var _had_overtake := {}
+var _used_overtake := {}
 var _overlap := 0
 
 
@@ -68,6 +72,14 @@ func _physics_process(delta: float) -> void:
 		if e.car.aero.is_open and not _was_open.get(e, false):
 			openings += 1
 		_was_open[e] = e.car.aero.is_open
+		var ot := e.car.overtake
+		if ot.granted and not _had_overtake.get(e, false):
+			overtake_grants += 1
+			_used_overtake[e] = false
+		_had_overtake[e] = ot.granted
+		if ot.granted and ot.charge() < 1.0 and not _used_overtake[e]:
+			_used_overtake[e] = true
+			overtake_used += 1
 		if e.car.wheels_off_track >= 3:
 			off_track += delta
 	if ticks % 12 == 0:
@@ -101,8 +113,8 @@ func _judge() -> void:
 	var km := 0.0
 	for e in director.entries:
 		km += e.laps_done * director.track.geometry.length / 1000.0
-	print("%s  cars %d  rescues %d  off-track %.1f s  position changes %d  body overlaps %d  wing openings %d  %.2f ms/step" % [
-		director.track.def.display_name, n, rescues, off_track, overtakes / 2, _overlap, openings, (Time.get_ticks_usec() - _t0) / 1000.0 / maxi(ticks, 1)])
+	print("%s  cars %d  rescues %d  off-track %.1f s  position changes %d  body overlaps %d  wing openings %d  overtake mode %d used of %d  %.2f ms/step" % [
+		director.track.def.display_name, n, rescues, off_track, overtakes / 2, _overlap, openings, overtake_used, overtake_grants, (Time.get_ticks_usec() - _t0) / 1000.0 / maxi(ticks, 1)])
 	expect(director.order.all(func(e: RaceEntry) -> bool: return e.finished), "every car finishes within %.0f s" % limit)
 	expect(director.order[0].laps_done == laps, "the winner drives %d lap(s)" % laps)
 	# 平均每 25 車公里最多被重置一次
@@ -114,3 +126,5 @@ func _judge() -> void:
 		zones += n * (laps + (1 if z.x > z.y else 0))
 	if zones > 0:
 		expect(openings >= zones * 0.7 and openings <= zones * 1.6, "wings open about once per straight zone (%d for %d zones)" % [openings, zones])
+	if n > 1 and laps > 1:
+		expect(overtake_grants > 0 and overtake_used > 0, "AI drivers get overtake mode and use it (%d of %d)" % [overtake_used, overtake_grants])

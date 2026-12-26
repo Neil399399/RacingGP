@@ -26,11 +26,14 @@ func text() -> String:
 		return I18n.t("STRAIGHT MODE ON")
 	if car.aero.auto:
 		return I18n.t("STRAIGHT MODE")
-	if InputSetup.is_using_joypad():
-		return "%s   %s" % [I18n.t("STRAIGHT MODE"), InputSetup.gamepad_label(&"straight_mode")]
+	return with_button(I18n.t("STRAIGHT MODE"), &"straight_mode", I18n.t("SPACE"))
+
+
+## 文字後面加上要按的鍵。方向盤的按鈕沒有名稱，只留文字。
+static func with_button(label: String, action: StringName, key: String) -> String:
 	if InputSetup.is_using_wheel():
-		return I18n.t("STRAIGHT MODE")
-	return "%s   %s" % [I18n.t("STRAIGHT MODE"), I18n.t("SPACE")]
+		return label
+	return "%s   %s" % [label, InputSetup.gamepad_label(action) if InputSetup.is_using_joypad() else key]
 
 
 func _draw() -> void:

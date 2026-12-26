@@ -1,12 +1,12 @@
 extends Check
-## 檢查車子不會穿牆、不會飛出地圖：每條賽道沿線每隔一段就用極速（343 km/h）把車往兩側各種角度射出去，
+## 檢查車子不會穿牆、不會飛出地圖：每條賽道沿線每隔一段就用極速（360 km/h）把車往兩側各種角度射出去，
 ## 全油門頂著牆，逐物理步確認：
 ## - 車身中心沒有越過護牆（離開地圖）、沒有掉到地形下面、沒有從高架段掉下去
 ## - 車身四角穿進牆面的深度（畫面上看到的「穿牆」）
 ## 用法：godot --headless --fixed-fps 120 res://tests/containment_check.tscn [-- 賽道 id ...] [guard=off] [spacing=公尺]
 ## guard=off：關掉 TrackBoundsGuard，只測實體護牆本身擋不擋得住。
 
-const SPEED := 343.0 / 3.6
+const SPEED := 360.0 / 3.6
 const RUN_TIME := 5.0
 const BATCH := 48
 ## 射出方向與賽道的夾角（度）

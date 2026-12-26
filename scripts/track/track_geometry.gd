@@ -244,6 +244,23 @@ func sector_fraction(i: int, progress: float) -> float:
 	return clampf(inverse_lerp(sector_start(i), sector_start(i + 1), progress), 0.0, 1.0)
 
 
+## 超車模式的 (偵測點, 啟動點)：啟動點是最後一段直線模式區段的起點，偵測點在它前面那個彎的中間。
+## 沒有直線區段的賽道，啟動點用最後一彎的出口。真實位置各站不同，也沒有完整的公開資料，所以一律這樣推算。
+func overtake_lines(straight_zones: PackedVector2Array) -> Vector2:
+	if corners.is_empty():
+		return Vector2(length - 100.0, length - 50.0)
+	var activation := 0.0
+	for z in straight_zones:
+		activation = maxf(activation, z.x)
+	if straight_zones.is_empty():
+		activation = corners[-1].end
+	var before := corners[0]
+	for c in corners:
+		if c.middle() < activation:
+			before = c
+	return Vector2(before.middle(), activation)
+
+
 func _find_corners() -> void:
 	var threshold := 1.0 / CORNER_RADIUS
 	var in_corner := false

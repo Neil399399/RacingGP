@@ -4,6 +4,7 @@ extends Driver
 ##
 ## - 走線：沿 RaceLine 的賽車線，瞄準前方一點（pure pursuit）加上偏航角速度回授
 ## - 車速：RaceLine 依車款、輪胎配方、胎溫磨耗算出的安全速度 × 難度
+## - 超車模式：拿到就在下一段全油門時用掉
 ## - 車流：跟車保持距離；前車較慢時找空的一側超車；併排時不往對方靠
 ## 由 RaceDirector 建立；其他車的位置從 director.entries 讀取。
 
@@ -71,6 +72,7 @@ func hold_grid_lane() -> void:
 
 func drive(command: DriveCommand, delta: float, _speed_kmh: float, car_setup: CarSetup) -> void:
 	var car := entry.car
+	command.overtake = false
 	if car.launch_hold:
 		command.throttle = 0.6
 		command.brake = 0.0
@@ -93,6 +95,8 @@ func drive(command: DriveCommand, delta: float, _speed_kmh: float, car_setup: Ca
 	_pedals(command, car, car_setup)
 	if _green_time < reaction:
 		command.throttle = 0.0
+	# 低速按著不耗電，所以油門踩到這個難度的上限時一律用
+	command.overtake = car.overtake.usable and command.throttle > power * 0.9
 
 
 ## 胎溫過高或照目前的磨耗撐不到終點時放慢一點，最多約 16%。

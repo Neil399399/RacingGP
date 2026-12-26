@@ -16,6 +16,7 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 - **24 real circuits** of the 2026 calendar at real scale, with elevation and banking, plus a test circuit
 - **Five 2026 cars** with pace gaps modelled on the real season, and three tyre compounds with temperature and wear, in RWD or AWD
 - **Straight mode:** 2026-style active aero opens the wings on the straights, for you and the AI
+- **Overtake mode:** extra electric power when you follow within a second
 - **Keyboard, gamepad, steering wheel and iPad touch** controls, with remappable gamepad buttons
 - **Chase, cockpit and T-cam** views, a live braking line, sector times and saved lap records
 - **English and Traditional Chinese**
@@ -160,7 +161,19 @@ The 2026 cars can flatten their front and rear wings on the straights. In the ga
 - Electric power fades with speed as in the 2026 rules: 350 kW up to 290 km/h, falling to nothing at 345 km/h.
 - Leaving the wings shut costs more than top speed: the tyres also run about 12 °C hotter at Monza, for about 4% of lap time in total.
 - The zones are in `ZONES` in `tools/add_straight_zones.py`, which writes them to the track files and lists the sources. They follow the zones announced for the 2026 races, converted to metres on the game's own circuit shape, so the ends are approximate. Sakhir and Jeddah had no 2026 race to copy and two of Barcelona's four are a guess.
-- There is no Overtake Mode or battery management yet.
+
+### Overtake mode
+
+Follow another car within one second and you get extra electric power for the next lap, as in the 2026 rules.
+
+- The gap is measured at a detection point in the last corner. The car just ahead on the road counts, whatever lap it is on. Nobody gets it on the first lap.
+- From the activation point, where the last straight begins, hold F / B to use it. A light above the dash shows READY, the button to hold, and how much energy is left.
+- It keeps full electric power up to about 337 km/h instead of 290. Each grant is 0.5 MJ, about 6 s of flat-out use from 250 km/h. Only the extra power uses energy, so holding the button at lower speeds wastes nothing.
+- What you have not used is lost at the next detection point.
+- In a Red Bull RB22 with the wings open, one charge is worth 0.15 s over 1 km, or about 8 km/h. It helps you close up, but rarely completes a pass alone: the game has no slipstream.
+- AI drivers use it as soon as they get it. Monaco has it too.
+- The detection and activation points are worked out from each circuit's shape (`TrackGeometry.overtake_lines`), because the real ones are not published in one place.
+- There is no battery management or Boost button.
 
 ## Circuits
 
@@ -264,6 +277,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | Chase / cockpit / T-cam | C | Y | Assignable |
 | Reset onto the track (lap invalidated) | R | Back | Assignable |
 | Straight mode (open / close the wings) | Space | A | Assignable |
+| Overtake mode (hold) | F | B | Assignable |
 | Electronics tab (TC / BIAS / DZ) | Tab | Right stick press | – |
 | Current tab value −/+ | [ / ] (or - / =) | D-pad ↓ / ↑ | – |
 | Braking line on / off | L | Assignable | – |
@@ -277,7 +291,7 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | Back to main menu (while paused) | Backspace | Pause menu | Pause menu |
 | Restart race | F5 | Pause menu | Pause menu |
 
-The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**. All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Straight mode, camera, reset and pause can be put on wheel buttons during calibration. The iPad touch layout is described in [docs/APPLE.md](docs/APPLE.md#ipad-controls).
+The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**. All actions are registered in code in `scripts/autoload/input_setup.gd`, so there is no need to set up the InputMap in Project Settings. Straight mode, overtake mode, camera, reset and pause can be put on wheel buttons during calibration. The iPad touch layout is described in [docs/APPLE.md](docs/APPLE.md#ipad-controls).
 
 ### Gamepads and wheels
 
@@ -286,8 +300,8 @@ The gamepad column shows the defaults; change them in **F3 → Gamepad buttons**
 - **Wheels** are detected by name (Logitech G923 / G29 / G920, Thrustmaster, Fanatec, Moza…). If yours is not, open F3 and press *Set as wheel*. Steering works straight away; open **F3 → Calibrate wheel** once so the game learns the pedals and paddles:
   1. turn the wheel about 90° right and hold, then back to centre;
   2. press each pedal (throttle, brake, optional clutch) all the way and hold, then release;
-  3. pull the right and left paddles, then optionally pick buttons for straight mode, camera, reset and pause (Enter skips).
-  The result is saved to `user://wheel_profile.tres`. A wheel calibrated before straight mode was added has no button for it: calibrate again, or set straight mode to automatic.
+  3. pull the right and left paddles, then optionally pick buttons for straight mode, overtake mode, camera, reset and pause (Enter skips).
+  The result is saved to `user://wheel_profile.tres`. A wheel calibrated before straight mode and overtake mode were added has no buttons for them: calibrate again. Straight mode can also be set to automatic.
 - **Steering lock**: set *Wheel rotation* to the rotation set in Logitech G HUB (G923 default 900°) and *Steering lock* to how far you want to turn for full lock (an F1 car is about 360°). The wheel is passed straight through, with no smoothing.
 - Gamepad bindings are bound per gamepad, so a wheel's pedal axes (which often rest at ±1) never act as triggers or menu navigation.
 - Force feedback on wheels is not supported yet: Godot only exposes simple rumble, so true wheel FFB would need a native plug-in (for example the Logitech SDK).
@@ -315,6 +329,7 @@ fastest of those is the circuit's track record.
 - Map (top right): coloured by sector, with your car, the AI cars, the current sector and the next corner number (T1, T2…, detected automatically from curvature).
 - Dash (bottom): rev lights, TC intervention light, speed, throttle / brake bars, gear, brake bias, auto / manual, delta.
 - Straight mode light (above the dash): appears inside a straight mode zone, names the button to press, and lights up while the wings are open.
+- Overtake light (next to it, in races): appears when you get overtake mode and lights up while you use it. The bar is the energy left.
 - Tyre card (bottom left): compound, temperature and remaining tread of each tyre.
 - Electronics panel (bottom right): TC 0–10, brake bias 45–70%, steering deadzone (gamepad stick only). TC and brake bias go back to their defaults when the race restarts; the deadzone is saved in `user://settings.cfg`.
 - Cockpit view: gear, speed and rev lights move to the steering wheel's own screen and the bottom dash is hidden.
@@ -342,6 +357,7 @@ scripts/
              gamepad_rumble.gd  rumble from the state of the car
   vehicle/   car_controller.gd (raycast suspension vehicle physics), surfaces.gd
              active_aero.gd    straight mode: when the wings open and close
+             overtake_mode.gd  the extra electric energy a car holds in overtake mode
              car_model.gd      turns a glTF into a car: fits it, splits the wheels out, skins the tyres; shared by the race and the setup turntable
              car_materials.gd  the material names a car model needs
              car_model_loader.gd (puts a car_model on the race car), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
@@ -355,6 +371,7 @@ scripts/
              trackside_kit.gd  meshes and materials for the trackside objects
   race/      race.gd, lap_timer.gd (lap / best / S1-S3 / delta), motion_blur.gd
              race_director.gd (grid, AI cars, positions, finish), race_entry.gd (one driver), rival_audio.gd
+             overtake_detection.gd (who gets overtake mode)
              race_line.gd (racing line and target speeds), ai_driver.gd (steering, pedals, overtaking)
   camera/    race_camera.gd   chase cam (speed-based FOV) / cockpit / T-cam
   ui/        hud.gd, ui_style.gd (palette / fonts), track_map.gd, track_model_view.gd (3D circuit model for track select and loading), hud/ (timing card, delta, map, dash, tyres, electronics, wheel screen, start lights, standings), race_results.gd
@@ -433,12 +450,13 @@ godot --headless res://tests/race_setup_check.tscn   # race settings: every opti
 godot --headless --fixed-fps 120 res://tests/career_check.tscn   # career: points, tie-breaks, saving, new season, a race and its result, champion
 godot --headless --fixed-fps 120 res://tests/keyboard_drive_test.tscn -- 300 rwd it-1922   # keys only 0/1; prints SPIN events
 godot --headless --fixed-fps 120 res://tests/speed_line_check.tscn -- 200 rwd it-1922 gp1 medium 1 1.0   # drives exactly at the braking line's limit; 1.2 = 20% over it, runs off
-godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962   # fires cars at the barriers at 343 km/h all around the circuit; none may get out (no id = all circuits, guard=off = walls only)
+godot --headless --fixed-fps 120 res://tests/containment_check.tscn -- jp-1962   # fires cars at the barriers at 360 km/h all around the circuit; none may get out (no id = all circuits, guard=off = walls only)
 godot --headless res://tests/elevation_check.tscn                                 # per circuit: height data present, relief, grade, terrain poking through the road
 godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
 godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
 godot --headless --fixed-fps 120 res://tests/straight_mode_check.tscn   # straight mode: zones on every circuit, opening and closing, button and automatic
 godot --headless --fixed-fps 120 res://tests/surface_warning_check.tscn   # the off-track warning names the surface under the wheels: run-off, sand or grass
+godot --headless --fixed-fps 120 res://tests/overtake_mode_check.tscn   # overtake mode: detection points, the one second rule, energy, speed gained, button and light
 godot --headless res://tests/lap_records_check.tscn   # lap record save / load / compare
 godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination
 godot --headless res://tests/player_driver_check.tscn   # every device: raw input to driving command, same as before the refactor, several devices at once, shifting, rumble

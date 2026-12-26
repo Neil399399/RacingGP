@@ -17,8 +17,12 @@ const LAPS := 2
 const LIMIT := 420.0
 
 
-## 不看車流，永遠走賽車線。
+## 不看車流，永遠走賽車線；也不用超車模式，否則剛好跟在別台後面的車會比較快。
 class SoloDriver extends AiDriver:
+	func drive(command: DriveCommand, delta: float, speed_kmh: float, car_setup: CarSetup) -> void:
+		super(command, delta, speed_kmh, car_setup)
+		command.overtake = false
+
 	func _think(dt: float) -> void:
 		_use_lane = false
 		_lane_weight = move_toward(_lane_weight, 0.0, dt / 1.6)

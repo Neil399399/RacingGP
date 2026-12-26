@@ -15,6 +15,7 @@ var dash: HudDash
 var elec: HudElecPanel
 var hints: HudKeyHints
 var straight_light: HudStraightLight
+var overtake_light: HudOvertakeLight
 var tyres: HudTyreCard
 var lights: HudStartLights
 var standings: HudStandingsCard   ## 有對手時才顯示
@@ -62,6 +63,9 @@ func _ready() -> void:
 
 	straight_light = HudStraightLight.new()
 	_place(straight_light, Vector2(-HudStraightLight.W * 0.5, -HudDash.H - 28 - 12 - HudStraightLight.H), Control.PRESET_CENTER_BOTTOM)
+
+	overtake_light = HudOvertakeLight.new()
+	_place(overtake_light, Vector2(straight_light.offset_left, straight_light.offset_top), Control.PRESET_CENTER_BOTTOM)
 
 	elec = HudElecPanel.new()
 	_place(elec, Vector2(-HudElecPanel.W - 28, -HudElecPanel.H - 28), Control.PRESET_BOTTOM_RIGHT)
@@ -145,6 +149,7 @@ func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void
 	dash.timer = timer
 	elec.car = car
 	straight_light.car = car
+	overtake_light.car = car
 	tyres.car = car
 	_setup_wheel_screen()
 	timer.lap_completed.connect(_on_lap_completed)
@@ -157,6 +162,15 @@ func bind_race(director: RaceDirector) -> void:
 	map_card.director = director
 	if director.entries.size() > 1:
 		standings.setup(director)
+		# 有對手才拿得到超車模式：兩個燈左右並排，沒有對手時直線模式燈在正中間
+		_center_at(overtake_light, -HudStraightLight.W * 0.5 - 6.0)
+		_center_at(straight_light, HudStraightLight.W * 0.5 + 6.0)
+
+
+## 把底部中央的元件水平移到離畫面中線 x 的位置。
+func _center_at(c: Control, x: float) -> void:
+	c.offset_left = x - c.custom_minimum_size.x * 0.5
+	c.offset_right = x + c.custom_minimum_size.x * 0.5
 
 
 ## 完賽：收起駕駛介面，顯示成績表。
@@ -254,6 +268,8 @@ func _process(delta: float) -> void:
 	dash.visible = not on_wheel
 	straight_light.offset_top = -HudDash.H - 28 - 12 - HudStraightLight.H - (110 if on_wheel else 0)
 	straight_light.offset_bottom = straight_light.offset_top + HudStraightLight.H
+	overtake_light.offset_top = straight_light.offset_top
+	overtake_light.offset_bottom = straight_light.offset_bottom
 	warn_panel.offset_top = -HudDash.H - 28 - (230 if on_wheel else 120)
 	warn_panel.offset_bottom = warn_panel.offset_top + warn_panel.get_combined_minimum_size().y
 
