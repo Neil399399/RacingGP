@@ -42,20 +42,11 @@ func _check_grass_follows_quality() -> void:
 	race.set_process(false)
 	var grass := race.track.get_node(^"Generated/Environment/Grass") as Node3D
 	expect(not grass.visible, "LOW: no grass blades")
-	expect(not _leaf_edges_smoothed(race.track), "LOW: leaf edges are not smoothed")
 	Graphics.quality = Graphics.Quality.MEDIUM
 	expect(grass.visible, "BALANCED: grass blades on")
-	expect(_leaf_edges_smoothed(race.track), "BALANCED: leaf edges are smoothed")
 	Graphics.quality = Graphics.Quality.LOW
-	expect(not grass.visible and not _leaf_edges_smoothed(race.track), "back to LOW: both off again")
+	expect(not grass.visible, "back to LOW: grass blades off again")
 	race.free()
-
-
-func _leaf_edges_smoothed(track: Track) -> bool:
-	var trees := track.get_node(^"Generated/Environment").find_children("Trees*", "MultiMeshInstance3D", false, false)
-	var smoothed := trees.filter(func(t: MultiMeshInstance3D) -> bool:
-		return (t.multimesh.mesh.surface_get_material(1) as ShaderMaterial).shader.code.contains("alpha_to_coverage"))
-	return not trees.is_empty() and smoothed.size() == trees.size()
 
 
 ## 模擬 4 秒多的 20 fps。

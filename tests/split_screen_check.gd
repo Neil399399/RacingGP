@@ -57,8 +57,6 @@ func _run() -> void:
 	expect(get_tree().root.disable_3d, "the main window does not draw the 3D scene a fifth time")
 	var scenery := race.track.get_node(^"Generated/Environment")
 	expect(not (scenery.get_node(^"Grass") as Node3D).visible, "no grass blades in split screen")
-	var tree := scenery.find_children("Trees*", "MultiMeshInstance3D", false, false)[0] as MultiMeshInstance3D
-	expect(not (tree.multimesh.mesh.surface_get_material(1) as ShaderMaterial).shader.code.contains("alpha_to_coverage"), "leaf edges are not smoothed in split screen")
 	var cams := race.seats.map(func(s: SplitSeat) -> Camera3D: return s.view.get_camera_3d())
 	expect(race.seats.all(func(s: SplitSeat) -> bool: return s.view.get_camera_3d() == s.camera and s.camera.target == s.entry.car), "every view follows its own car")
 	expect(cams.all(func(c: Camera3D) -> bool: return c.get_world_3d() == race.get_world_3d()), "all views show the same race")

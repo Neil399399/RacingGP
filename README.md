@@ -230,7 +230,6 @@ Pause menu → **GRAPHICS** switches between three levels (saved in `user://sett
 | Indirect light (SSIL) | – | – | ✓ |
 | Motion blur | – | 8 samples | 14 samples |
 | Grass blades beside the track | – | ✓ | ✓ |
-| Smoothed leaf edges on trees | – | ✓ | ✓ |
 | Night races | flat fill light | one light per lamp post | one light per lamp post |
 
 - iPad uses the Mobile renderer, which always runs at Low (with 4× MSAA) and hides the menu item.
