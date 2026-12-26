@@ -57,6 +57,8 @@ func _ready() -> void:
 	guard.contained.connect(_on_car_contained)
 	car.aero.setup(track)
 	car.aero.auto = settings.auto_straight
+	car.damage.enabled = settings.damage
+	car.damage.part_broken.connect(_on_part_broken)
 	_load_lap_records()
 	hud.bind(car, timer, camera)
 	if director:
@@ -413,6 +415,11 @@ func _switch_drivetrain() -> void:
 		hud.toast(I18n.f("Drivetrain: %s (lap invalidated)", car.setup.drivetrain_name()))
 	else:
 		hud.toast(I18n.f("Drivetrain: %s", car.setup.drivetrain_name()))
+
+
+func _on_part_broken(part: CarDamage.Part) -> void:
+	if not director or not director.player.finished:
+		hud.toast(I18n.f("%s · reset the car to repair it", I18n.t(CarDamage.PART_NAMES[part])))
 
 
 ## 車子掉出賽道、被 BoundsGuard 放回來（只是被擋在牆邊時不用處理）。

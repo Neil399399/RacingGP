@@ -63,6 +63,7 @@ OPTIONS = {
     "track_limits_check": (FIXED, {"": []}),
     "race_penalty_check": (FIXED, {"": []}),
     "engine_audio_check": (FIXED, {"": []}),
+    "car_damage_check": (FIXED, {"": []}),
     "straight_mode_check": (FIXED, {"": []}),
     "overtake_mode_check": (FIXED, {"": []}),
     "race_setup_check": (FIXED, {"": []}),

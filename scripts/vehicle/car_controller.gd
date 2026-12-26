@@ -91,6 +91,8 @@ var _ray := PhysicsRayQueryParameters3D.new()
 var aero: ActiveAero
 ## 超車模式的額外電力；沒有對手時永遠拿不到
 var overtake := OvertakeMode.new()
+## 撞車損傷；預設關閉
+@onready var damage := $CarDamage as CarDamage
 var _model: CarModel   ## 外部車模；測試可能把它拿掉
 
 
@@ -110,6 +112,8 @@ class Wheel:
 	var wear := 0.0           ## 0 = 全新，1 = 磨光
 	var grip_factor := 1.0    ## 溫度 × 磨耗造成的抓地力倍率
 	var slip_power := 0.0     ## 本幀滑動功率（W）
+	var damage_grip := 1.0    ## 懸吊撞壞後剩下的抓地力倍率
+	var toe := 0.0            ## 懸吊撞壞後輪子自己偏多少（弧度，正值向右）
 
 
 func _ready() -> void:
@@ -155,6 +159,12 @@ func set_tyre(compound: TyreCompound) -> void:
 		w.temp_c = TYRE_START_TEMP_C
 		w.wear = 0.0
 		w.grip_factor = tyre_grip_factor(w.temp_c, w.wear)
+
+
+## 第 index 顆輪子（FL, FR, RL, RR）的懸吊損傷，見 CarDamage。
+func set_wheel_damage(index: int, grip: float, toe: float) -> void:
+	_wheels[index].damage_grip = grip
+	_wheels[index].toe = toe
 
 
 ## 會不會和其他車碰撞；關閉時只和賽道 / 牆碰撞。
@@ -261,7 +271,7 @@ func toggle_gearbox() -> void:
 	auto_gearbox = not auto_gearbox
 
 
-## 把車放到指定位置並清除速度（重置 / 發車格）。
+## 把車放到指定位置、清除速度並修好損傷（重置 / 發車格）。
 func teleport(xform: Transform3D) -> void:
 	global_transform = xform
 	linear_velocity = Vector3.ZERO
@@ -269,6 +279,7 @@ func teleport(xform: Transform3D) -> void:
 	gear = 1
 	rpm = setup.idle_rpm
 	command.steer = 0.0
+	damage.repair()
 	reset_physics_interpolation()
 
 
@@ -278,6 +289,10 @@ func _apply_drivetrain() -> void:
 			w.drive_share = 0.0 if w.is_front else 0.5
 		else:
 			w.drive_share = (setup.awd_front_split if w.is_front else 1.0 - setup.awd_front_split) * 0.5
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	damage.read_contacts(state)
 
 
 func _physics_process(delta: float) -> void:
@@ -364,13 +379,13 @@ func _physics_process(delta: float) -> void:
 		# --- 輪胎方向 ---
 		var wheel_fwd := fwd
 		if w.is_front:
-			wheel_fwd = fwd.rotated(up, -steer_angle)
+			wheel_fwd = fwd.rotated(up, -steer_angle - w.toe)
 		var wheel_right := wheel_fwd.cross(up)
 		var v_long := point_vel.dot(wheel_fwd)
 		var v_lat := point_vel.dot(wheel_right)
 
 		# --- 可用抓地力 ---
-		var mu: float = setup.tyre_grip * tyre_grip_coef() * w.grip_factor * surf.grip
+		var mu: float = setup.tyre_grip * tyre_grip_coef() * w.grip_factor * w.damage_grip * surf.grip
 		mu *= setup.front_grip_scale if w.is_front else setup.rear_grip_scale
 		if surf.offroad and setup.drivetrain == CarSetup.Drivetrain.AWD:
 			mu *= setup.awd_offroad_grip_bonus
@@ -546,8 +561,8 @@ func _apply_aero(xf: Transform3D, fwd: Vector3, vel: Vector3) -> void:
 	var down := setup.downforce_coef * lerpf(1.0, setup.straight_downforce_scale, flaps) * forward_speed * forward_speed * smoothstep(0.3, 0.7, up.y)
 	var front_pt := xf.basis * Vector3(0.0, 0.2, -1.8)
 	var rear_pt := xf.basis * Vector3(0.0, 0.2, 1.8)
-	apply_force(-up * down * setup.aero_balance_front, front_pt)
-	apply_force(-up * down * (1.0 - setup.aero_balance_front), rear_pt)
+	apply_force(-up * down * setup.aero_balance_front * damage.front_downforce, front_pt)
+	apply_force(-up * down * (1.0 - setup.aero_balance_front) * damage.rear_downforce, rear_pt)
 	apply_central_force(-vel.normalized() * setup.drag_coef * lerpf(1.0, setup.straight_drag_scale, flaps) * v2)
 
 

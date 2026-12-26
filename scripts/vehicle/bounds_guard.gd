@@ -111,6 +111,7 @@ func _push_back(flat: Vector2, distance: float) -> void:
 	_last = Vector3.INF
 	var out := _car.linear_velocity.dot(inward)
 	if out < 0.0:
+		_car.damage.hit(_car.global_transform.affine_inverse() * (_car.global_position - inward * BODY_HALF.y), -out)
 		_car.linear_velocity -= inward * out
 	contained.emit(false)
 

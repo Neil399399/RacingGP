@@ -86,6 +86,7 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 		entries.append(e)
 		var grid := track.grid_slot(slot)
 		e.car.set_car_contact(settings.contact)
+		e.car.damage.enabled = settings.damage
 		e.car.teleport(track.geometry.transform_at_progress(grid.x, grid.y, 0.05))
 		_locate(e)
 		e.distance = e.line_count * track.geometry.length + e.progress

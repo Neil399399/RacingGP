@@ -264,9 +264,9 @@ func _steer(command: DriveCommand, delta: float, car: CarController, s: CarSetup
 	command.steer = move_toward(command.steer, raw, 6.0 * delta)
 
 
-## 進度 p 處可以開多快（已乘上難度）。
+## 進度 p 處可以開多快（已乘上難度，撞壞時會放慢）。
 func _limit_speed(p: float, off_line: float) -> float:
-	return line.safe_speed(profile, p, SpeedLine.grip_blend(entry.car.tyre_condition()), off_line) * pace * tyre_care
+	return line.safe_speed(profile, p, SpeedLine.grip_blend(entry.car.tyre_condition()), off_line) * pace * tyre_care * entry.car.damage.pace()
 
 
 func _pedals(command: DriveCommand, car: CarController, s: CarSetup) -> void:
