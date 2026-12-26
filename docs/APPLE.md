@@ -59,10 +59,12 @@ On a touch screen an on-screen layout appears during a session:
 | Steer (analog) | Put a finger anywhere on the lower left and slide left / right; where you touch is the centre |
 | Throttle / brake | The blue and red pedals at the bottom right (hold them together with steering) |
 | Pause, camera, reset | Round buttons on the right, under the track map (manual gearbox adds − / + shift buttons) |
+| OT (overtake mode, in races) | Above the throttle: tap to switch it on, tap again to stop. Tapped early, it starts at the activation point |
+| SM (straight mode) | Above the brake, only when straight mode is set to manual |
 | Paused | Resume, Reset car, Menu and 中文 / EN buttons in the middle |
 
 Straight mode (the wings that open on the straights) is automatic on iPad. The pause menu can change it to
-manual, which needs a controller or keyboard: there is no on-screen button yet. The same goes for overtake mode.
+manual, and the SM button then appears.
 
 Menus are tapped directly. A Bluetooth controller (Xbox, PlayStation, MFi) also works; the touch layout
 hides while a controller is in use and comes back as soon as you touch the screen.

@@ -287,6 +287,7 @@ func set_paused(p: bool) -> void:
 func set_touch_layout(on: bool) -> void:
 	hints.visible = not on
 	elec.visible = not on
+	overtake_light.names_button = -1 if on else 0  # 觸控有自己的 OT 按鈕
 	pause_menu.set_key_hints_visible(not on)  # 觸控不需要鍵盤提示
 	var y := _below(HudTimingCard.H) if on else _tyres_top()
 	tyres.set_anchors_preset(Control.PRESET_TOP_LEFT if on else Control.PRESET_BOTTOM_LEFT, true)

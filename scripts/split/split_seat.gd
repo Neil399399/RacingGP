@@ -5,6 +5,10 @@ extends Control
 
 ## 轉向 / 油門 / 煞車條的大小
 const BAR := Vector2(150, 10)
+## 下方那塊：大小，以及兩個模式燈（和單人的儀表共用）縮小的倍率
+const DASH := Vector2(400, 92)
+const RING_SCALE := 0.72
+const STRAIGHT_SCALE := 0.8
 
 var number := 0
 var entry: RaceEntry
@@ -21,6 +25,8 @@ var last_pad := -1
 var _ai: AiDriver
 var _picture := TextureRect.new()
 var _overlay := Control.new()
+var _overtake := HudOvertakeLight.new()
+var _straight := HudStraightLight.new()
 var _reset_down := false
 
 
@@ -46,6 +52,11 @@ func setup(p_number: int, p_entry: RaceEntry, p_director: RaceDirector) -> void:
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(c)
 	_overlay.draw.connect(_draw_overlay)
+	_overtake.scale = Vector2.ONE * RING_SCALE
+	_straight.scale = Vector2.ONE * STRAIGHT_SCALE
+	for light: HudModeLight in [_overtake, _straight]:
+		light.car = entry.car
+		_overlay.add_child(light)
 
 
 func pad() -> int:
@@ -97,6 +108,9 @@ func _process(_delta: float) -> void:
 	var px := Vector2i((size * get_viewport().get_screen_transform().get_scale()).round())
 	if px.x > 1 and px.y > 1 and view.size != px:
 		view.size = px
+	_overtake.position = _dash_corner() + Vector2(4, 4)
+	_overtake.names_button = 1 if driver else -1
+	_straight.position = _dash_corner() + Vector2(204 - HudStraightLight.W * STRAIGHT_SCALE, 60)
 	_overlay.queue_redraw()
 	if driver == null or entry.finished or get_tree().paused:
 		return
@@ -105,6 +119,10 @@ func _process(_delta: float) -> void:
 		director.rescue(entry)
 		camera.snap()
 	_reset_down = down
+
+
+func _dash_corner() -> Vector2:
+	return Vector2((size.x - DASH.x) * 0.5, size.y - DASH.y - 14.0)
 
 
 func status() -> String:
@@ -118,7 +136,6 @@ func _draw_overlay() -> void:
 	var o := _overlay
 	var color: Color = SplitPlayer.COLORS[number - 1]
 	var w := o.size.x
-	var h := o.size.y
 	# 左上：哪位玩家、哪支手把
 	var text := status()
 	var text_w := minf(UiStyle.body().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, w * 0.5)
@@ -129,13 +146,17 @@ func _draw_overlay() -> void:
 	UiStyle.draw_round_rect(o, Rect2(w - 156, 16, 140, 70), UiStyle.PANEL, 14)
 	o.draw_string(UiStyle.display(), Vector2(w - 156, 54), "P%d/%d" % [entry.position, director.entries.size()], HORIZONTAL_ALIGNMENT_CENTER, 140, 32, UiStyle.TEXT)
 	o.draw_string(UiStyle.mono(), Vector2(w - 156, 77), _lap_text(), HORIZONTAL_ALIGNMENT_CENTER, 140, 15, UiStyle.TEXT_DIM)
-	# 下方：檔位、車速，以及轉向 / 油門 / 煞車（看得出哪支手把在控制哪一格）
+	# 下方：檔位（外圈是超車模式的電量）、車速、直線模式燈，以及轉向 / 油門 / 煞車（看得出哪支手把在控制哪一格）
 	var car := entry.car
-	var box := Rect2(w * 0.5 - 170, h - 92, 340, 76)
+	var box := Rect2(_dash_corner(), DASH)
 	UiStyle.draw_round_rect(o, box, UiStyle.PANEL, 14)
-	o.draw_string(UiStyle.display(), box.position + Vector2(8, 58), HudDash.gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 50, 52, color)
-	o.draw_string(UiStyle.mono(), box.position + Vector2(56, 52), str(roundi(car.speed_kmh)), HORIZONTAL_ALIGNMENT_RIGHT, 100, 40, UiStyle.TEXT)
-	var at := box.position + Vector2(174, 14)
+	var gear_at := _overtake.position + HudOvertakeLight.CENTER * RING_SCALE
+	o.draw_set_transform(gear_at, 0.0, Vector2.ONE * RING_SCALE)
+	HudOvertakeLight.draw_ring(o, Vector2.ZERO, 1.0, Color(1, 1, 1, 0.1))
+	o.draw_set_transform(Vector2.ZERO)
+	o.draw_string(UiStyle.display(), gear_at + Vector2(-40, 5), HudDash.gear_text(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 80, 48, color)
+	o.draw_string(UiStyle.mono(), box.position + Vector2(104, 50), str(roundi(car.speed_kmh)), HORIZONTAL_ALIGNMENT_RIGHT, 100, 40, UiStyle.TEXT)
+	var at := box.position + Vector2(230, 22)
 	_draw_bar(at, 0.5 + minf(car.command.steer, 0.0) * 0.5, 0.5 + maxf(car.command.steer, 0.0) * 0.5, UiStyle.TEXT)
 	_draw_bar(at + Vector2(0, 19), 0.0, car.command.throttle, UiStyle.GOOD)
 	_draw_bar(at + Vector2(0, 38), 0.0, car.command.brake, UiStyle.RED)

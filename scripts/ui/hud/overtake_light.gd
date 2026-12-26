@@ -14,6 +14,9 @@ const RADIUS := 62.0
 const THICKNESS := 8.0
 const LABEL := Rect2((W - 76.0) * 0.5, 84, 76, 28)
 
+## 按鍵名稱：-1 = 不寫（觸控、AI 代開），0 = 看目前的輸入裝置，1 = 一律寫手把的（分割畫面）
+var names_button := 0
+
 
 func _init() -> void:
 	super(Vector2(W, H))
@@ -33,9 +36,15 @@ func is_on() -> bool:
 
 ## 縮寫 OT（Overtake）；可以按的時候加上按鍵。方向盤的按鈕沒有名稱，只留縮寫。
 func text() -> String:
-	if is_on() or not can_use() or InputSetup.is_using_wheel():
+	if is_on() or not can_use() or names_button < 0:
 		return "OT"
-	return "OT  %s" % (InputSetup.gamepad_label(&"overtake") if InputSetup.is_using_joypad() else "F")
+	if names_button > 0 or InputSetup.is_using_joypad():
+		return "OT  %s" % InputSetup.gamepad_label(&"overtake")
+	return "OT" if InputSetup.is_using_wheel() else "OT  F"
+
+
+func short_name() -> String:
+	return "OT"
 
 
 func color() -> Color:
