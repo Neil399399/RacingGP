@@ -7,10 +7,12 @@ const KEYBOARD := [["ESC", "Pause"], ["C", "Camera"], ["L", "Line"], ["R", "Rese
 const JOYPAD := [[&"pause", "Pause"], [&"toggle_camera", "Camera"], [&"reset_car", "Reset"]]
 const WHEEL := [["PADDLES", "Shift"], ["F3", "Controllers"], ["ESC", "Pause"], ["R", "Reset"]]
 
+const H := 52.0
+
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(440, 52)
+	custom_minimum_size = Vector2(440, H)
 	size = custom_minimum_size
 
 

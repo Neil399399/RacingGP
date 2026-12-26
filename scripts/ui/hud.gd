@@ -3,6 +3,12 @@ extends CanvasLayer
 ## 駕駛介面。版面以 1920x1080 設計（canvas_items 自動縮放）：
 ## 左上計時卡、上方 Delta 條、右上地圖卡 + 狀態列、底部儀表、右下電子設定面板、左下輪胎卡 + 按鍵提示。
 
+## 各面板畫的時候用自己的設計尺寸（HudXxx.W / H），放到畫面上再縮成這個倍率
+const PANEL_SCALE := 0.8
+## 面板離畫面邊緣、面板之間的距離
+const MARGIN := 24.0
+const GAP := 12.0
+
 var car: CarController
 var timer: LapTimer
 var camera: RaceCamera
@@ -43,41 +49,41 @@ func _ready() -> void:
 	add_child(root)
 
 	timing = HudTimingCard.new()
-	_place(timing, Vector2(28, 28), Control.PRESET_TOP_LEFT)
+	_place_panel(timing, Vector2(MARGIN, MARGIN), Control.PRESET_TOP_LEFT)
 
 	delta_bar = HudDeltaBar.new()
-	_place(delta_bar, Vector2(-HudDeltaBar.W * 0.5, 28), Control.PRESET_CENTER_TOP)
+	_place_panel(delta_bar, Vector2(-HudDeltaBar.W * 0.5 * PANEL_SCALE, MARGIN), Control.PRESET_CENTER_TOP)
 
 	map_card = HudMapCard.new()
-	_place(map_card, Vector2(-HudMapCard.W - 28, 28), Control.PRESET_TOP_RIGHT)
+	_place_panel(map_card, Vector2(-HudMapCard.W * PANEL_SCALE - MARGIN, MARGIN), Control.PRESET_TOP_RIGHT)
 
 	var status_panel := PanelContainer.new()
 	status_panel.add_theme_stylebox_override(&"panel", _pill_style(16))
 	status_panel.custom_minimum_size = Vector2(HudMapCard.W, 0)
-	_place(status_panel, Vector2(-HudMapCard.W - 28, 28 + HudMapCard.H + 10), Control.PRESET_TOP_RIGHT)
+	_place_panel(status_panel, Vector2(map_card.offset_left, _below(HudMapCard.H)), Control.PRESET_TOP_RIGHT)
 	status_label = UiStyle.label("", UiStyle.mono(), 12, UiStyle.TEXT_DIM)
 	status_panel.add_child(status_label)
 
 	dash = HudDash.new()
-	_place(dash, Vector2(-HudDash.W * 0.5, -HudDash.H - 28), Control.PRESET_CENTER_BOTTOM)
+	_place_panel(dash, Vector2(-HudDash.W * 0.5 * PANEL_SCALE, -HudDash.H * PANEL_SCALE - MARGIN), Control.PRESET_CENTER_BOTTOM)
 
 	straight_light = HudStraightLight.new()
-	_place(straight_light, Vector2(-HudStraightLight.W * 0.5, -HudDash.H - 28 - 12 - HudStraightLight.H), Control.PRESET_CENTER_BOTTOM)
+	_place_panel(straight_light, Vector2(-HudStraightLight.W * 0.5 * PANEL_SCALE, _lights_top(false)), Control.PRESET_CENTER_BOTTOM)
 
 	overtake_light = HudOvertakeLight.new()
-	_place(overtake_light, Vector2(straight_light.offset_left, straight_light.offset_top), Control.PRESET_CENTER_BOTTOM)
+	_place_panel(overtake_light, Vector2(straight_light.offset_left, straight_light.offset_top), Control.PRESET_CENTER_BOTTOM)
 
 	elec = HudElecPanel.new()
-	_place(elec, Vector2(-HudElecPanel.W - 28, -HudElecPanel.H - 28), Control.PRESET_BOTTOM_RIGHT)
+	_place_panel(elec, Vector2(-HudElecPanel.W * PANEL_SCALE - MARGIN, -HudElecPanel.H * PANEL_SCALE - MARGIN), Control.PRESET_BOTTOM_RIGHT)
 
 	hints = HudKeyHints.new()
-	_place(hints, Vector2(28, -52 - 28), Control.PRESET_BOTTOM_LEFT)
+	_place_panel(hints, Vector2(MARGIN, -HudKeyHints.H * PANEL_SCALE - MARGIN), Control.PRESET_BOTTOM_LEFT)
 
 	tyres = HudTyreCard.new()
-	_place(tyres, Vector2(28, -52 - 28 - 16 - HudTyreCard.H), Control.PRESET_BOTTOM_LEFT)
+	_place_panel(tyres, Vector2(MARGIN, _tyres_top()), Control.PRESET_BOTTOM_LEFT)
 
 	standings = HudStandingsCard.new()
-	_place(standings, Vector2(28, 28 + HudTimingCard.H + 16), Control.PRESET_TOP_LEFT)
+	_place_panel(standings, Vector2(MARGIN, _below(HudTimingCard.H)), Control.PRESET_TOP_LEFT)
 
 	lights = HudStartLights.new()
 	lights.visible = false
@@ -103,7 +109,7 @@ func _ready() -> void:
 	warn_label = UiStyle.label("", UiStyle.mono_wide(), 18, UiStyle.TEXT)
 	warn_panel.add_child(warn_label)
 	warn_panel.visible = false
-	_place(warn_panel, Vector2(0, -HudDash.H - 28 - 120), Control.PRESET_CENTER_BOTTOM)
+	_place(warn_panel, Vector2(0, _lights_top(false) - 60.0), Control.PRESET_CENTER_BOTTOM)
 
 	_build_pause()
 
@@ -117,6 +123,27 @@ func _place(c: Control, offset: Vector2, preset: Control.LayoutPreset) -> void:
 	c.offset_top = offset.y
 	c.offset_right = offset.x + c.custom_minimum_size.x
 	c.offset_bottom = offset.y + c.custom_minimum_size.y
+
+
+## 縮小後的面板；offset 是左上角相對於錨點的位置。
+func _place_panel(c: Control, offset: Vector2, preset: Control.LayoutPreset) -> void:
+	_place(c, offset, preset)
+	c.scale = Vector2.ONE * PANEL_SCALE
+
+
+## 左上 / 右上角，高度 height 的面板下面接著放的位置。
+func _below(height: float) -> float:
+	return MARGIN + height * PANEL_SCALE + GAP
+
+
+## 輪胎卡在按鍵提示上方。
+func _tyres_top() -> float:
+	return -MARGIN - (HudKeyHints.H + HudTyreCard.H) * PANEL_SCALE - GAP
+
+
+## 直線模式、超車模式燈的上緣：在儀表上方；駕駛艙視角再往上，不擋方向盤。
+func _lights_top(on_wheel: bool) -> float:
+	return -MARGIN - (HudDash.H + HudStraightLight.H) * PANEL_SCALE - GAP - (140.0 if on_wheel else 0.0)
 
 
 func _pill_style(radius: int, color := UiStyle.PANEL) -> StyleBoxFlat:
@@ -163,14 +190,14 @@ func bind_race(director: RaceDirector) -> void:
 	if director.entries.size() > 1:
 		standings.setup(director)
 		# 有對手才拿得到超車模式：兩個燈左右並排，沒有對手時直線模式燈在正中間
-		_center_at(overtake_light, -HudStraightLight.W * 0.5 - 6.0)
-		_center_at(straight_light, HudStraightLight.W * 0.5 + 6.0)
+		_center_at(overtake_light, -(HudStraightLight.W * PANEL_SCALE + GAP) * 0.5)
+		_center_at(straight_light, (HudStraightLight.W * PANEL_SCALE + GAP) * 0.5)
 
 
-## 把底部中央的元件水平移到離畫面中線 x 的位置。
+## 把底部中央的面板水平移到離畫面中線 x 的位置。
 func _center_at(c: Control, x: float) -> void:
-	c.offset_left = x - c.custom_minimum_size.x * 0.5
-	c.offset_right = x + c.custom_minimum_size.x * 0.5
+	c.offset_left = x - c.custom_minimum_size.x * 0.5 * PANEL_SCALE
+	c.offset_right = c.offset_left + c.custom_minimum_size.x
 
 
 ## 完賽：收起駕駛介面，顯示成績表。
@@ -240,15 +267,15 @@ func set_touch_layout(on: bool) -> void:
 	hints.visible = not on
 	elec.visible = not on
 	pause_menu.set_key_hints_visible(not on)  # 觸控不需要鍵盤提示
-	var y := 28.0 + HudTimingCard.H + 16.0 if on else -52.0 - 28.0 - 16.0 - HudTyreCard.H
+	var y := _below(HudTimingCard.H) if on else _tyres_top()
 	tyres.set_anchors_preset(Control.PRESET_TOP_LEFT if on else Control.PRESET_BOTTOM_LEFT, true)
-	tyres.offset_left = 28.0
+	tyres.offset_left = MARGIN
 	tyres.offset_top = y
-	tyres.offset_right = 28.0 + tyres.custom_minimum_size.x
+	tyres.offset_right = MARGIN + tyres.custom_minimum_size.x
 	tyres.offset_bottom = y + tyres.custom_minimum_size.y
 	# 名次表：觸控時排在輪胎卡下方、少顯示幾列，不擋到轉向搖桿
 	standings.max_rows = 5 if on else 11
-	standings.position.y = 28.0 + HudTimingCard.H + 16.0 + (HudTyreCard.H + 16.0 if on else 0.0)
+	standings.position.y = _below(HudTimingCard.H) + (HudTyreCard.H * PANEL_SCALE + GAP if on else 0.0)
 
 
 func toggle_visible() -> void:
@@ -266,12 +293,12 @@ func _process(delta: float) -> void:
 	# 駕駛艙視角：檔位與車速改由方向盤螢幕顯示，收起底部儀表；警告往上移，不擋方向盤
 	var on_wheel := wheel_screen != null and camera.mode == RaceCamera.Mode.COCKPIT
 	dash.visible = not on_wheel
-	straight_light.offset_top = -HudDash.H - 28 - 12 - HudStraightLight.H - (110 if on_wheel else 0)
+	straight_light.offset_top = _lights_top(on_wheel)
 	straight_light.offset_bottom = straight_light.offset_top + HudStraightLight.H
 	overtake_light.offset_top = straight_light.offset_top
 	overtake_light.offset_bottom = straight_light.offset_bottom
-	warn_panel.offset_top = -HudDash.H - 28 - (230 if on_wheel else 120)
-	warn_panel.offset_bottom = warn_panel.offset_top + warn_panel.get_combined_minimum_size().y
+	warn_panel.offset_bottom = straight_light.offset_top - GAP
+	warn_panel.offset_top = warn_panel.offset_bottom - warn_panel.get_combined_minimum_size().y
 
 	var off := car.wheels_off_track >= 2
 	warn_panel.visible = off
