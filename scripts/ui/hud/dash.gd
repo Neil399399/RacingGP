@@ -1,16 +1,18 @@
 class_name HudDash
 extends Control
 ## 底部中央儀表：轉速燈條、TC 指示、驅動 / 輪胎、時速、油門 / 煞車條、檔位方塊、煞車平衡、Delta。
-## 最下面留一排給模式燈（HudModeLight），由 Hud 放上去。
+## 直線模式燈在輪胎配方上方；有對手時加高一排放超車模式的電量。兩個燈都由 Hud 放上去。
 
 var car: CarController
 var timer: LapTimer
 
 const W := 940.0
-const H := 204.0
-## 模式燈那一排：上緣的位置、左右留白（超車模式靠左、直線模式靠右）
-const MODES_TOP := 152.0
-const MODES_MARGIN := 24.0
+const H := 156.0
+## 有超車模式那一排時的高度，和那一排的範圍
+const H_OVERTAKE := 204.0
+const OVERTAKE := Rect2(24, 152, W - 48.0, HudOvertakeLight.H)
+## 直線模式燈的左上角
+const STRAIGHT := Vector2(160, 46)
 const SEGMENTS := 24
 
 
@@ -54,7 +56,7 @@ func _draw() -> void:
 	var disp := UiStyle.display()
 	var mono := UiStyle.mono()
 	var wide := UiStyle.mono_wide()
-	UiStyle.draw_round_rect(self, Rect2(0, 0, W, H), UiStyle.PANEL, 24, UiStyle.LINE)
+	UiStyle.draw_round_rect(self, Rect2(Vector2.ZERO, size), UiStyle.PANEL, 24, UiStyle.LINE)
 
 	# 轉速燈條
 	var lit := rev_lit(car, SEGMENTS)
@@ -76,11 +78,11 @@ func _draw() -> void:
 	draw_string(wide, Vector2(110, 110), car.setup.drivetrain_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiStyle.TEXT_DIM)
 	# 輪胎配方（彩色胎圈 + 字母）
 	if car.tyre:
-		var tc := Vector2(166, 105)
+		var tc := Vector2(STRAIGHT.x + HudStraightLight.W * 0.5, 105)
 		draw_circle(tc, 12, Color(0, 0, 0, 0.45))
 		draw_arc(tc, 10, 0, TAU, 24, car.tyre.color, 3.0, true)
 		draw_string(wide, tc + Vector2(-12, 4.5), car.tyre.letter, HORIZONTAL_ALIGNMENT_CENTER, 24, 12, car.tyre.color)
-	draw_line(Vector2(190, 44), Vector2(190, 136), UiStyle.LINE, 1.0)
+	draw_line(Vector2(244, 44), Vector2(244, 136), UiStyle.LINE, 1.0)
 
 	# 時速
 	draw_string(mono, Vector2(210, 110), str(int(round(car.speed_kmh))), HORIZONTAL_ALIGNMENT_RIGHT, 200, 64, UiStyle.TEXT)

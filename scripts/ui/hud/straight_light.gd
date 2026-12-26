@@ -1,12 +1,13 @@
 class_name HudStraightLight
 extends HudModeLight
-## 直線模式燈：在可用區段裡亮外框，翼片打開時整條亮起。
+## 直線模式燈（縮寫 SM）：在可用區段裡亮外框，翼片打開時整塊亮起。要按哪個鍵寫在左下的按鍵提示。
 
-const W := 240.0
+const W := 68.0
+const H := 30.0
 
 
 func _init() -> void:
-	super(W)
+	super(Vector2(W, H))
 
 
 func can_use() -> bool:
@@ -18,8 +19,4 @@ func is_on() -> bool:
 
 
 func text() -> String:
-	if is_on():
-		return I18n.t("STRAIGHT MODE ON")
-	if car.aero == null or car.aero.auto:
-		return I18n.t("STRAIGHT MODE")
-	return with_button(I18n.t("STRAIGHT MODE"), &"straight_mode", I18n.t("SPACE"))
+	return "SM"

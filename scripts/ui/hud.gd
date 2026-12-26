@@ -68,7 +68,7 @@ func _ready() -> void:
 	status_panel.add_child(status_label)
 
 	dash = HudDash.new()
-	_place_panel(dash, Vector2(-HudDash.W * 0.5 * PANEL_SCALE, -HudDash.H * PANEL_SCALE - MARGIN), Control.PRESET_CENTER_BOTTOM)
+	_place_panel(dash, Vector2.ZERO, Control.PRESET_CENTER_BOTTOM)
 
 	straight_light = HudStraightLight.new()
 	_place_panel(straight_light, Vector2.ZERO, Control.PRESET_CENTER_BOTTOM)
@@ -112,8 +112,9 @@ func _ready() -> void:
 	warn_label = UiStyle.label("", UiStyle.mono_wide(), 18, UiStyle.TEXT)
 	warn_panel.add_child(warn_label)
 	warn_panel.visible = false
-	_place(warn_panel, Vector2(0, -MARGIN - HudDash.H * PANEL_SCALE - 60.0), Control.PRESET_CENTER_BOTTOM)
+	_place(warn_panel, Vector2.ZERO, Control.PRESET_CENTER_BOTTOM)
 
+	_place_dash(false)
 	_build_pause()
 
 
@@ -144,25 +145,34 @@ func _tyres_top() -> float:
 	return -MARGIN - (HudKeyHints.H + HudTyreCard.H) * PANEL_SCALE - GAP
 
 
-## 模式燈放在儀表最下面一排；駕駛艙視角收起儀表時浮在方向盤上方。
-## 有對手才拿得到超車模式，沒有對手時只有直線模式燈，放在正中間。
-func _place_mode_lights(on_wheel: bool) -> void:
-	var top := -MARGIN + (HudDash.MODES_TOP - HudDash.H) * PANEL_SCALE
-	if on_wheel:
-		top = -MARGIN - HudDash.H * PANEL_SCALE - 140.0
-	var edge := HudDash.W * 0.5 - HudDash.MODES_MARGIN
-	_place_mode_light(overtake_light, -edge, top)
-	_place_mode_light(straight_light, edge - HudStraightLight.W if _has_rivals else -HudStraightLight.W * 0.5, top)
-	overtake_light.docked = not on_wheel and _has_rivals
+## 模式燈放在儀表裡；駕駛艙視角收起儀表時並排浮在方向盤上方。有對手才拿得到超車模式，沒有對手時不留那一排。
+func _place_dash(on_wheel: bool) -> void:
+	dash.visible = not on_wheel
+	var height := HudDash.H_OVERTAKE if _has_rivals else HudDash.H
+	var corner := Vector2(-HudDash.W * 0.5 * PANEL_SCALE, -MARGIN - height * PANEL_SCALE)
+	_place_rect(dash, corner, Vector2(HudDash.W, height))
 	straight_light.docked = not on_wheel
+	overtake_light.docked = not on_wheel and _has_rivals
+	var straight_size := Vector2(HudStraightLight.W, HudStraightLight.H)
+	if not on_wheel:
+		_place_rect(straight_light, corner + HudDash.STRAIGHT * PANEL_SCALE, straight_size)
+		_place_rect(overtake_light, corner + HudDash.OVERTAKE.position * PANEL_SCALE, HudDash.OVERTAKE.size)
+		return
+	straight_size.y = HudOvertakeLight.H
+	var total := HudStraightLight.W * PANEL_SCALE
+	if _has_rivals:
+		total += HudOvertakeLight.W * PANEL_SCALE + GAP
+	var top := -MARGIN - HudDash.H_OVERTAKE * PANEL_SCALE - 140.0
+	_place_rect(overtake_light, Vector2(-total * 0.5, top), Vector2(HudOvertakeLight.W, HudOvertakeLight.H))
+	_place_rect(straight_light, Vector2(total * 0.5 - HudStraightLight.W * PANEL_SCALE, top), straight_size)
 
 
-## left：左緣離畫面中線多遠（儀表自己的尺寸，縮小前）。
-func _place_mode_light(light: HudModeLight, left: float, top: float) -> void:
-	light.offset_left = left * PANEL_SCALE
-	light.offset_right = light.offset_left + light.custom_minimum_size.x
-	light.offset_top = top
-	light.offset_bottom = top + HudModeLight.H
+## corner：左上角相對於錨點的位置；box：縮小前的大小。
+func _place_rect(c: Control, corner: Vector2, box: Vector2) -> void:
+	c.offset_left = corner.x
+	c.offset_top = corner.y
+	c.offset_right = corner.x + box.x
+	c.offset_bottom = corner.y + box.y
 
 
 func _pill_style(radius: int, color := UiStyle.PANEL) -> StyleBoxFlat:
@@ -303,8 +313,7 @@ func _process(delta: float) -> void:
 
 	# 駕駛艙視角：檔位與車速改由方向盤螢幕顯示，收起底部儀表；警告往上移，不擋方向盤
 	var on_wheel := wheel_screen != null and camera.mode == RaceCamera.Mode.COCKPIT
-	dash.visible = not on_wheel
-	_place_mode_lights(on_wheel)
+	_place_dash(on_wheel)
 	warn_panel.offset_bottom = (straight_light if on_wheel else dash).offset_top - GAP
 	warn_panel.offset_top = warn_panel.offset_bottom - warn_panel.get_combined_minimum_size().y
 
