@@ -24,8 +24,8 @@ const MAIN_STRAIGHT := 300.0
 const AD_PITCH := 8.0        ## 牆上一塊廣告牌的長度（護牆每段 2 m 的整數倍）
 ## 夜賽照明燈的群組，Race 依畫質開關
 const FLOODLIGHT_GROUP := &"floodlights"
-const TREE_CHUNK := 130.0
-const TREE_LOD := 170.0      ## 超過這個距離的樹換成低面數團塊
+const TREE_CHUNK := 200.0
+const TREE_LOD := 230.0      ## 超過這個距離的樹換成低面數團塊
 const TREE_VARIANTS := 2
 const PAINTED_MAT_PATH := "res://resources/materials/vertex_color.tres"
 ## 各風格的地面 PBR 材質（Poly Haven / ambientCG，CC0）
