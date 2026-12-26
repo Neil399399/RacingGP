@@ -62,6 +62,9 @@ func _check_save() -> void:
 func _check_lapped_order() -> void:
 	var d := RaceDirector.new()
 	d.leader_finished = true
+	d.time = 100.0
+	d._lap_length = 1000.0
+	d._winner_speed = 100.0
 	for it: Array in [["lapped", 9, 100.0, 9000.0], ["winner", 10, 99.0, 10000.0], ["second", 9, INF, 9600.0], ["lapped, still running", 8, INF, 8500.0]]:
 		var e := RaceEntry.new()
 		e.driver_name = it[0]

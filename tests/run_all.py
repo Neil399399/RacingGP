@@ -61,6 +61,7 @@ OPTIONS = {
     "tyre_wear_check": (FIXED, {"": ["400", "rwd", "it-1922", "gp1", "medium", "2"]}),
     "drivetrain_records_check": (FIXED, {"": []}),
     "track_limits_check": (FIXED, {"": []}),
+    "race_penalty_check": (FIXED, {"": []}),
     "engine_audio_check": (FIXED, {"": []}),
     "car_damage_check": (FIXED, {"": []}),
     "straight_mode_check": (FIXED, {"": []}),

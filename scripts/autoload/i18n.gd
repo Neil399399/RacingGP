@@ -167,6 +167,8 @@ const ZH := {
 	"TIME": "時間",
 	"BEST LAP": "最快圈",
 	"ON TRACK": "比賽中",
+	"+%d s": "+%d 秒",
+	"LIMITS %d/%d": "出界 %d/%d",
 	"RACE AGAIN": "再比一場",
 	"←→ SELECT · ENTER CONFIRM · CLICK OR TAP": "←→ 選擇 · ENTER 確定 · 也可以直接點選",
 	# Loading
@@ -353,6 +355,9 @@ const ZH := {
 	"Braking line: %s": "煞車參考線：%s",
 	"Car reset (lap invalidated)": "車輛已重置（本圈不計）",
 	"Track limits (lap invalidated)": "四輪超出賽道（本圈不計）",
+	"Track limits %d/%d (lap invalidated)": "四輪超出賽道 %d/%d（本圈不計）",
+	"WARNING · Track limits %d/%d · next time +%d s": "警告 · 四輪超出賽道 %d/%d · 再一次加罰 %d 秒",
+	"Track limits: +%d s penalty (total +%d s)": "四輪超出賽道：加罰 %d 秒（共 +%d 秒）",
 	"Language: English": "語言：中文",
 	# Touch controls (iPad)
 	"◀  STEER  ▶": "◀  轉向  ▶",
