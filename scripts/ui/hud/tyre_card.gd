@@ -1,11 +1,13 @@
 class_name HudTyreCard
 extends Control
-## 左下輪胎卡：配方、四輪胎溫（藍 = 冷、白 = 工作範圍、紅 = 過熱）與磨耗。
+## 左下輪胎卡：配方、四輪胎溫（藍 = 冷、白 = 工作範圍、紅 = 過熱）與磨耗；撞壞的翼片與懸吊也畫在車身示意上。
 
 var car: CarController
 
 const W := 300.0
 const H := 236.0
+## 損傷超過這個才標出來
+const SHOW_FROM := 0.05
 const COLD := Color("3d8bff")
 
 
@@ -48,6 +50,7 @@ func _draw() -> void:
 	# 車身示意
 	var body := Rect2(W * 0.5 - 14, 60, 28, 150)
 	UiStyle.draw_round_rect(self, body, Color(1, 1, 1, 0.06), 10)
+	_draw_wings()
 	var temps := car.tyre_temps()
 	var wears := car.tyre_wears()
 	var tw := 46.0
@@ -60,6 +63,9 @@ func _draw() -> void:
 		var r := Rect2(x, y, tw, th)
 		var col := temp_color(tyre, temps[i])
 		UiStyle.draw_round_rect(self, r, Color(col, 0.85), 10)
+		var bent := car.damage.levels[CarDamage.FIRST_WHEEL + i]
+		if bent > SHOW_FROM:
+			draw_rect(r.grow(3), damage_color(bent), false, 3.0)
 		# 胎溫
 		draw_string(mono, Vector2(r.position.x, r.position.y + 42), "%d°" % int(round(temps[i])), HORIZONTAL_ALIGNMENT_CENTER, tw, 17, UiStyle.BG)
 		# 磨耗：外側文字 + 輪胎下方剩餘胎面條
@@ -69,3 +75,19 @@ func _draw() -> void:
 		var bar := Rect2(r.position.x + 6, r.end.y - 10, tw - 12, 4)
 		UiStyle.draw_round_rect(self, bar, Color(0, 0, 0, 0.35), 2)
 		UiStyle.draw_round_rect(self, Rect2(bar.position, Vector2(bar.size.x * life, bar.size.y)), UiStyle.BG, 2)
+
+
+## 前翼左右兩半與尾翼：完好是淡灰，撞壞由黃到紅，脫落只剩外框。
+func _draw_wings() -> void:
+	var cx := W * 0.5
+	var rects := [Rect2(cx - 46, 46, 44, 9), Rect2(cx + 2, 46, 44, 9), Rect2(cx - 32, 215, 64, 9)]
+	for i in CarDamage.WINGS.size():
+		var level := car.damage.levels[CarDamage.WINGS[i]]
+		if level >= CarDamage.LOST_AT:
+			draw_rect(rects[i], UiStyle.RED, false, 2.0)
+		else:
+			UiStyle.draw_round_rect(self, rects[i], damage_color(level) if level > SHOW_FROM else Color(1, 1, 1, 0.14), 3)
+
+
+static func damage_color(level: float) -> Color:
+	return UiStyle.YELLOW.lerp(UiStyle.RED, clampf(level / CarDamage.LOST_AT, 0.0, 1.0))

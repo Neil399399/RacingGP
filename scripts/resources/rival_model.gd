@@ -9,5 +9,7 @@ extends Resource
 @export var wheels: Array[ArrayMesh] = []
 ## 跟著轉向、不滾動的零件（立柱、煞車導風罩）；後輪沒有
 @export var uprights: Array[ArrayMesh] = []
+## 依 CarModel.WING_SLOTS 的順序，以各自的 WING_HINGES 為原點
+@export var wings: Array[ArrayMesh] = []
 @export var centers := PackedVector3Array()
 @export var axles := PackedVector3Array()

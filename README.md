@@ -15,6 +15,7 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 - **Split screen (test version):** 2 to 4 players on one device, one gamepad each
 - **24 real circuits** of the 2026 calendar at real scale, with elevation and banking, plus a test circuit
 - **Five 2026 cars** with pace gaps modelled on the real season, and three tyre compounds with temperature and wear, in RWD or AWD
+- **Crash damage:** wings bend and break off, suspension bends, and the car handles worse until you reset it
 - **Straight mode:** 2026-style active aero opens the wings on the straights, for you and the AI
 - **Keyboard, gamepad, steering wheel and iPad touch** controls, with remappable gamepad buttons
 - **Chase, cockpit and T-cam** views, a live braking line, sector times and saved lap records
@@ -90,6 +91,7 @@ After picking a car, the race settings screen decides what kind of session follo
 | AI level | Rookie, Amateur, Pro, Elite | Amateur |
 | Starting position | Pole, midfield, back, random | Midfield |
 | Car contact | On, or off to drive through other cars | On |
+| Crash damage | Off, looks only, or looks + handling. Also used in career races | Looks + handling |
 | Straight mode | Manual (press the button on each straight) or automatic | Manual (automatic on iPad) |
 
 - **Same car, same physics:** AI cars run the same suspension, tyre and aero simulation as yours, with no speed boost and no catch-up. The AI level sets how close to the limit they corner and brake and how much power they use.
@@ -148,6 +150,13 @@ The tyre model follows the behaviour Pirelli describes for its F1 slicks:
 - The HUD's tyre card (bottom left) shows each tyre's temperature (blue cold, white in range, red overheated) and remaining tread.
 
 Cars are `CarDefinition` resources (`resources/cars/*.tres`, each pointing at a `CarSetup`), tyres are `TyreCompound` resources (`resources/tyres/`), and both are listed in `resources/cars/garage_catalog.tres`. The livery colour only tints the built-in box car, which is used when a car has no 3D model.
+
+### Crash damage
+
+- What breaks depends on where you hit and how fast you move straight at the obstacle: sliding along a wall does nothing, a 90 km/h head-on hit takes the front wing off.
+- Broken front wing: the car turns in less. Broken rear wing: the rear slides sooner. Bent suspension: less grip on that wheel, and a bent front wheel pulls the car to one side.
+- The tyre card shows the wings and wheels: yellow to red as they get worse, an empty red outline when a wing is gone.
+- There are no pit stops, so resetting the car (R) repairs everything. AI cars are damaged by the same rules and slow down for it.
 
 ### Straight mode (active aero)
 
@@ -342,6 +351,7 @@ scripts/
              gamepad_rumble.gd  rumble from the state of the car
   vehicle/   car_controller.gd (raycast suspension vehicle physics), surfaces.gd
              active_aero.gd    straight mode: when the wings open and close
+             car_damage.gd     crash damage: what breaks, how handling changes, debris
              car_model.gd      turns a glTF into a car: fits it, splits the wheels out, skins the tyres; shared by the race and the setup turntable
              car_materials.gd  the material names a car model needs
              car_model_loader.gd (puts a car_model on the race car), cockpit_rig.gd (steering wheel, eye point), tyre_skin.gd (compound sidewalls)
@@ -438,6 +448,7 @@ godot --headless res://tests/elevation_check.tscn                               
 godot --headless res://tests/track_geometry_check.tscn   # per circuit: length, turns and their direction, sectors, without building a scene
 godot --headless --fixed-fps 120 res://tests/reset_check.tscn -- az-2016   # R puts the car back on the section it left, not on one close by (no id = all circuits)
 godot --headless --fixed-fps 120 res://tests/straight_mode_check.tscn   # straight mode: zones on every circuit, opening and closing, button and automatic
+godot --headless --fixed-fps 120 res://tests/car_damage_check.tscn   # crash damage: what breaks, handling, every car model, repair, the setting
 godot --headless --fixed-fps 120 res://tests/surface_warning_check.tscn   # the off-track warning names the surface under the wheels: run-off, sand or grass
 godot --headless res://tests/lap_records_check.tscn   # lap record save / load / compare
 godot --headless --fixed-fps 120 res://tests/drivetrain_records_check.tscn   # switching RWD / AWD mid-race: voided lap, records and HUD follow the new combination

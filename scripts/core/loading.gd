@@ -296,6 +296,8 @@ func _collect(node: Node, materials: Dictionary, particles: Array[GPUParticles3D
 					materials[m] = true
 	elif node is CSGShape3D and node.get(&"material"):
 		materials[node.get(&"material")] = true
+	if node is CarModel:
+		materials[(node as CarModel).marks_material()] = true  # 撞車時才會用到，先編譯
 	if node is GPUParticles3D:
 		particles.append(node)
 	for c in node.get_children():
