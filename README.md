@@ -96,6 +96,7 @@ After picking a car, the race settings screen decides what kind of session follo
 - **Driving:** they follow a racing line worked out from each circuit, brake for corners, overtake when there is room, queue up on narrow streets, go around stopped cars and ease off when their tyres overheat or wear. One that stays stuck for 4 seconds is put back on the track.
 - **Tyres:** they choose a compound to suit the distance. There are no pit stops, so pick hards for a long race.
 - **Finish:** once the leader completes the last lap, everyone else finishes the next time they cross the line. The results show the gap, best lap and tyre of each driver.
+- **Track limits:** each time all four wheels leave the track and its kerbs, that lap does not count as a lap record. In a race against other cars with a set number of laps, the third time brings a warning and every time after that adds 5 seconds to your race time. AI drivers follow the same rule. Penalties are added at the finish and can change the finishing order; practice has none.
 - **Your name:** type it on the race settings or new season screen (up to 12 characters). It appears in the standings and results; leave it empty for "YOU". It is saved in `user://settings.cfg`.
 - Other driver names are fictional. AI cars use lighter versions of the car models (`assets/cars/rivals/`), rebuilt with `godot --headless -s res://tools/bake_rival_cars.gd` after a car model changes.
 
