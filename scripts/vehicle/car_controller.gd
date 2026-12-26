@@ -468,6 +468,7 @@ func _process(delta: float) -> void:
 	# 輪胎視覺：懸吊位置、轉向、滾動（方塊輪胎與外部車模同一個姿態）
 	if _model:
 		_model.set_steer(steer_angle)
+		_model.set_flaps(aero.amount if aero else 0.0)
 	for w in _wheels:
 		var y := -(setup.rest_length - w.compression) if w.grounded else -setup.rest_length
 		var target := Vector3(0.0, y, 0.0)
