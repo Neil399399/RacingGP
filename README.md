@@ -345,7 +345,7 @@ fastest of those is the circuit's track record.
 - Cockpit view: gear, speed and rev lights move to the steering wheel's own screen and the bottom dash is hidden.
 - Braking line on the track, coloured live from your current speed: green = you can take that stretch at this speed, yellow = close to the limit, red = too fast, brake before you get there (toggle with L). The limits come from the corner radius, the car's grip / downforce / brakes, the tyre compound and its temperature and wear.
 - The visual style is inspired by [LibreCorsa](https://github.com/librecorsa/librecorsa). All code and assets were written from scratch; none of its AGPL code or assets are used.
-- Fonts: Saira and JetBrains Mono (SIL OFL, licences in `ui/fonts/`). Chinese text falls back to a system font.
+- Fonts: Oxanium for Latin text and digits, Chiron Hei HK for Chinese (SIL OFL, licences in `ui/fonts/`). Both ship with the game, so it looks the same on every system. `tools/make_ui_fonts.py` rebuilds them.
 
 ## Project layout
 
@@ -507,6 +507,6 @@ Full list with links: [CREDITS.md](CREDITS.md) and [assets/CREDITS-environment.m
 | Circuit centrelines | bacinger/f1-circuits | MIT |
 | Elevation data | AWS Terrain Tiles | Public DEM data |
 | Surface textures and skies | Poly Haven, ambientCG | CC0 |
-| Fonts | Saira, JetBrains Mono | SIL OFL |
+| Fonts | Oxanium, Chiron Hei HK (interface), Saira (ad boards) | SIL OFL |
 
 This is an unofficial personal prototype, not affiliated with Formula 1 or any team. Team, car and sponsor names and liveries belong to their owners and are not covered by the licences above.

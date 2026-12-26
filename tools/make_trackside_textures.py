@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/textures/trackside"
-FONT = str(ROOT / "ui/fonts/Saira-ExtraBoldItalic.ttf")
+FONT = str(ROOT / "tools/fonts/Saira-ExtraBoldItalic.ttf")
 CELL = 512
 
 
