@@ -1,10 +1,18 @@
 extends Check
 ## 檢查每條賽道的高低起伏：有高度資料、地形不會凸出路面 / 緩衝區、路面可被射線打到、坡度合理。
 ## 用法：godot --headless res://tests/elevation_check.tscn [-- 賽道 id ...]
-## 通過條件：elevation 不是空的、沒有地形凸出、射線全部命中、坡度不超過 MAX_GRADE。
+## 通過條件：elevation 不是空的、沒有地形凸出、射線全部命中、中心線坡度不超過 MAX_GRADE、路邊坡度不超過 MAX_EDGE_GRADE。
 
 ## 真實賽道最陡約 18-20%（Spa 的 Raidillon、Monaco）；2026-12 量到最大 19.6%
 const MAX_GRADE := 0.25
+## 靠近路邊處的最大坡度。中心線在上坡急彎折得太急時，彎內側的路面會擠成一個突起，中心線上看不出來。
+## 2026-12 修好的 Red Bull Ring 2 號彎是 19%（修之前 112%）
+const MAX_EDGE_GRADE := 0.35
+## 路邊量到哪裡（離路面邊緣多遠，公尺），以及取樣間距
+const EDGE_INSET := 0.5
+const EDGE_STEP := 2.0
+## 還沒修的同類問題（彎內側突起），修好就從這裡拿掉
+const KNOWN_EDGE_BUMPS: Array[String] = ["au-1953", "mc-1929", "us-2012", "mx-1962"]
 
 
 func _run() -> void:
@@ -18,6 +26,7 @@ func _run() -> void:
 		await frames()
 		await physics_frames(2)
 		_measure(track, def)
+		_measure_edges(track.geometry, def)
 		track.queue_free()
 		await frames()
 
@@ -61,3 +70,26 @@ func _measure(track: Track, def: TrackDefinition) -> void:
 		o += 5.0
 	expect(poke == 0 and miss == 0 and samples > 0 and max_grade <= MAX_GRADE, "%-8s 高低差 %5.1f m  最大坡度 %4.1f%%  地形凸出 %d 點 (最多 %.2f m)  路面射線未命中 %d/%d" % [
 		def.id, hi - lo, max_grade * 100.0, poke, poke_worst, miss, samples])
+
+
+## 沿左右路邊走一圈，量每一小段的坡度。
+func _measure_edges(geometry: TrackGeometry, def: TrackDefinition) -> void:
+	var worst := 0.0
+	var worst_at := 0.0
+	var lateral := geometry.road_half_width - EDGE_INSET
+	var n := int(geometry.length / EDGE_STEP)
+	for side: float in [-1.0, 1.0]:
+		for i in n:
+			var from := geometry.length * i / n
+			var a := geometry.frame_at(from)
+			var b := geometry.frame_at(geometry.length * (i + 1) / n)
+			var d: Vector3 = (b[0] + b[2] * side * lateral) - (a[0] + a[2] * side * lateral)
+			var grade := absf(d.y) / maxf(Vector2(d.x, d.z).length(), 0.1)
+			if grade > worst:
+				worst = grade
+				worst_at = from
+	var text := "%-8s 路邊最大坡度 %.0f%%（進度 %.0f m）" % [def.id, worst * 100.0, worst_at]
+	if def.id in KNOWN_EDGE_BUMPS:
+		print("    已知問題，不擋：" + text)
+		return
+	expect(worst <= MAX_EDGE_GRADE, text)
