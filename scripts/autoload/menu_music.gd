@@ -7,7 +7,10 @@ extends Node
 ## 只有一首就循環；有好幾首就依檔名輪流，每次從比賽回到選單會接著換下一首。
 
 const BUS := &"Music"
-const BUILT_IN: Array[String] = ["res://assets/audio/music/menu_theme.ogg"]
+const BUILT_IN: Array[String] = [
+	"res://assets/audio/music/menu_redline.ogg",
+	"res://assets/audio/music/menu_apex.ogg",
+]
 const FILE_PREFIX := "menu_music"
 const VOLUME_DB := -8.0
 const SILENT_DB := -60.0
