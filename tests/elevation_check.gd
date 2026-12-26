@@ -11,8 +11,6 @@ const MAX_EDGE_GRADE := 0.35
 ## 路邊量到哪裡（離路面邊緣多遠，公尺），以及取樣間距
 const EDGE_INSET := 0.5
 const EDGE_STEP := 2.0
-## 還沒修的同類問題（彎內側突起），修好就從這裡拿掉
-const KNOWN_EDGE_BUMPS: Array[String] = ["au-1953", "mc-1929", "us-2012", "mx-1962"]
 
 
 func _run() -> void:
@@ -88,8 +86,4 @@ func _measure_edges(geometry: TrackGeometry, def: TrackDefinition) -> void:
 			if grade > worst:
 				worst = grade
 				worst_at = from
-	var text := "%-8s 路邊最大坡度 %.0f%%（進度 %.0f m）" % [def.id, worst * 100.0, worst_at]
-	if def.id in KNOWN_EDGE_BUMPS:
-		print("    已知問題，不擋：" + text)
-		return
-	expect(worst <= MAX_EDGE_GRADE, text)
+	expect(worst <= MAX_EDGE_GRADE, "%-8s 路邊最大坡度 %.0f%%（進度 %.0f m）" % [def.id, worst * 100.0, worst_at])

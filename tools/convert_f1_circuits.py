@@ -87,11 +87,28 @@ START_REVISION = 1
 RECORD_IDS = {"sg-2008": "sg-2008-anticlockwise"}
 
 # 原始資料在急彎只有寥寥幾點，連成曲線後彎心可能折得比真實的彎急很多：路面內側會擠在一起甚至翻摺，
-# 在坡上就變成一個突起。這裡指定彎心的位置 (經度, 緯度) 與半徑（公尺），把那個彎換成圓弧。
+# 在坡上就變成一個突起。這裡把指定的彎換成圓弧：(彎心的 (經度, 緯度), 半徑, 接點)。
+# 圓弧的兩端接在彎心前後「接點」公尺處的切線上；連續彎要取短一點，不能碰到下一個彎。
+# 半徑和接點要讓中心線幾乎不動，跑的時候會印出最多移動幾公尺。註解是遊戲裡的彎號。
 ROUNDED = {
-    "at-1969": [((14.754082, 47.226228), 14.0)],   # 遊戲的 2 號彎（官方 Turn 3，Remus），上坡髮夾彎
+    "au-1953": [((144.978593, -37.853134), 12.0, 17.0)],    # 21
+    "mc-1929": [
+        ((7.429336, 43.740881), 18.0, 26.0),                # 12
+        ((7.430322, 43.741062), 14.0, 17.0),                # 13
+        ((7.425408, 43.737031), 10.0, 18.0),                # 16
+        ((7.422220, 43.733935), 10.0, 8.0),                 # 23
+    ],
+    "at-1969": [((14.754082, 47.226228), 14.0, 40.0)],      # 2（官方 Turn 3，Remus）
+    "us-2012": [
+        ((-97.624472, 30.139375), 18.0, 35.0),              # 12
+        ((-97.637686, 30.136597), 14.0, 29.0),              # 18
+        ((-97.643463, 30.134421), 18.0, 23.0),              # 24
+    ],
+    "mx-1962": [
+        ((-99.083488, 19.403962), 18.0, 38.0),              # 2
+        ((-99.086867, 19.397158), 13.0, 11.0),              # 6
+    ],
 }
-ROUND_REACH = 40.0       # 圓弧接到彎心前後這麼遠（公尺）處的切線上
 ROUND_STEP = 5.0         # 圓弧上的點距（公尺）
 
 
@@ -140,15 +157,15 @@ def curve_point(pts, i, t):
         for k in (0, 1))
 
 
-def round_corner(pts, apex, radius):
-    """把 apex 處的彎換成半徑 radius 的圓弧，兩端接在彎前彎後 ROUND_REACH 處的切線上。"""
+def round_corner(pts, apex, radius, join):
+    """把 apex 處的彎換成半徑 radius 的圓弧，兩端接在彎前彎後 join 公尺處的切線上。"""
     n = len(pts)
     fine = []  # (屬於第幾點之後, 位置)，約每 1 m 一個
     for i in range(n):
         k = max(1, round(math.dist(pts[i], pts[(i + 1) % n])))
         fine += [(i, curve_point(pts, i, j / k)) for j in range(k)]
     mid = min(range(len(fine)), key=lambda i: math.dist(fine[i][1], apex))
-    reach = int(ROUND_REACH)
+    reach = int(join)
 
     def tangent(i):
         (_, p), (_, q) = fine[i % len(fine)], fine[(i + 1) % len(fine)]
@@ -176,7 +193,7 @@ def round_corner(pts, apex, radius):
     near = [fine[i % len(fine)][1] for i in range(mid - reach, mid + reach + 1)]
     moved = max(min(math.dist(p, q) for q in near) for p in arc)
     print(f"    彎道換成半徑 {radius:.0f} m 的圓弧，中心線最多移動 {moved:.1f} m")
-    # 換掉彎前後 ROUND_REACH 內的點，其他點不動
+    # 換掉彎前後 join 公尺內的點，其他點不動
     first, last = fine[(mid - reach) % len(fine)][0], fine[(mid + reach) % len(fine)][0] + 1
     kept = [pts[(last + i) % n] for i in range((first - last) % n + 1)]
     return [a] + arc + [b] + [q for q in kept if min(math.dist(q, a), math.dist(q, b)) > ROUND_STEP]
@@ -256,8 +273,8 @@ def main(src):
         pts = project(coords)
         if tid in REVERSED:
             pts.reverse()
-        for apex, radius in ROUNDED.get(tid, []):
-            pts = round_corner(pts, project(coords, [apex])[0], radius)
+        for apex, radius, join in ROUNDED.get(tid, []):
+            pts = round_corner(pts, project(coords, [apex])[0], radius, join)
         pts = rotate_to_start(pts, project(coords, [POLES[tid]])[0])
         flat = ", ".join(f"{x:.1f}, {y:.1f}" for x, y in pts)
         props = {
