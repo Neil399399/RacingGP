@@ -1,12 +1,17 @@
 class_name HudDash
 extends Control
 ## 底部中央儀表：轉速燈條、TC 指示、驅動 / 輪胎、時速、油門 / 煞車條、檔位方塊、煞車平衡、Delta。
+## 最下面留一排給模式燈（HudModeLight），由 Hud 放上去。
 
 var car: CarController
 var timer: LapTimer
 
 const W := 940.0
-const H := 156.0
+const H := 204.0
+## 模式燈那一排：上緣的位置、左右留白與兩個燈的間距
+const MODES_TOP := 152.0
+const MODES_MARGIN := 24.0
+const MODES_GAP := 12.0
 const SEGMENTS := 24
 
 

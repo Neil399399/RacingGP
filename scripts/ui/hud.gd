@@ -41,6 +41,7 @@ var _center_time := 0.0
 var _toast_time := 0.0
 var _fps_accum := 0.0
 var _hud_visible_before_pause := true
+var _has_rivals := false
 
 
 func _ready() -> void:
@@ -70,10 +71,10 @@ func _ready() -> void:
 	_place_panel(dash, Vector2(-HudDash.W * 0.5 * PANEL_SCALE, -HudDash.H * PANEL_SCALE - MARGIN), Control.PRESET_CENTER_BOTTOM)
 
 	straight_light = HudStraightLight.new()
-	_place_panel(straight_light, Vector2(-HudStraightLight.W * 0.5 * PANEL_SCALE, _lights_top(false)), Control.PRESET_CENTER_BOTTOM)
+	_place_panel(straight_light, Vector2.ZERO, Control.PRESET_CENTER_BOTTOM)
 
 	overtake_light = HudOvertakeLight.new()
-	_place_panel(overtake_light, Vector2(straight_light.offset_left, straight_light.offset_top), Control.PRESET_CENTER_BOTTOM)
+	_place_panel(overtake_light, Vector2.ZERO, Control.PRESET_CENTER_BOTTOM)
 
 	elec = HudElecPanel.new()
 	_place_panel(elec, Vector2(-HudElecPanel.W * PANEL_SCALE - MARGIN, -HudElecPanel.H * PANEL_SCALE - MARGIN), Control.PRESET_BOTTOM_RIGHT)
@@ -111,7 +112,7 @@ func _ready() -> void:
 	warn_label = UiStyle.label("", UiStyle.mono_wide(), 18, UiStyle.TEXT)
 	warn_panel.add_child(warn_label)
 	warn_panel.visible = false
-	_place(warn_panel, Vector2(0, _lights_top(false) - 60.0), Control.PRESET_CENTER_BOTTOM)
+	_place(warn_panel, Vector2(0, -MARGIN - HudDash.H * PANEL_SCALE - 60.0), Control.PRESET_CENTER_BOTTOM)
 
 	_build_pause()
 
@@ -143,9 +144,25 @@ func _tyres_top() -> float:
 	return -MARGIN - (HudKeyHints.H + HudTyreCard.H) * PANEL_SCALE - GAP
 
 
-## 直線模式、超車模式燈的上緣：在儀表上方；駕駛艙視角再往上，不擋方向盤。
-func _lights_top(on_wheel: bool) -> float:
-	return -MARGIN - (HudDash.H + HudStraightLight.H) * PANEL_SCALE - GAP - (140.0 if on_wheel else 0.0)
+## 模式燈放在儀表最下面一排；駕駛艙視角收起儀表時浮在方向盤上方。
+## 有對手才拿得到超車模式，沒有對手時只有直線模式燈，佔滿整排。
+func _place_mode_lights(on_wheel: bool) -> void:
+	var top := -MARGIN + (HudDash.MODES_TOP - HudDash.H) * PANEL_SCALE
+	if on_wheel:
+		top = -MARGIN - HudDash.H * PANEL_SCALE - 140.0
+	var step := (HudModeLight.W + HudDash.MODES_GAP) * 0.5 if _has_rivals else 0.0
+	var full := HudDash.W - HudDash.MODES_MARGIN * 2.0
+	_place_mode_light(straight_light, step, top, HudModeLight.W if _has_rivals or on_wheel else full, not on_wheel)
+	_place_mode_light(overtake_light, -step, top, HudModeLight.W, not on_wheel and _has_rivals)
+
+
+## center：離畫面中線多遠（儀表自己的尺寸，縮小前）。
+func _place_mode_light(light: HudModeLight, center: float, top: float, width: float, docked: bool) -> void:
+	light.docked = docked
+	light.offset_left = (center - width * 0.5) * PANEL_SCALE
+	light.offset_right = light.offset_left + width
+	light.offset_top = top
+	light.offset_bottom = top + HudModeLight.H
 
 
 func _pill_style(radius: int, color := UiStyle.PANEL) -> StyleBoxFlat:
@@ -191,15 +208,7 @@ func bind_race(director: RaceDirector) -> void:
 	map_card.director = director
 	if director.entries.size() > 1:
 		standings.setup(director)
-		# 有對手才拿得到超車模式：兩個燈左右並排，沒有對手時直線模式燈在正中間
-		_center_at(overtake_light, -(HudStraightLight.W * PANEL_SCALE + GAP) * 0.5)
-		_center_at(straight_light, (HudStraightLight.W * PANEL_SCALE + GAP) * 0.5)
-
-
-## 把底部中央的面板水平移到離畫面中線 x 的位置。
-func _center_at(c: Control, x: float) -> void:
-	c.offset_left = x - c.custom_minimum_size.x * 0.5 * PANEL_SCALE
-	c.offset_right = c.offset_left + c.custom_minimum_size.x
+		_has_rivals = true
 
 
 ## 完賽：收起駕駛介面，顯示成績表。
@@ -295,11 +304,8 @@ func _process(delta: float) -> void:
 	# 駕駛艙視角：檔位與車速改由方向盤螢幕顯示，收起底部儀表；警告往上移，不擋方向盤
 	var on_wheel := wheel_screen != null and camera.mode == RaceCamera.Mode.COCKPIT
 	dash.visible = not on_wheel
-	straight_light.offset_top = _lights_top(on_wheel)
-	straight_light.offset_bottom = straight_light.offset_top + HudStraightLight.H
-	overtake_light.offset_top = straight_light.offset_top
-	overtake_light.offset_bottom = straight_light.offset_bottom
-	warn_panel.offset_bottom = straight_light.offset_top - GAP
+	_place_mode_lights(on_wheel)
+	warn_panel.offset_bottom = (straight_light if on_wheel else dash).offset_top - GAP
 	warn_panel.offset_top = warn_panel.offset_bottom - warn_panel.get_combined_minimum_size().y
 
 	var off := car.wheels_off_track >= 2

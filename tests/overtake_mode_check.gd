@@ -141,7 +141,7 @@ class _Holding extends HeldPedals:
 		command.overtake = held
 
 
-## 比賽場景：按鍵傳到車子，燈只在取得時出現，有對手時不和直線模式燈重疊。
+## 比賽場景：按鍵傳到車子，燈在取得時亮起，和直線模式燈並排在儀表裡。
 func _check_race() -> void:
 	GameState.selected_track = load("res://resources/tracks/it-1922.tres")
 	var s := RaceSettings.new()
@@ -151,13 +151,15 @@ func _check_race() -> void:
 	add_child(race)
 	await frames(2)
 	race.car.controls_enabled = true
-	expect(not race.hud.overtake_light.visible, "the light is off without overtake mode")
+	expect(not race.hud.overtake_light.has_news(), "the light is off without overtake mode")
 	race.car.overtake.grant()
 	await frames(2)
-	expect(race.hud.overtake_light.visible, "the light shows once it is granted")
+	expect(race.hud.overtake_light.visible and race.hud.overtake_light.has_news(), "the light shows once it is granted")
 	expect(race.hud.overtake_light.text() == I18n.t("OVERTAKE READY"), "it says ready before the activation point")
 	race.car.overtake.enable()
 	expect(not race.hud.overtake_light.get_global_rect().intersects(race.hud.straight_light.get_global_rect()), "it does not cover the straight mode light")
+	for light: HudModeLight in [race.hud.overtake_light, race.hud.straight_light]:
+		expect(race.hud.dash.get_global_rect().encloses(light.get_global_rect()), "%s sits inside the dash" % light.get_script().get_global_name())
 	var command := DriveCommand.new()
 	Input.action_press(&"overtake")
 	race.player_driver.drive(command, 0.01, 300.0, race.car.setup)
