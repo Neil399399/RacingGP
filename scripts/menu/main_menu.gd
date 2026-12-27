@@ -19,6 +19,7 @@ const ITEMS := [
 var background: MenuBackground
 var buttons: Array[Button] = []
 var hint: Label
+var play_time: Label
 
 
 func _ready() -> void:
@@ -41,6 +42,8 @@ func _ready() -> void:
 	margin.add_child(box)
 
 	box.add_child(UiStyle.label("RACING GP", UiStyle.display(), 120))
+	play_time = UiStyle.label("", UiStyle.mono_wide(), 20)
+	box.add_child(play_time)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 24)
 	box.add_child(gap)
@@ -110,6 +113,7 @@ func _on_pressed(id: StringName) -> void:
 
 
 func _process(_delta: float) -> void:
+	play_time.text = "%s  %s" % [I18n.t("PLAY TIME"), PlayTime.text()]
 	# 控制器設定關掉後焦點會不見，重新抓回來
 	if get_viewport().gui_get_focus_owner() == null and not InputSetup.is_controller_setup_open():
 		buttons[0].grab_focus()

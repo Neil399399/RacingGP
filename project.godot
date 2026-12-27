@@ -25,6 +25,7 @@ I18n="*res://scripts/autoload/i18n.gd"
 LapRecords="*res://scripts/autoload/lap_records.gd"
 MenuMusic="*res://scripts/autoload/menu_music.gd"
 Volume="*res://scripts/autoload/volume.gd"
+PlayTime="*res://scripts/autoload/play_time.gd"
 
 [display]
 
