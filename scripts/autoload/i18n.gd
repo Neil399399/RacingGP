@@ -14,6 +14,9 @@ const ZH := {
 	# Home menu
 	"START RACE": "開始比賽",
 	"QUIT GAME": "離開遊戲",
+	"PLAY TIME": "遊玩時數",
+	"%d min": "%d 分",
+	"%d h %d min": "%d 小時 %d 分",
 	"SPLIT SCREEN (TEST)": "分割畫面（試驗版）",
 	# Split screen
 	"PLAYERS": "玩家入座",

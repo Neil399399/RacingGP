@@ -349,6 +349,10 @@ fastest of those is the circuit's track record.
 - Track limits: a lap is invalid as soon as all four wheels are off the road and the kerbs at the same time. Driving on a kerb, or with only some of the wheels off, is fine.
 - Invalid laps (track limits, car reset) are never saved. Delete the file to clear all records.
 
+## Play time
+
+The home menu shows your total play time. It counts while the game is open and its window is in front, including menus and pauses, on this device only. It is saved in `user://play_time.cfg` every minute and when you leave the game.
+
 ## Driving HUD
 
 - Timing card (top left): current lap time, S1/S2/S3 (purple = personal best, blue = faster than the previous lap), best and last lap, saved PB for this setup and the track record.
@@ -375,6 +379,7 @@ scripts/
              game_state.gd    selected circuit and drivetrain across scenes
              i18n.gd          English / Traditional Chinese strings and language switching
              volume.gd        game volume (Master bus), saved
+             play_time.gd     total time played, saved
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
              menu_music.gd    music from the home menu until the race starts (built-in or player-supplied)
   career/    career.gd        a championship season: calendar, rivals, results, points, saving
@@ -506,6 +511,7 @@ godot --headless res://tests/gamepad_bindings_check.tscn   # remapping: assign, 
 godot --headless res://tests/input_settings_check.tscn   # rumble strength and steering deadzone: saving, restart, defaults, bad values
 godot --headless res://tests/cockpit_view_check.tscn   # steering wheel split out and turning the right way, eye point, camera cycle
 godot --headless res://tests/volume_check.tscn   # volume: keys, gamepad, dragging, mute, saving
+godot --headless res://tests/play_time_check.tscn   # play time: counting, background, saving, home menu
 godot --headless res://tests/graphics_check.tscn   # quality levels: switch, save, automatic step-down
 godot --headless res://tests/steer_assembly_check.tscn   # front wheel assemblies steer, wheels roll without wobble
 ```
