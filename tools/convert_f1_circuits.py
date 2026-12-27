@@ -86,6 +86,31 @@ START_REVISION = 1
 # 行駛方向改過的賽道，圈速紀錄另外存（見 TrackDefinition.record_id）
 RECORD_IDS = {"sg-2008": "sg-2008-anticlockwise"}
 
+# 原始資料在急彎只有寥寥幾點，連成曲線後彎心可能折得比真實的彎急很多：路面內側會擠在一起甚至翻摺，
+# 在坡上就變成一個突起。這裡把指定的彎換成圓弧：(彎心的 (經度, 緯度), 半徑, 接點)。
+# 圓弧的兩端接在彎心前後「接點」公尺處的切線上；連續彎要取短一點，不能碰到下一個彎。
+# 半徑和接點要讓中心線幾乎不動，跑的時候會印出最多移動幾公尺。註解是遊戲裡的彎號。
+ROUNDED = {
+    "au-1953": [((144.978593, -37.853134), 12.0, 17.0)],    # 21
+    "mc-1929": [
+        ((7.429336, 43.740881), 18.0, 26.0),                # 12
+        ((7.430322, 43.741062), 14.0, 17.0),                # 13
+        ((7.425408, 43.737031), 10.0, 18.0),                # 16
+        ((7.422220, 43.733935), 10.0, 8.0),                 # 23
+    ],
+    "at-1969": [((14.754082, 47.226228), 14.0, 40.0)],      # 2（官方 Turn 3，Remus）
+    "us-2012": [
+        ((-97.624472, 30.139375), 18.0, 35.0),              # 12
+        ((-97.637686, 30.136597), 14.0, 29.0),              # 18
+        ((-97.643463, 30.134421), 18.0, 23.0),              # 24
+    ],
+    "mx-1962": [
+        ((-99.083488, 19.403962), 18.0, 38.0),              # 2
+        ((-99.086867, 19.397158), 13.0, 11.0),              # 6
+    ],
+}
+ROUND_STEP = 5.0         # 圓弧上的點距（公尺）
+
 
 def project(coords, points=None):
     """以 coords 的中心為原點，把經緯度換成公尺；points 不給就換算 coords 本身。"""
@@ -130,6 +155,48 @@ def curve_point(pts, i, t):
     return tuple(
         u ** 3 * a[k] + 3 * u * u * t * (a[k] + ta[k] * h) + 3 * u * t * t * (b[k] - tb[k] * h) + t ** 3 * b[k]
         for k in (0, 1))
+
+
+def round_corner(pts, apex, radius, join):
+    """把 apex 處的彎換成半徑 radius 的圓弧，兩端接在彎前彎後 join 公尺處的切線上。"""
+    n = len(pts)
+    fine = []  # (屬於第幾點之後, 位置)，約每 1 m 一個
+    for i in range(n):
+        k = max(1, round(math.dist(pts[i], pts[(i + 1) % n])))
+        fine += [(i, curve_point(pts, i, j / k)) for j in range(k)]
+    mid = min(range(len(fine)), key=lambda i: math.dist(fine[i][1], apex))
+    reach = int(join)
+
+    def tangent(i):
+        (_, p), (_, q) = fine[i % len(fine)], fine[(i + 1) % len(fine)]
+        d = math.dist(p, q)
+        return p, ((q[0] - p[0]) / d, (q[1] - p[1]) / d)
+
+    a, u = tangent(mid - reach)
+    b, v = tangent(mid + reach)
+    # 兩條切線的交點，以及從交點退回圓弧兩端的距離
+    cross = u[0] * v[1] - u[1] * v[0]
+    turn = math.atan2(cross, u[0] * v[0] + u[1] * v[1])
+    along = ((b[0] - a[0]) * v[1] - (b[1] - a[1]) * v[0]) / cross
+    corner = (a[0] + u[0] * along, a[1] + u[1] * along)
+    back = radius * math.tan(abs(turn) / 2.0)
+    if not 0.0 < back < min(along, math.dist(corner, b)):
+        raise ValueError(f"{apex} 的彎放不下半徑 {radius} m 的圓弧")
+    start = (corner[0] - u[0] * back, corner[1] - u[1] * back)
+    side = math.copysign(1.0, turn)
+    steps = max(2, round(abs(turn) * radius / ROUND_STEP))
+    arc = []
+    for k in range(steps + 1):
+        t = abs(turn) * k / steps
+        ahead, inward = math.sin(t) * radius, (1.0 - math.cos(t)) * radius * side
+        arc.append((start[0] + u[0] * ahead - u[1] * inward, start[1] + u[1] * ahead + u[0] * inward))
+    near = [fine[i % len(fine)][1] for i in range(mid - reach, mid + reach + 1)]
+    moved = max(min(math.dist(p, q) for q in near) for p in arc)
+    print(f"    彎道換成半徑 {radius:.0f} m 的圓弧，中心線最多移動 {moved:.1f} m")
+    # 換掉彎前後 join 公尺內的點，其他點不動
+    first, last = fine[(mid - reach) % len(fine)][0], fine[(mid + reach) % len(fine)][0] + 1
+    kept = [pts[(last + i) % n] for i in range((first - last) % n + 1)]
+    return [a] + arc + [b] + [q for q in kept if min(math.dist(q, a), math.dist(q, b)) > ROUND_STEP]
 
 
 def rotate_to_start(pts, pole):
@@ -206,6 +273,8 @@ def main(src):
         pts = project(coords)
         if tid in REVERSED:
             pts.reverse()
+        for apex, radius, join in ROUNDED.get(tid, []):
+            pts = round_corner(pts, project(coords, [apex])[0], radius, join)
         pts = rotate_to_start(pts, project(coords, [POLES[tid]])[0])
         flat = ", ".join(f"{x:.1f}, {y:.1f}" for x, y in pts)
         props = {
