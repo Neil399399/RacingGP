@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EngineVoice" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/engine_voice.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+folder = "tr5"
+revs = 0.8
+turbo_pitch_low = 0.42
+turbo_pitch_high = 0.92
+turbo_db = 2.0
+turbo_spool = 0.62
+upshift_pitch = 1.02
+downshift_pitch = 1.0
+shift_db = -1.0
+pops = 5.0
