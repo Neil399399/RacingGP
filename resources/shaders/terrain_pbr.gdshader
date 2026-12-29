@@ -30,9 +30,8 @@ uniform float roughness_scale : hint_range(0.0, 2.0) = 1.0;
 uniform float roughness_offset : hint_range(-1.0, 1.0) = 0.0;
 uniform float specular_amount : hint_range(0.0, 1.0) = 0.5;
 
-// 草地的自然變化（枯黃、深淺，0 = 關）與潮溼程度（0 = 乾）
+// 草地的自然變化：枯黃、深淺（0 = 關）
 uniform float natural : hint_range(0.0, 1.0) = 0.0;
-uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -47,11 +46,10 @@ void fragment() {
 			tile_size, detail_scale, detail_angle, variation_size, macro_strength, macro_tint.rgb, normal_strength);
 	vec3 alb = s.albedo * tint.rgb;
 	if (natural > 0.0) {
-		alb = surf_natural(alb, variation_tex, world_pos.xz, natural);
+		alb = surf_natural(alb, variation_tex, world_pos.xz, s.macro, natural);
 	}
-	float rough = s.rough * roughness_scale + roughness_offset;
-	ALBEDO = alb * mix(1.0, 0.85, wetness);
-	ROUGHNESS = clamp(mix(rough, 0.55, wetness), 0.04, 1.0);
+	ALBEDO = alb;
+	ROUGHNESS = clamp(s.rough * roughness_scale + roughness_offset, 0.04, 1.0);
 	SPECULAR = specular_amount;
 	NORMAL = normalize((VIEW_MATRIX * vec4(surf_normal(s.n, world_nrm), 0.0)).xyz);
 }

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Build the trackside textures in assets/textures/trackside/ (needs Pillow and NumPy).
 
-    python3 tools/make_trackside_textures.py LEAFSET009_DIR BARK012_DIR
+    python3 tools/make_trackside_textures.py BARK012_DIR
 
-The two folders are the unzipped 1K-JPG downloads of these ambientCG assets (CC0):
-    https://ambientcg.com/view?id=LeafSet009
+The folder is the unzipped 1K-JPG download of this ambientCG asset (CC0):
     https://ambientcg.com/view?id=Bark012
 
 - foliage.png    2x2 cells: leaf cluster, darker leaf cluster, conifer branch, palm frond
@@ -49,40 +48,53 @@ def premult_blur(img: Image.Image, r: int) -> Image.Image:
     return Image.fromarray(np.dstack([rgb, np.where(b[..., 3] > 2, 255, 0)]).astype(np.uint8), "RGBA")
 
 
-def load_leaves(folder: Path) -> list[Image.Image]:
-    col = Image.open(next(folder.glob("*_Color.jpg"))).convert("RGB")
-    op = Image.open(next(folder.glob("*_Opacity.jpg"))).convert("L")
-    col.putalpha(op)
-    w, h = col.size
-    leaves = []
-    for j in range(2):
-        for i in range(3):
-            c = col.crop((i * w // 3, j * h // 2, (i + 1) * w // 3, (j + 1) * h // 2))
-            leaves.append(c.crop(c.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()))
-    return leaves
-
-
-def leaf_cluster(leaves, rng, count, tint) -> Image.Image:
-    out = Image.new("RGBA", (CELL, CELL))
+def leaf_cluster(seed, tone) -> Image.Image:
+    """Twigs with narrow leaves that leave gaps between them. Leaves drawn later lie on top and are brighter."""
+    rng = np.random.default_rng(seed)
+    s = 2
+    size = CELL * s
+    c = size / 2
+    tone = np.array(tone)
+    out = Image.new("RGBA", (size, size))
     d = ImageDraw.Draw(out)
-    c = CELL / 2
-    for k in range(9):
-        a = k * math.tau / 9 + rng.uniform(-0.2, 0.2)
-        d.line([(c, c), (c + math.cos(a) * c * 0.75, c + math.sin(a) * c * 0.75)], fill=(70, 54, 34, 255), width=4)
-    for k in range(count):
-        t = k / count  # later leaves lie on top and are brighter
-        r = c * 0.9 * math.sqrt(rng.random())
-        a = rng.random() * math.tau
-        leaf = rng.choice(leaves)
-        s = rng.uniform(32, 48) / leaf.height
-        leaf = leaf.resize((max(1, int(leaf.width * s)), max(1, int(leaf.height * s))), Image.LANCZOS)
-        g = (0.5 + 0.5 * t) * rng.uniform(0.85, 1.12)
-        px = np.asarray(leaf, np.float32).copy()
-        px[..., :3] = np.clip(px[..., :3] * g * np.array(tint), 0, 255)
-        leaf = Image.fromarray(px.astype(np.uint8), "RGBA").rotate(-math.degrees(a) - 90 + rng.uniform(-50, 50), expand=True, resample=Image.BICUBIC)
-        out.alpha_composite(leaf, (int(np.clip(c + math.cos(a) * r - leaf.width / 2, 0, CELL - leaf.width)),
-                                   int(np.clip(c + math.sin(a) * r - leaf.height / 2, 0, CELL - leaf.height))))
-    return out
+    direction = lambda h: np.array([math.cos(h), math.sin(h)])
+    twigs = []
+    for k in range(17):
+        heading = k * 2.39996 + rng.uniform(-0.3, 0.3)
+        length = size * rng.uniform(0.30, 0.47)
+        p = np.array([c, c])
+        h = heading
+        for step in range(9):
+            q = p + direction(h) * length / 9
+            twigs.append((p, q, h))
+            if step > 1 and rng.random() < 0.75:
+                h2 = h + rng.choice([-1, 1]) * rng.uniform(0.5, 1.0)
+                e = q + direction(h2) * length * rng.uniform(0.12, 0.3)
+                m = (q + e) / 2
+                twigs += [(q, m, h2), (m, e, h2)]
+            p = q
+            h += rng.uniform(-0.25, 0.25)
+    leaves = []
+    for p, q, h in twigs:
+        d.line([*p, *q], fill=(62, 50, 38, 255), width=3)
+        for _ in range(9):
+            t = rng.random()
+            leaves.append((rng.random(), p + (q - p) * t, h + rng.choice([-1, 1]) * rng.uniform(0.3, 1.3)))
+    leaves.sort(key=lambda leaf: leaf[0])
+    for z, p, h in leaves:
+        length = rng.uniform(15, 25) * s
+        w = length * rng.uniform(0.17, 0.26)
+        u = direction(h)
+        v = np.array([-u[1], u[0]])
+        tip = p + u * length
+        if (np.abs(tip - c) > c - 6).any():
+            continue
+        col = tone * ((0.42 + 0.62 * z) * rng.uniform(0.85, 1.12)) + np.array([14, 5, -3]) * rng.uniform(0, 1)
+        outline = [p, p + u * length * 0.3 + v * w, p + u * length * 0.65 + v * w * 0.8, tip,
+                   p + u * length * 0.65 - v * w * 0.8, p + u * length * 0.3 - v * w]
+        d.polygon([tuple(x) for x in outline], fill=(*np.clip(col, 0, 255).astype(int), 255))
+        d.line([tuple(p), tuple(tip)], fill=(*np.clip(col * 1.18, 0, 255).astype(int), 255), width=s)
+    return out.resize((CELL, CELL), Image.LANCZOS)
 
 
 def conifer_branch(rng) -> Image.Image:
@@ -206,12 +218,11 @@ def chainlink() -> Image.Image:
 
 
 def main() -> None:
-    leaf_dir, bark_dir = Path(sys.argv[1]), Path(sys.argv[2])
+    bark_dir = Path(sys.argv[1])
     OUT.mkdir(parents=True, exist_ok=True)
     rng = random.Random(7)
-    leaves = load_leaves(leaf_dir)
     foliage = Image.new("RGBA", (CELL * 2, CELL * 2))
-    cells = [leaf_cluster(leaves, rng, 560, (0.86, 1.0, 0.8)), leaf_cluster(leaves, rng, 560, (0.6, 0.84, 0.62)),
+    cells = [leaf_cluster(3, (104, 122, 58)), leaf_cluster(8, (74, 98, 50)),
              conifer_branch(rng), palm_frond(rng)]
     for i, c in enumerate(cells):
         foliage.paste(bleed(c), ((i % 2) * CELL, (i // 2) * CELL))

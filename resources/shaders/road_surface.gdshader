@@ -34,10 +34,8 @@ uniform float line_inset = 0.12;
 uniform float rubber_strength : hint_range(0.0, 1.0) = 0.75;
 // 左右輪距的一半
 uniform float wheel_offset = 0.8;
-// 舊化：分幅鋪設的色差、補過的路面、骨材磨白（0 = 關）
+// 舊化：分幅鋪設的色差、油漬與水漬、骨材磨白（0 = 關）
 uniform float aged : hint_range(0.0, 1.0) = 0.0;
-// 路面的潮溼程度（0 = 乾）
-uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -71,13 +69,12 @@ void fragment() {
 		float lane = floor((lat + half_width) / (half_width * 0.667) + (s.macro - 0.5) * 0.06);
 		float batch = fract(sin(dot(vec2(lane, floor(dist / 90.0 + lane * 0.37)), vec2(12.9898, 78.233))) * 43758.5453);
 		alb *= 1.0 + (batch - 0.5) * 0.30 * aged;
-		// 磨白的骨材：路面偏中性灰、亮部更亮
-		float grey = dot(alb, vec3(0.333));
-		alb = mix(alb, vec3(grey) * vec3(1.0, 1.0, 1.02) * 1.12, 0.75 * aged);
-		// 油漬 / 水漬的中尺度斑駁
-		float stain = texture(variation_tex, world_pos.xz / 11.0).r;
-		alb *= 1.0 + (stain - 0.5) * 0.5 * aged;
-		rough += (stain - 0.5) * 0.25 * aged;
+		// 磨白的骨材：偏中性灰、稍亮
+		alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(1.12, 1.12, 1.14), 0.75 * aged);
+		// 油漬 / 水漬的斑駁
+		float stain = texture(variation_tex, world_pos.xz / 11.0).r - 0.5;
+		alb *= 1.0 + stain * 0.5 * aged;
+		rough += stain * 0.12 * aged;
 	}
 
 	// 沿行駛方向拉長的雜訊 → 一條條的胎痕
@@ -106,12 +103,6 @@ void fragment() {
 	alb = mix(alb, vec3(0.74, 0.74, 0.71), edge);
 	rough = mix(rough, 0.6, edge);
 
-	if (wetness > 0.0) {
-		// 積水：路邊低處、輪胎壓出的溝；賽車線上的水被輪胎帶走，比較乾
-		float low = texture(variation_tex, vec2(lat * 0.045, dist * 0.011) + 0.21).r * 0.65 + s.macro * 0.35;
-		float pool = smoothstep(0.42, 0.60, low + smoothstep(half_width * 0.4, half_width, abs(lat)) * 0.12 - groove * 0.07);
-		surf_wet(alb, rough, s.n, wetness, pool, 0.55);
-	}
 	ALBEDO = alb;
 	ROUGHNESS = clamp(rough, 0.04, 1.0);
 	SPECULAR = specular_amount;

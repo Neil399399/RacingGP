@@ -21,3 +21,4 @@ shader_parameter/variation_size = 120.0
 shader_parameter/detail_scale = 0.29
 shader_parameter/normal_strength = 0.8
 shader_parameter/specular_amount = 0.12
+shader_parameter/natural = 1.0
