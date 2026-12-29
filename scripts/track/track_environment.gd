@@ -26,6 +26,7 @@ const AD_PITCH := 8.0        ## 牆上一塊廣告牌的長度（護牆每段 2 
 const FLOODLIGHT_GROUP := &"floodlights"
 const TREE_CHUNK := 200.0
 const TREE_LOD := 230.0      ## 超過這個距離的樹換成低面數團塊
+const TREE_VARIANTS := 2
 const PAINTED_MAT_PATH := "res://resources/materials/vertex_color.tres"
 ## 各風格的地面 PBR 材質（Poly Haven / ambientCG，CC0）
 const GROUND_MATS := {
@@ -80,6 +81,7 @@ func build(p_track: Track, p_def: TrackDefinition) -> void:
 	match def.style:
 		TrackDefinition.Style.PARK:
 			_build_trees(false, int(geo.length / 1.1))
+			GrassVerge.new().build(self, load(GROUND_MATS[def.style]))
 		TrackDefinition.Style.DESERT:
 			_build_trees(true, int(geo.length / 20.0))
 		TrackDefinition.Style.CITY:
@@ -190,6 +192,20 @@ func ground_height(p: Vector2) -> float:
 	var a := lerpf(_hm[k], _hm[k + 1], fx)
 	var b := lerpf(_hm[k + _hm_w], _hm[k + _hm_w + 1], fx)
 	return lerpf(a, b, fz)
+
+
+func terrain_surface_height(p: Vector2) -> float:
+	var gx := clampf((p.x - _hm_origin.x) / TERRAIN_STEP, 0.0, _hm_w - 1.001)
+	var gz := clampf((p.y - _hm_origin.y) / TERRAIN_STEP, 0.0, _hm_d - 1.001)
+	var k := int(gz) * _hm_w + int(gx)
+	var fx := gx - int(gx)
+	var fz := gz - int(gz)
+	var b := _hm[k + 1]
+	var c := _hm[k + _hm_w]
+	if fx + fz <= 1.0:
+		return _hm[k] + (b - _hm[k]) * fx + (c - _hm[k]) * fz
+	var d := _hm[k + _hm_w + 1]
+	return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
 
 
 ## 地形高度網格：
@@ -1139,12 +1155,19 @@ func _build_trees(palm: bool, count: int) -> void:
 		kinds[kind].append(_plant(pos, rng.randf_range(1.0, 1.75)))
 		placed += 1
 	for kind: TracksideKit.Plant in kinds:
-		var near := TracksideKit.tree_mesh(kind, bark, leaves, def.env_seed + kind)
+		var spots: Array[Transform3D] = kinds[kind]
 		if palm:
-			_multimesh_chunks("Palms", near, kinds[kind], [], true)
+			_multimesh_chunks("Palms", TracksideKit.tree_mesh(kind, bark, leaves, def.env_seed + kind), spots, [], true)
 			continue
-		_multimesh_chunks("Trees%d" % kind, near, kinds[kind], [], true, TREE_CHUNK, 0.0, TREE_LOD)
-		_multimesh_chunks("TreesFar%d" % kind, TracksideKit.tree_far_mesh(kind, core, leaves, def.env_seed + kind), kinds[kind], [], false, TREE_CHUNK, TREE_LOD, 0.0)
+		for v in TREE_VARIANTS:
+			var share: Array[Transform3D] = []
+			for i in range(v, spots.size(), TREE_VARIANTS):
+				share.append(spots[i])
+			var shape_seed := def.env_seed + kind + v * 100
+			_multimesh_chunks("Trees%d_%d" % [kind, v], TracksideKit.tree_mesh(kind, bark, leaves, shape_seed), share, [], false, TREE_CHUNK, 0.0, TREE_LOD)
+			var far := TracksideKit.tree_far_mesh(kind, core, leaves, shape_seed)
+			_multimesh_chunks("TreesFar%d_%d" % [kind, v], far, share, [], false, TREE_CHUNK, TREE_LOD, 0.0)
+			_multimesh_chunks("TreesShadow%d_%d" % [kind, v], far, share, [], true, TREE_CHUNK, 0.0, TREE_LOD, true)
 	# 護牆外的灌木
 	var shrubs: Array[Transform3D] = []
 	for k in int(geo.length / (18.0 if palm else 6.0)):
@@ -1298,7 +1321,7 @@ func _add_floodlight(from: Vector3, target: Vector3) -> void:
 
 # ---------------------------------------------------------------- 網格工具
 
-func _multimesh_chunks(prefix: String, mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], shadows: bool, chunk := CHUNK, range_begin := 0.0, range_end := 0.0) -> void:
+func _multimesh_chunks(prefix: String, mesh: Mesh, xforms: Array[Transform3D], colors: Array[Color], shadows: bool, chunk := CHUNK, range_begin := 0.0, range_end := 0.0, shadow_only := false) -> void:
 	var buckets := {}
 	for i in xforms.size():
 		var o := xforms[i].origin
@@ -1323,4 +1346,6 @@ func _multimesh_chunks(prefix: String, mesh: Mesh, xforms: Array[Transform3D], c
 		mmi.visibility_range_begin = range_begin
 		mmi.visibility_range_end = range_end
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if shadow_only:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		add_child(mmi)

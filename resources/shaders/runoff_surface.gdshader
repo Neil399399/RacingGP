@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
 #include "res://resources/shaders/surface_common.gdshaderinc"
+#include "res://resources/shaders/runoff_edge.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -57,8 +58,7 @@ void fragment() {
 	float rough = s.rough * roughness_scale + roughness_offset;
 	float spec = specular_amount;
 	if (blend_start > 0.0) {
-		float ragged = texture(variation_tex, world_pos.xz / 7.0).r - 0.5 + (texture(variation_tex, world_pos.xz / 1.3).r - 0.5) * 0.5;
-		float k = smoothstep(-0.12, 0.12, (UV.x - blend_start) * 0.35 + ragged);
+		float k = ground_share(texture(variation_tex, world_pos.xz / EDGE_NOISE_COARSE).r, texture(variation_tex, world_pos.xz / EDGE_NOISE_FINE).r, UV.x, blend_start);
 		if (k > 0.001) {
 			Surf g = surf_sample(ground_albedo_tex, ground_normal_tex, ground_roughness_tex, variation_tex, world_pos.xz,
 					ground_tile_size, ground_detail_scale, detail_angle, ground_variation_size, ground_macro_strength,
