@@ -11,6 +11,7 @@ All textures and skies in `assets/textures/` and `assets/sky/` are licensed **CC
 | `textures/grass/` | Grass 004 | https://ambientcg.com/view?id=Grass004 | CC0 |
 | `sky/kloofendal_48d_partly_cloudy_puresky_4k.hdr` | Kloofendal 48d Partly Cloudy (Pure Sky) | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 |
 | `sky/qwantani_night_puresky_2k.hdr` | Qwantani Night (Pure Sky) | https://polyhaven.com/a/qwantani_night_puresky | CC0 |
+| `sky/overcast_soil_puresky_2k.hdr` (sample only) | Overcast Soil (Pure Sky) | https://polyhaven.com/a/overcast_soil_puresky | CC0 |
 | `textures/trackside/foliage.png` (leaf clusters) | Leaf Set 009 | https://ambientcg.com/view?id=LeafSet009 | CC0 |
 | `textures/trackside/bark.jpg` | Bark 012 | https://ambientcg.com/view?id=Bark012 | CC0 |
 

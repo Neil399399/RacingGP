@@ -16,6 +16,8 @@ uniform float normal_strength : hint_range(0.0, 2.0) = 0.6;
 uniform float paint_roughness : hint_range(0.0, 1.0) = 0.55;
 uniform float roughness_detail : hint_range(0.0, 1.0) = 0.5;
 
+uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+
 varying vec3 world_pos;
 varying vec3 world_nrm;
 
@@ -59,9 +61,9 @@ void fragment() {
 		nw += vec3(t.x, -t.y, 0.0) * w.z;
 	}
 	float d = mix(1.0, clamp(lum / detail_mean, 0.4, 1.6), detail_strength);
-	ALBEDO = COLOR.rgb * d;
+	ALBEDO = COLOR.rgb * d * mix(1.0, 0.75, wetness);
 	SPECULAR = 0.35;
-	ROUGHNESS = mix(paint_roughness, rough, roughness_detail);
+	ROUGHNESS = mix(mix(paint_roughness, rough, roughness_detail), 0.16, wetness * 0.85);
 	// 擾動量只保留與表面垂直的分量，加回幾何法線
 	nw -= N * dot(nw, N);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(N + nw), 0.0)).xyz);

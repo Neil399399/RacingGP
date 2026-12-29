@@ -53,3 +53,26 @@ vec3 surf_normal(vec3 nt, vec3 geo) {
 	vec3 B = normalize(vec3(0.0, 0.0, 1.0) - N * N.z);
 	return normalize(T * nt.x + N * nt.y + B * nt.z);
 }
+
+// 溼的表面：水膜讓顏色變深、變光滑，凹處積水成鏡面。pool = 積水程度 0~1。
+void surf_wet(inout vec3 albedo, inout float rough, inout vec3 n, float wetness, float pool, float absorb) {
+	float p = pool * wetness;
+	albedo *= mix(1.0, mix(absorb, absorb * 0.75, pool), wetness);
+	rough = mix(rough, mix(0.2, 0.04, pool), wetness);
+	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), wetness * mix(0.45, 0.97, p)));
+}
+
+// 草地的自然變化：枯黃、踩禿、深淺不一的草，三種尺度疊在一起，並降低整體飽和度。
+vec3 surf_natural(vec3 albedo, sampler2D variation_t, vec2 pos, float amount) {
+	float big = texture(variation_t, pos / 170.0 + 0.13).r;
+	float mid = texture(variation_t, pos / 31.0 + 0.47).r;
+	float small = texture(variation_t, pos / 4.7).r;
+	float l = dot(albedo, vec3(0.3, 0.6, 0.1));
+	vec3 a = mix(vec3(l), albedo, 0.8);
+	float dry = smoothstep(0.42, 0.72, big * 0.45 + mid * 0.35 + small * 0.2 + 0.03);
+	a = mix(a, l * vec3(1.42, 1.26, 0.62), dry * 0.5);
+	float lush = smoothstep(0.5, 0.75, mid * 0.5 + (1.0 - big) * 0.5);
+	a *= mix(1.12, 0.82, lush);
+	a *= 0.8 + small * 0.4;
+	return mix(albedo, a, amount);
+}

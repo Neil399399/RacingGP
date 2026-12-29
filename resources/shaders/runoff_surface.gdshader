@@ -42,6 +42,10 @@ uniform float ground_specular = 0.5;
 // 從路邊算起多遠開始變成地面；0 = 不混合（街道賽）
 uniform float blend_start = 0.0;
 
+// 潮溼程度（0 = 乾）、地面的自然變化（見 terrain_pbr.gdshader）
+uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float ground_natural : hint_range(0.0, 1.0) = 0.0;
+
 varying vec3 world_pos;
 varying vec3 world_nrm;
 
@@ -56,6 +60,7 @@ void fragment() {
 	vec3 alb = s.albedo * tint.rgb;
 	float rough = s.rough * roughness_scale + roughness_offset;
 	float spec = specular_amount;
+	float grassy = 0.0;
 	if (blend_start > 0.0) {
 		float ragged = texture(variation_tex, world_pos.xz / 7.0).r - 0.5 + (texture(variation_tex, world_pos.xz / 1.3).r - 0.5) * 0.5;
 		float k = smoothstep(-0.12, 0.12, (UV.x - blend_start) * 0.35 + ragged);
@@ -63,11 +68,26 @@ void fragment() {
 			Surf g = surf_sample(ground_albedo_tex, ground_normal_tex, ground_roughness_tex, variation_tex, world_pos.xz,
 					ground_tile_size, ground_detail_scale, detail_angle, ground_variation_size, ground_macro_strength,
 					ground_macro_tint.rgb, ground_normal_strength);
-			alb = mix(alb, g.albedo * ground_tint.rgb, k);
+			vec3 ga = g.albedo * ground_tint.rgb;
+			if (ground_natural > 0.0) {
+				ga = surf_natural(ga, variation_tex, world_pos.xz, ground_natural);
+			}
+			grassy = k;
+			alb = mix(alb, ga, k);
 			rough = mix(rough, g.rough, k);
 			s.n = normalize(mix(s.n, g.n, k));
 			spec = mix(spec, ground_specular, k);
 		}
+	}
+	if (wetness > 0.0) {
+		float pool = smoothstep(0.52, 0.68, texture(variation_tex, world_pos.xz / 23.0).r) * (1.0 - grassy);
+		vec3 wa = alb;
+		float wr = rough;
+		vec3 wn = s.n;
+		surf_wet(wa, wr, wn, wetness, pool, 0.55);
+		alb = mix(wa, alb * mix(1.0, 0.85, wetness), grassy);
+		rough = mix(wr, mix(rough, 0.55, wetness), grassy);
+		s.n = normalize(mix(wn, s.n, grassy));
 	}
 	ALBEDO = alb;
 	ROUGHNESS = clamp(rough, 0.04, 1.0);

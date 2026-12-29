@@ -23,8 +23,15 @@ func _ready() -> void:
 	GameState.selected_track = load("res://resources/tracks/%s.tres" % a[1])
 	if has_node(^"/root/Graphics") and int(a[2]) >= 0:
 		get_node(^"/root/Graphics").set("quality", int(a[2]))
+	# 環境變數 LOOK：樣品外觀（見 scene_look.gd）；CLEAN=1：不顯示介面與煞車線
+	var look := OS.get_environment("LOOK") if OS.has_environment("LOOK") else "now"
+	SceneLook.before_race(look)
 	race = (load("res://scenes/race.tscn") as PackedScene).instantiate()
 	add_child(race)
+	SceneLook.after_race(look, race)
+	if OS.has_environment("CLEAN"):
+		race.hud.toggle_visible()
+		race.track.speed_line.visible = false
 	race.car.set_physics_process(false)
 	race.car.freeze = true
 	DirAccess.make_dir_recursive_absolute(a[0])
