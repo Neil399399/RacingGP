@@ -3,16 +3,18 @@
 
 Everything is generated from scratch: no recordings or third-party samples.
 
-    python3 tools/make_engine_sounds.py [v6_deep|v6|v8|v10|v12]
+    python3 tools/make_engine_sounds.py [car=profile ...]
 
-Engine loops (engine_on_<rpm>.wav / engine_off_<rpm>.wav)
+With no arguments every car gets its own profile. "tr5=v10" gives one car another one; then set
+"revs" in that car's resources/cars/<car>_voice.tres to the value it prints.
+
+Engine loops (<car>/engine_on_<rpm>.wav / engine_off_<rpm>.wav)
   Every cylinder fires once per cycle (two crank revolutions). Each loop is that pulse train,
   filtered by the exhaust and bodywork as they would sound at <rpm>, on / off throttle.
   All loops hold the same number of engine cycles in the same number of samples and share one set
-  of phases, so the game can run them in lockstep at a single pitch (rpm * PITCH / NOMINAL_RPM)
+  of phases, so the game can run them in lockstep at a single pitch (rpm * revs / NOMINAL_RPM)
   and crossfade between them without beating or cancellation.
-  NOMINAL_RPM, ANCHORS, the file names and the profile's "revs" (PITCH there) must match
-  scripts/vehicle/engine_audio.gd. The game uses DEFAULT_PROFILE.
+  NOMINAL_RPM, ANCHORS and the file names must match scripts/vehicle/engine_audio.gd.
 """
 import os
 import struct
@@ -32,8 +34,42 @@ OVERSAMPLE = 4
 # revs: engine rpm heard at 1 rpm in the game (a V10 screams to ~18000 while the car's gearing
 #       keeps the 15000 rpm redline)
 # eq_on / eq_off: (centre Hz, width in octaves, gain dB); cutoff: high-frequency roll-off on / off
-DEFAULT_PROFILE = "v6_deep"
+# The five cars. Neil picked these from samples. Known differences between the real 2026 power units
+# are few (small Ferrari turbo, large Mercedes and Audi turbos, McLaren runs the Mercedes unit);
+# the timbres are our interpretation. Turbo and gearshift character: resources/cars/*_voice.tres.
+MERCEDES_FIRING = dict(
+    revs=0.8, drive=1.7, noise=0.36,
+    amp=[1.12, 0.80, 1.10, 0.78, 1.08, 0.82], time=[0.0, 0.014, -0.002, 0.016, 0.002, 0.012])
 PROFILES = {
+    # Red Bull: the lowest and roughest, strong growl
+    "gp1": dict(
+        revs=0.8, decay=0.00060, drive=2.9, noise=0.66,
+        amp=[1.40, 0.45, 1.30, 0.42, 1.25, 0.52], time=[0.0, 0.040, -0.006, 0.044, 0.004, 0.034],
+        eq_on=[(170, 0.6, 13), (420, 0.45, 8), (1000, 0.45, 3), (2300, 0.4, 3)],
+        eq_off=[(170, 0.7, 9), (420, 0.5, 7), (900, 0.4, 3)], cutoff=(3000, 1700)),
+    # Ferrari: the brightest
+    "df2": dict(
+        revs=0.8, decay=0.00030, drive=1.9, noise=0.40,
+        amp=[1.16, 0.74, 1.14, 0.72, 1.12, 0.78], time=[0.0, 0.017, -0.003, 0.019, 0.002, 0.015],
+        eq_on=[(330, 0.6, 9), (820, 0.45, 8), (1900, 0.45, 9), (3600, 0.35, 5)],
+        eq_off=[(300, 0.6, 6), (760, 0.45, 6), (1700, 0.4, 3)], cutoff=(5400, 2400)),
+    # Mercedes: smooth and full
+    "ld3": dict(
+        MERCEDES_FIRING, decay=0.00045,
+        eq_on=[(240, 0.8, 11), (600, 0.5, 5), (1450, 0.5, 4), (2700, 0.4, 1)],
+        eq_off=[(220, 0.7, 8), (520, 0.5, 4)], cutoff=(3500, 1700)),
+    # Audi: raspy, metallic
+    "pu4": dict(
+        revs=0.8, decay=0.00034, drive=2.6, noise=0.62,
+        amp=[1.30, 0.62, 0.98, 0.84, 1.18, 0.66], time=[0.0, 0.030, 0.012, 0.010, -0.008, 0.028],
+        eq_on=[(260, 0.5, 7), (640, 0.35, 11), (1250, 0.35, 9), (2900, 0.4, 6)],
+        eq_off=[(240, 0.6, 6), (620, 0.4, 8), (1250, 0.4, 4)], cutoff=(4400, 2200)),
+    # McLaren: the Mercedes engine through a slightly brighter exhaust
+    "tr5": dict(
+        MERCEDES_FIRING, decay=0.00040,
+        eq_on=[(270, 0.8, 10), (700, 0.5, 6), (1650, 0.5, 6), (3000, 0.4, 3)],
+        eq_off=[(240, 0.7, 8), (600, 0.5, 5)], cutoff=(4000, 1900)),
+    # Not used by any car: the earlier shared sound (v6_deep) and other eras
     "v6": dict(
         revs=1.0, decay=0.00030, drive=1.5, noise=0.42,
         amp=[1.12, 0.74, 1.18, 0.70, 1.08, 0.80], time=[0.0, 0.017, -0.003, 0.020, 0.002, 0.014],
@@ -153,6 +189,10 @@ def engine_layer(rpm, on, prof):
     return X
 
 
+CARS = ["gp1", "df2", "ld3", "pu4", "tr5"]
+LOOP_RMS = 0.335  # of the 11000 rpm on-throttle loop: every car is equally loud
+
+
 def engine_loops(profile):
     prof = PROFILES[profile]
     layers = {(r, on): engine_layer(r, on, prof) for r in ANCHORS for on in (True, False)}
@@ -164,12 +204,14 @@ def engine_loops(profile):
         level_db = np.interp(rpm, ANCHORS, [-9, -6.5, -4, -1.5, -0.5, 0]) + (0 if on else -8)
         out[(rpm, on)] = x * 10 ** (level_db / 20)
     peak = max(np.abs(x).max() for x in out.values())
-    return {k: x / peak * 0.95 for k, x in out.items()}
+    gain = min(LOOP_RMS / np.sqrt(np.mean(out[(11000, True)] ** 2)), 0.95 / peak)
+    return {k: x * gain for k, x in out.items()}
 
 
-def make_engine(profile):
+def make_engine(car, profile):
+    os.makedirs(os.path.join(OUT, car), exist_ok=True)
     for (rpm, on), x in engine_loops(profile).items():
-        write_wav("engine_%s_%d" % ("on" if on else "off", rpm), x, loop=True)
+        write_wav("%s/engine_%s_%d" % (car, "on" if on else "off", rpm), x, loop=True)
 
 
 def circular_noise(rng, n, lo, hi):
@@ -240,10 +282,13 @@ def make_shots():
 
 
 if __name__ == "__main__":
-    chosen = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_PROFILE
+    chosen = {car: car for car in CARS}
+    if len(sys.argv) > 1:
+        chosen = dict(arg.split("=") for arg in sys.argv[1:])
     os.makedirs(OUT, exist_ok=True)
-    make_engine(chosen)
-    print("%s: PITCH in engine_audio.gd must be %.2f" % (chosen, PROFILES[chosen]["revs"]))
+    for car, profile in chosen.items():
+        make_engine(car, profile)
+        print("%s: %s, revs = %.2f" % (car, profile, PROFILES[profile]["revs"]))
     make_whines()
     make_shots()
-    print("wrote", len([f for f in os.listdir(OUT) if f.endswith(".wav")]), "files to", os.path.normpath(OUT))
+    print("wrote to", os.path.normpath(OUT))

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EngineVoice" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/engine_voice.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+folder = "df2"
+revs = 0.8
+turbo_pitch_low = 0.7
+turbo_pitch_high = 1.45
+turbo_db = 2.0
+turbo_spool = 0.22
+upshift_pitch = 1.18
+downshift_pitch = 1.12
+shift_db = 0.0
+pops = 6.0
