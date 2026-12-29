@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="CarDefinition" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="CarDefinition" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/car_definition.gd" id="1"]
 [ext_resource type="Resource" path="res://resources/cars/df2_setup.tres" id="2"]
+[ext_resource type="Resource" path="res://resources/cars/df2_voice.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -10,6 +11,7 @@ display_name = "FERRARI SF-26"
 tagline = "Sharp chassis and strong launches, down on power"
 livery = Color(0.86, 0.04, 0.05, 1)
 setup = ExtResource("2")
+engine_voice = ExtResource("3")
 model_yaw_degrees = 180.0
 model_path = "res://assets/cars/2026_ferrari_sf-26/scene.gltf"
 rival_path = "res://assets/cars/rivals/df2.res"

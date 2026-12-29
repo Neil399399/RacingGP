@@ -9,6 +9,9 @@ func _init() -> void:
 
 func _run() -> void:
 	GameState.selected_track = load("res://resources/tracks/test_circuit.tres")
+	_check_voices()
+	var chosen: CarDefinition = GameState.get_garage().cars[-1]
+	GameState.selected_car = chosen
 	var race: Race = load("res://scenes/race.tscn").instantiate()
 	add_child(race)
 	var car: CarController = race.get_node("Car")
@@ -16,6 +19,7 @@ func _run() -> void:
 	car.driver = pedals
 	var audio: EngineAudio = car.get_node("EngineAudio")
 
+	expect(audio.voice == chosen.engine_voice, "the race car uses its own voice (%s)" % audio.voice.folder)
 	var bank := audio.engine.stream as AudioStreamSynchronized
 	var lengths := {}
 	var loops := true
@@ -72,3 +76,41 @@ func _run() -> void:
 	await frames(5)
 	expect(not audio.engine.can_process(), "engine is paused with the race")
 	get_tree().paused = false
+	race.queue_free()
+	await frames(2)
+	await _check_rivals()
+
+
+## 每台車都有自己的一組引擎迴圈，長度都相同、都能循環。
+func _check_voices() -> void:
+	var folders := {}
+	for def in GameState.get_garage().cars:
+		if not expect(def.engine_voice != null, "%s has an engine voice" % def.display_name):
+			continue
+		folders[def.engine_voice.folder] = true
+		var complete := true
+		for rpm in EngineAudio.ANCHORS:
+			for on: bool in [true, false]:
+				var w := def.engine_voice.loop(rpm, on) as AudioStreamWAV
+				complete = complete and w != null and w.loop_mode == AudioStreamWAV.LOOP_FORWARD
+		expect(complete, "%s has every engine loop" % def.display_name)
+	expect(folders.size() == GameState.get_garage().cars.size(), "no two cars share a voice")
+
+
+## AI 車用自己車款的引擎聲，不是玩家那台的。
+func _check_rivals() -> void:
+	GameState.race_settings = RaceSettings.new()
+	GameState.race_settings.opponents = GameState.get_garage().cars.size()
+	var race: Race = load("res://scenes/race.tscn").instantiate()
+	add_child(race)
+	await frames(5)
+	var right := 0
+	var voices := {}
+	for e in race.director.entries:
+		if e.is_player:
+			continue
+		var audio: RivalAudio = e.car.get_node(^"RivalAudio")
+		if audio.stream == e.car_def.engine_voice.loop(11000.0, true):
+			right += 1
+		voices[audio.voice] = true
+	expect(right == GameState.race_settings.opponents and voices.size() == right, "every AI car plays its own car's engine (%d of %d)" % [right, GameState.race_settings.opponents])

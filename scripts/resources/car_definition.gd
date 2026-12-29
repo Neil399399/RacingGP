@@ -10,6 +10,8 @@ extends Resource
 ## 方塊車身的主色（使用外部 3D 模型時不套用）
 @export var livery := Color(0.86, 0.04, 0.05)
 @export var setup: CarSetup
+## 引擎聲；沒有設定時用 EngineAudio.DEFAULT_VOICE
+@export var engine_voice: EngineVoice
 ## 外部 3D 模型（glTF / GLB）；空字串 = 使用方塊車身
 @export_file("*.glb", "*.gltf", "*.tscn", "*.scn") var model_path := ""
 ## 模型車頭沒朝 -Z 時的修正角度
