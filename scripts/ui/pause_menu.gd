@@ -142,11 +142,14 @@ func set_key_hints_visible(on: bool) -> void:
 		b.key_label.visible = on
 
 
-## 顯示時把焦點放在「繼續」，方便直接用鍵盤 / 手把操作。
-func open(track_name: String, lap_text: String) -> void:
+func show_info(track_name: String, lap_text: String) -> void:
 	if online:
 		lap_text = I18n.t("The race goes on while this menu is open.")
 	info.text = track_name if lap_text.is_empty() else "%s   ·   %s" % [track_name, lap_text]
+
+
+## 顯示時把焦點放在「繼續」，方便直接用鍵盤 / 手把操作。
+func open() -> void:
 	visible = true
 	_update_text()
 	buttons[0].grab_focus.call_deferred()

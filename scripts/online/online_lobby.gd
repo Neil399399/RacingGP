@@ -173,7 +173,7 @@ func _refresh_room() -> void:
 		r.modulate.a = 1.0 if mine else 0.6
 		match r.id:
 			&"track":
-				r.show_value(Online.track.display_name, mine, mine)
+				r.show_value(I18n.t(Online.track.display_name), mine, mine)
 			&"laps":
 				r.show_value(str(Online.laps), mine and Online.laps > 1, mine and Online.laps < RaceSettings.LAP_CHOICES[-1])
 			&"damage":

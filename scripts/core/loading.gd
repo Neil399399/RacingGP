@@ -272,7 +272,7 @@ func _build_ui() -> void:
 	footer.offset_right = 1200
 	bg.add_child(footer)
 	if def:
-		footer.text = I18n.f("%s, %.2f km, %d turns", [def.display_name, map.geometry.length / 1000.0, map.geometry.corners.size()])
+		footer.text = I18n.f("%s, %.2f km, %d turns", [I18n.t(def.display_name), map.geometry.length / 1000.0, map.geometry.corners.size()])
 
 
 ## 2 x 5 的進度燈（依載入進度亮起）。

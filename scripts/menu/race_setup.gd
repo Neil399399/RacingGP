@@ -95,7 +95,7 @@ func _apply_language() -> void:
 	var t := GameState.get_selected_track()
 	var car := GameState.get_selected_car()
 	var tyre := GameState.get_selected_tyre()
-	sub_label.text = "%s · %s · %s" % [t.display_name.to_upper() if t else "", car.display_name if car else "", I18n.t(tyre.display_name) if tyre else ""]
+	sub_label.text = "%s · %s · %s" % [I18n.t(t.display_name).to_upper() if t else "", car.display_name if car else "", I18n.t(tyre.display_name) if tyre else ""]
 	for r in rows:
 		r.label.text = I18n.t(r.key)
 	name_row.update_text()

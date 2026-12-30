@@ -187,6 +187,7 @@ func _pill_style(radius: int, color := UiStyle.PANEL) -> StyleBoxFlat:
 func _build_pause() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "PauseMenu"
+	I18n.changed.connect(func(_l): _update_pause_info())
 	add_child(pause_menu)  # 不放在 root 底下：按 H 隱藏 HUD 時暫停選單仍要能顯示
 	results = RaceResults.new()
 	results.name = "RaceResults"
@@ -274,13 +275,18 @@ func set_paused(p: bool) -> void:
 	if not pause_menu.visible:
 		_hud_visible_before_pause = root.visible
 	root.visible = false
+	_update_pause_info()
+	pause_menu.open()
+
+
+func _update_pause_info() -> void:
 	var track_name := ""
 	if timer and timer.track and timer.track.def:
-		track_name = timer.track.def.display_name.to_upper()
+		track_name = I18n.t(timer.track.def.display_name).to_upper()
 	var best := ""
 	if timer and timer.best_lap < INF:
 		best = I18n.f("BEST LAP  %s", UiStyle.fmt_time(timer.best_lap))
-	pause_menu.open(track_name, best)
+	pause_menu.show_info(track_name, best)
 
 
 ## 觸控版面（iPad）：藏起鍵盤提示與電子設定面板（位置被踏板佔用），輪胎卡移到計時卡下方。

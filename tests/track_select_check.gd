@@ -1,8 +1,9 @@
 extends Check
-## Headless 測試：只用手把在賽道選擇上下選。十字鍵、搖桿、另一支裝置的軸停在底、開過 F3 之後都要選得動。
+## Headless 測試：只用手把在賽道選擇上下選。十字鍵、搖桿、另一支裝置的軸停在底、開過 F3 之後都要選得動；切成中文時賽道名稱跟著換。
 ## 用法：godot --headless res://tests/track_select_check.tscn
 
 const TRACK_SELECT := "res://scenes/menu/track_select.tscn"
+const GAME_NAME := "RacingGP"  ## 測試賽道的地點，不用翻
 const PAD := 0
 const OTHER := 1  ## 軸停在底的另一支裝置（沒認出來的方向盤、飄移的搖桿）
 
@@ -77,3 +78,22 @@ func _run() -> void:
 	for i in _list.item_count:
 		await _tap(JOY_BUTTON_DPAD_DOWN)
 	expect(_selected() == _list.item_count - 1, "D-pad down reaches the last track")
+	_check_chinese_names()
+
+
+func _check_chinese_names() -> void:
+	var tracks := GameState.get_catalog().tracks
+	var missing := PackedStringArray()
+	for t in tracks:
+		for text: String in [t.display_name, t.location]:
+			if text != GAME_NAME and not I18n.ZH.has(text):
+				missing.append(text)
+	expect(missing.is_empty(), "every circuit and place has a Chinese name (missing: %s)" % ", ".join(missing))
+	var page := get_tree().current_scene
+	var last := tracks[-1]
+	I18n.set_language(I18n.ZH_TW)
+	expect(_list.get_item_text(_list.item_count - 1).ends_with(I18n.ZH[last.display_name]), "the list shows Chinese names")
+	expect(page.name_label.text == I18n.ZH[last.display_name], "so does the card")
+	expect(page.info_label.text.begins_with(last.display_name), "with the original name below")
+	I18n.set_language(I18n.EN)
+	expect(_list.get_item_text(_list.item_count - 1).ends_with(last.display_name), "switching back shows the original names")

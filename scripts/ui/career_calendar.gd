@@ -32,7 +32,7 @@ func _draw() -> void:
 		UiStyle.draw_round_rect(self, Rect2(x, 0, w, size.y), Color(1, 1, 1, 0.1) if done else UiStyle.PANEL_SOLID, 12, UiStyle.ACCENT if next else UiStyle.LINE)
 		var col := UiStyle.ACCENT if next else (UiStyle.TEXT if done else UiStyle.TEXT_DIM)
 		draw_string(UiStyle.display(), Vector2(x, 32), t.country_code, HORIZONTAL_ALIGNMENT_CENTER, w, 22, col)
-		_draw_place(t.location, Rect2(x + 4, 53, w - 8, 0))
+		_draw_place(I18n.t(t.location), Rect2(x + 4, 53, w - 8, 0))
 		var place := career.position_in(i, Career.PLAYER) if done else 0
 		var text := "P%d" % place if done else str(i + 1)
 		var text_col := col if not done else (UiStyle.YELLOW if place <= 3 else UiStyle.TEXT)

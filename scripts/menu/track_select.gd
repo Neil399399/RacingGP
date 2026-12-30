@@ -25,7 +25,7 @@ func _ready() -> void:
 	if catalog:
 		_tracks = catalog.tracks
 	for t in _tracks:
-		list.add_item("%s   %s" % [t.country_code, t.display_name])
+		list.add_item(_list_text(t))
 	list.item_selected.connect(_show)
 	list.item_activated.connect(func(_i): _start())
 	start_button.pressed.connect(_start)
@@ -51,6 +51,8 @@ func _apply_language() -> void:
 	controllers_button.add_theme_color_override(&"font_color", UiStyle.TEXT)
 	_place_controllers_button.call_deferred()
 	lang_button.add_theme_color_override(&"font_color", UiStyle.TEXT)
+	for i in _tracks.size():
+		list.set_item_text(i, _list_text(_tracks[i]))
 	var sel := list.get_selected_items()
 	if not sel.is_empty():
 		_show(sel[0])
@@ -118,12 +120,18 @@ func _card_style() -> StyleBoxFlat:
 	return sb
 
 
+func _list_text(t: TrackDefinition) -> String:
+	return "%s   %s" % [t.country_code, I18n.t(t.display_name)]
+
+
 func _show(i: int) -> void:
 	var t := _tracks[i]
 	preview.set_track(t)
-	name_label.text = t.display_name
+	name_label.text = I18n.t(t.display_name)
 	var lines := PackedStringArray()
-	lines.append("%s · %s" % [t.location.to_upper(), t.country_code])
+	if name_label.text != t.display_name:
+		lines.append(t.display_name)  # 中文介面仍附上原名，方便對照
+	lines.append("%s · %s" % [I18n.t(t.location).to_upper(), t.country_code])
 	lines.append(I18n.f("LENGTH  %.3f KM", t.official_length_m / 1000.0))
 	if t.first_gp > 0:
 		lines.append(I18n.f("FIRST GP  %d", t.first_gp))
