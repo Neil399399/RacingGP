@@ -123,8 +123,16 @@ jobs:
           cp -R build/macos/RacingGP.app "$stage/"
           ln -s /Applications "$stage/Applications"
           mkdir -p dist
-          hdiutil create -volname "RacingGP" -srcfolder "$stage" -fs HFS+ -format UDZO -ov \
-            "dist/RacingGP-${{ steps.ver.outputs.version }}-macOS.dmg"
+          # macOS sometimes still holds the temporary image ("hdiutil: create failed - Resource busy"),
+          # so wait a little and try again.
+          for try in 1 2 3 4 5; do
+            if hdiutil create -volname "RacingGP" -srcfolder "$stage" -fs HFS+ -format UDZO -ov \
+            "dist/RacingGP-${{ steps.ver.outputs.version }}-macOS.dmg"; then
+              break
+            fi
+            [[ "$try" -lt 5 ]] || exit 1
+            sleep $((try * 5))
+          done
 
       - name: Export iOS Xcode project
         env:
