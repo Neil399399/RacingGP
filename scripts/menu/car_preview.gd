@@ -16,8 +16,6 @@ extends SubViewportContainer
 @export var fit_width := 0.0
 
 const RESUME_DELAY := 2.5
-## 測試用：0 = 現在的做法；> 0 = 等介面畫完這麼多幀才載入；-1 = 不載入
-static var diag_delay := 0
 
 var viewport: SubViewport
 var turntable: Node3D
@@ -147,12 +145,6 @@ func show_car(car: CarDefinition) -> void:
 		status_label.text = ""
 		return
 	status_label.text = I18n.t("LOADING 3D MODEL…")
-	if diag_delay < 0:
-		return
-	for i in diag_delay:
-		await RenderingServer.frame_post_draw
-	if not is_inside_tree() or path != _current_path:
-		return
 	if not _pending.has(path):
 		_pending[path] = car.model_yaw_degrees
 		if ResourceLoader.load_threaded_request(path) != OK:
