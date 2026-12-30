@@ -35,6 +35,8 @@ var hint: Label
 var buttons: Array[Button] = []
 ## 「回賽前設定」那一項的文字；生涯賽事改成回生涯頁
 var setup_text := "CHANGE CAR / TYRES"
+## 連線比賽：比賽不會停，選單只是蓋在上面
+var online := false
 var auto_straight := false:
 	set(v):
 		auto_straight = v
@@ -95,7 +97,7 @@ func _ready() -> void:
 func _update_text() -> void:
 	if title == null:
 		return
-	title.text = I18n.t("PAUSED")
+	title.text = I18n.t("MENU" if online else "PAUSED")
 	var joy := InputSetup.is_using_joypad()
 	for i in buttons.size():
 		var it: Array = ITEMS[i]
@@ -108,6 +110,8 @@ func _update_text() -> void:
 				buttons[i].text = I18n.f(text_key, I18n.t(Graphics.quality_name()))
 			&"straight_mode_requested":
 				buttons[i].text = I18n.f(text_key, I18n.t("AUTOMATIC" if auto_straight else "BUTTON"))
+			&"main_menu_requested" when online:
+				buttons[i].text = I18n.t("LEAVE THE RACE")
 			_:
 				buttons[i].text = I18n.t(text_key)
 		(buttons[i] as MenuItemButton).key_label.text = key
@@ -115,6 +119,20 @@ func _update_text() -> void:
 		hint.text = I18n.f("D-PAD SELECT · A CONFIRM · B / %s RESUME", InputSetup.gamepad_label(&"pause"))
 	else:
 		hint.text = I18n.t("↑↓ SELECT · ENTER CONFIRM · ESC RESUME · CLICK OR TAP")
+
+
+## 連線比賽：不能重新開始；只有主機能結束大家的比賽。
+func set_online(hosting: bool) -> void:
+	online = true
+	setup_text = "END RACE FOR EVERYONE"
+	for b in buttons:
+		match b.get_meta(&"id"):
+			&"restart_requested":
+				b.visible = false
+			&"setup_requested":
+				b.visible = hosting
+	MenuItemButton.link_focus(buttons.filter(func(b: Button): return b.visible))
+	_update_text()
 
 
 ## 觸控版面時藏起鍵盤 / 手把的快捷鍵提示。
@@ -126,6 +144,8 @@ func set_key_hints_visible(on: bool) -> void:
 
 ## 顯示時把焦點放在「繼續」，方便直接用鍵盤 / 手把操作。
 func open(track_name: String, lap_text: String) -> void:
+	if online:
+		lap_text = I18n.t("The race goes on while this menu is open.")
 	info.text = track_name if lap_text.is_empty() else "%s   ·   %s" % [track_name, lap_text]
 	visible = true
 	_update_text()

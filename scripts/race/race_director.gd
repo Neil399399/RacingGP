@@ -31,6 +31,8 @@ const LIMITS_WARNING := 3
 const LIMITS_PENALTY := 5.0
 ## 回到賽道這麼多秒後再出去，才算另一次（在草地上彈跳、沿著邊線滑行都只算一次）
 const LIMITS_REJOIN := 1.0
+## 連線比賽：比賽時間落後真實時間超過這麼多秒（畫面卡住過）就補上
+const CLOCK_SLACK := 0.1
 
 var track: Track
 var settings: RaceSettings
@@ -53,6 +55,8 @@ var _outside := {}   # RaceEntry -> 還要在賽道上待幾秒，這次出界�
 ## 第一台完賽的車的平均速度（m/s），估計其他車何時完賽
 var _winner_speed := 0.0
 var _lap_length := 0.0
+## 燈滅時的真實時間（毫秒）
+var _started_at := 0
 
 
 ## 建立參賽名單並把所有車排上發車格。parent：AI 車要加到哪個節點底下。
@@ -64,7 +68,13 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 	overtake = OvertakeDetection.new(track.geometry, track.def.straight_zones)
 	_lap_length = track.geometry.length
 	var garage := GameState.get_garage()
-	var rivals := settings.career.rivals_on_grid() if settings.career else _random_rivals(garage)
+	var rivals: Array[Dictionary]
+	if settings.is_online():
+		rivals = _online_rivals()
+	elif settings.career:
+		rivals = settings.career.rivals_on_grid()
+	else:
+		rivals = _random_rivals(garage)
 	var ai_index := 0
 	for slot in settings.opponents + (1 if player_car else 0):
 		var e := RaceEntry.new()
@@ -81,7 +91,8 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 			e.driver_name = rival.name
 			e.car_def = rival.car
 			e.career_driver = rival.get("index", -1)
-			e.tyre = _pick_tyre(garage.tyres)
+			e.peer = rival.get("peer", 0)
+			e.tyre = rival.tyre if e.peer else _pick_tyre(garage.tyres)
 			e.car = _spawn(e, parent)
 		entries.append(e)
 		var grid := track.grid_slot(slot)
@@ -90,7 +101,10 @@ func setup(p_track: Track, player_car: CarController, p_settings: RaceSettings, 
 		e.car.teleport(track.geometry.transform_at_progress(grid.x, grid.y, 0.05))
 		_locate(e)
 		e.distance = e.line_count * track.geometry.length + e.progress
-		if not e.is_player:
+		if e.peer:
+			e.car.make_remote()
+			ai_index += 1
+		elif not e.is_player:
 			_give_ai(e, rivals[ai_index].skill)
 			e.ai.hold_grid_lane()
 			ai_index += 1
@@ -115,6 +129,15 @@ func _random_rivals(garage: GarageCatalog) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for i in settings.opponents:
 		out.append({"name": names[i % names.size()], "car": cars[i % cars.size()], "skill": paces[i]})
+	return out
+
+
+## 連線比賽的對手：其他玩家和他們選的車。
+func _online_rivals() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p in settings.online:
+		if p != Online.me:
+			out.append({"name": p.display_name(), "car": p.car, "tyre": p.tyre, "peer": p.id})
 	return out
 
 
@@ -194,6 +217,8 @@ func _exit_tree() -> void:
 ## 起跑燈亮起前：解除凍結，煞住等燈滅。
 func arm() -> void:
 	for e in entries:
+		if e.peer:
+			continue  # 位置由 RemoteCar 決定，不跑物理
 		e.car.freeze = false
 		e.car.launch_hold = true
 		e.car.controls_enabled = true
@@ -203,6 +228,7 @@ func arm() -> void:
 func start() -> void:
 	running = true
 	time = 0.0
+	_started_at = Time.get_ticks_msec()
 	for e in entries:
 		e.car.launch_hold = false
 
@@ -217,6 +243,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if running:
 		time += delta
+		if settings.is_online():
+			_keep_real_time()
 	for e in entries:
 		var last := e.distance
 		_locate(e)
@@ -224,6 +252,8 @@ func _physics_process(delta: float) -> void:
 		if running:
 			overtake.update(e, last, time)
 			e.record_marks(time)
+			if e.peer:
+				continue  # 圈數和罰時由開那台車的電腦判定，見 apply_report
 			_check_track_limits(e, delta)
 			_check_lap(e)
 			if e.ai:
@@ -232,6 +262,14 @@ func _physics_process(delta: float) -> void:
 	if _sort_timer <= 0.0:
 		_sort_timer = SORT_INTERVAL
 		_update_positions()
+
+
+## 電腦卡住時物理會少跑幾步，比賽時間就變慢。連線比賽大家要用同一個時間，所以補上：
+## 自己的車在原地等於少開了一段，成績也會算進去。
+func _keep_real_time() -> void:
+	var real := (Time.get_ticks_msec() - _started_at) / 1000.0
+	if real - time > CLOCK_SLACK:
+		time = real
 
 
 ## 更新在賽道上的位置，並計算通過起終點線的次數（倒車過線會減回去）。
@@ -291,23 +329,45 @@ func _check_lap(e: RaceEntry) -> void:
 	if e.laps_done >= settings.laps or leader_finished:
 		e.finished = true
 		e.finish_time = crossed
-		e.car.overtake.revoke()
-		if not leader_finished:
-			_winner_speed = settings.laps * _lap_length / crossed
-		leader_finished = true
-		_update_positions()
-		if e.ai:
-			e.ai.pace *= 0.85
-			e.ai.power = minf(e.ai.power, 0.7)
-		entry_finished.emit(e)
+		_on_finished(e)
 	elif e.is_player and e.laps_done == settings.laps - 1:
 		final_lap.emit()
 
 
-## 名次：比賽中依里程。領先者完賽後，每台車下一次過線就完賽，
+func _on_finished(e: RaceEntry) -> void:
+	e.car.overtake.revoke()
+	if not leader_finished:
+		_winner_speed = settings.laps * _lap_length / maxf(e.finish_time, 1.0)
+	leader_finished = true
+	_update_positions()
+	if e.ai:
+		e.ai.pace *= 0.85
+		e.ai.power = minf(e.ai.power, 0.7)
+	entry_finished.emit(e)
+
+
+## 連線比賽：別台電腦送來那位玩家的成績。
+func apply_report(e: RaceEntry, report: Array) -> void:
+	if e.peer == 0 or e.finished or e.retired or not e.read_report(report):
+		return
+	if e.finished:
+		_on_finished(e)
+	else:
+		_update_positions()
+
+
+## 連線比賽：這位玩家離開了。已經完賽的成績留著。
+func retire(e: RaceEntry) -> void:
+	e.retired = not e.finished
+	_update_positions()
+
+
+## 名次：比賽中依里程，中途離開的排最後。領先者完賽後，每台車下一次過線就完賽，
 ## 所以先比最後會跑完幾圈，圈數相同時比含罰時的總時間；還沒過線的先用估計的。
 func _update_positions() -> void:
 	order.sort_custom(func(a: RaceEntry, b: RaceEntry) -> bool:
+		if a.retired != b.retired:
+			return b.retired
 		if not leader_finished:
 			return a.distance > b.distance
 		var laps_a := a.laps_done + (0 if a.finished else 1)
@@ -365,7 +425,7 @@ func rescue(e: RaceEntry, force := true) -> bool:
 
 func _is_clear(e: RaceEntry, p: float, lat: float, force: bool) -> bool:
 	for o in entries:
-		if o == e:
+		if o == e or o.retired:
 			continue
 		var g := line.gap(p, o.progress)   # > 0：對方在後面
 		if absf(g) < 8.0 and absf(o.lateral - lat) < 3.0:

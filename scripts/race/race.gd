@@ -21,6 +21,8 @@ var started := false
 ## 名次、圈數與 AI 對手；單人練習時為 null
 var director: RaceDirector
 var settings: RaceSettings
+## 連線比賽的同步；其他比賽是 null
+var sync: RaceSync
 var player_driver := PlayerDriver.new()
 ## 這場是生涯賽季的第幾站（0 起算）
 var _career_round := 0
@@ -107,6 +109,9 @@ func _process(delta: float) -> void:
 		_motion_blur.frame_delta = delta
 		_motion_blur.rival_transforms = _nearby_rivals()
 	_watch_frame_rate(delta)
+	if sync and started and not director.player.finished:
+		# 連線比賽不會暫停：開著選單時車子放開踏板滑行
+		car.controls_enabled = not _is_menu_open() and not InputSetup.is_controller_setup_open()
 
 
 ## 攝影機附近的對手車（動態模糊要知道它們的移動量），最多 MotionBlur.MAX_RIVALS 台，近的優先。
@@ -195,6 +200,12 @@ func _setup_race() -> void:
 	if settings.career:
 		_career_round = settings.career.round_index()
 	director.setup(track, car, settings, grid_position, self)
+	if settings.is_online():
+		sync = RaceSync.new()
+		sync.name = "RaceSync"
+		add_child(sync)
+		sync.setup(director)
+		sync.player_left.connect(func(e: RaceEntry): hud.toast(I18n.f("%s left the race", e.driver_name), 3.0))
 
 
 func _place_on_grid() -> void:
@@ -219,16 +230,27 @@ func begin() -> void:
 	hud.set_start_lights(0)
 	if InputSetup.has_wheel() and not InputSetup.wheel_profile.calibrated:
 		hud.toast(I18n.t("Wheel detected · press F3 to calibrate pedals"))
-	await get_tree().create_timer(0.8, false).timeout
+	var from := Time.get_ticks_msec()
+	await _wait_for_lights(0.8, from)
 	for i in range(1, 6):
 		hud.set_start_lights(i)
-		await get_tree().create_timer(1.0, false).timeout
-	await get_tree().create_timer(randf_range(0.4, 1.6), false).timeout
+		await _wait_for_lights(1.0, from + 800 + (i - 1) * 1000)
+	await _wait_for_lights(Online.lights_delay if sync else randf_range(0.4, 1.6), from + 5800)
 	hud.set_start_lights(-1)
 	car.launch_hold = false
 	if director:
 		director.start()
 	hud.show_center(I18n.t("GO!"), 0.8, UiStyle.ACCENT)
+
+
+## 起跑燈的等待。一般比賽用遊戲的時鐘（會暫停）；連線比賽從 from（毫秒）起算真實時間，
+## 剛進賽道時畫面卡一下，起跑也不會比別人晚。
+func _wait_for_lights(seconds: float, from: int) -> void:
+	if sync == null:
+		await get_tree().create_timer(seconds, false).timeout
+		return
+	while Time.get_ticks_msec() < from + int(seconds * 1000.0):
+		await get_tree().process_frame
 
 
 ## 比賽中玩家四輪都超出賽道：提示第幾次、警告或罰時。
@@ -242,6 +264,9 @@ func _on_entry_finished(e: RaceEntry) -> void:
 	_save_career_result()
 	if not e.is_player:
 		return
+	if sync:
+		set_paused(false)
+		car.controls_enabled = true
 	hud.show_center(I18n.f("FINISH · P%d", e.position), 2.5, UiStyle.ACCENT)
 	await get_tree().create_timer(0.1, false).timeout  # 讓 LapTimer 先記下最後一圈
 	timer.process_mode = Node.PROCESS_MODE_DISABLED
@@ -262,16 +287,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return  # 控制器設定開著時（它會暫停遊戲）不處理比賽按鍵
 	if director and director.player.finished:
 		# 成績表自己處理選單鍵；這裡只留重新開始與換視角
-		if event.is_action_pressed(&"restart_race") and settings.career == null:
+		if event.is_action_pressed(&"restart_race") and settings.career == null and not sync:
 			restart()
 		elif event.is_action_pressed(&"toggle_camera") and not _is_menu_key(event):
 			camera.toggle_mode()
 		return
 	if event.is_action_pressed(&"pause"):
-		set_paused(not get_tree().paused)
+		set_paused(not _is_menu_open())
 		get_viewport().set_input_as_handled()
 		return
-	if get_tree().paused:
+	if _is_menu_open():
 		# 手把的選單鍵固定（十字鍵 / A / B），優先於玩家改過的按鍵對應
 		if event is InputEventJoypadButton and event.is_action_pressed(&"ui_cancel"):
 			set_paused(false)
@@ -326,8 +351,13 @@ func _is_menu_key(event: InputEvent) -> bool:
 		func(a: StringName): return event.is_action(a))
 
 
+func _is_menu_open() -> bool:
+	return hud.pause_menu.visible if sync else get_tree().paused
+
+
+## 連線比賽只開關選單，比賽照常進行。
 func set_paused(p: bool) -> void:
-	get_tree().paused = p
+	get_tree().paused = p and not sync
 	hud.set_paused(p)
 
 
@@ -339,6 +369,9 @@ func _connect_pause_menu() -> void:
 	if settings.career:
 		menu.setup_text = "BACK TO CAREER"
 		menu.setup_requested.connect(go_to_career)
+	elif sync:
+		menu.set_online(Online.is_host())
+		menu.setup_requested.connect(Online.end_race)
 	else:
 		menu.setup_requested.connect(go_to_setup)
 	menu.straight_mode_requested.connect(_toggle_auto_straight)
@@ -346,13 +379,15 @@ func _connect_pause_menu() -> void:
 	menu.main_menu_requested.connect(go_to_main_menu)
 	hud.results.again_requested.connect(restart)
 	hud.results.settings_requested.connect(go_to_race_setup)
-	hud.results.career_requested.connect(go_to_career)
+	hud.results.career_requested.connect(Online.back_to_lobby if sync else go_to_career)
 	hud.results.main_menu_requested.connect(go_to_main_menu)
 
 
 ## 重新開始：重新載入比賽場景（資源與著色器都已快取，很快），
 ## 重新排上發車格、輪胎回到初始胎溫 / 磨耗、重新亮起跑燈。
 func restart() -> void:
+	if sync:
+		return
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
@@ -383,6 +418,8 @@ func go_to_career() -> void:
 
 func go_to_main_menu() -> void:
 	_save_career_result()
+	if sync:
+		Online.leave()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 

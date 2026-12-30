@@ -77,7 +77,7 @@ OPTIONS = {
 }
 
 # Rough seconds per run, only used to divide the work evenly
-SECONDS = {"car_pace_check": 125, "ai_race_test": 100, "trackside_check": 45, "elevation_check": 40}
+SECONDS = {"car_pace_check": 125, "ai_race_test": 100, "trackside_check": 45, "online_check": 45, "elevation_check": 40}
 
 
 def all_runs():

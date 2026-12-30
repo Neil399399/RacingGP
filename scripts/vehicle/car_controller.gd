@@ -58,6 +58,8 @@ var tc_level := TC_DEFAULT
 var tc_cut := 0.0
 ## 起跑前：可以踩油門拉轉速，但車子不動
 var launch_hold := false
+## 別台電腦上的玩家在開（連線比賽）：不跑物理，由 RemoteCar 擺位置，見 make_remote()
+var remote := false
 
 ## --- 輪胎熱力 / 磨耗模型 ---
 ## 賽道（環境）溫度 °C，由 Race 依賽道設定
@@ -281,6 +283,62 @@ func teleport(xform: Transform3D) -> void:
 	command.steer = 0.0
 	damage.repair()
 	reset_physics_interpolation()
+
+
+## 改由 RemoteCar 控制。
+func make_remote() -> void:
+	remote = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = true
+	damage.enabled = false
+
+
+## 目前的樣子，送給其他電腦（連線比賽）。
+func read_state() -> CarState:
+	var s := CarState.new()
+	s.position = global_position
+	s.rotation = global_basis.get_rotation_quaternion()
+	s.velocity = linear_velocity
+	s.spin = angular_velocity
+	s.forward_speed = forward_speed
+	s.steer_angle = steer_angle
+	s.rpm = rpm
+	s.throttle = command.throttle
+	s.brake = command.brake
+	s.gear = gear
+	s.flaps = aero.amount if aero else 0.0
+	for i in _wheels.size():
+		s.compression[i] = _wheels[i].compression
+	for i in tyre_smoke.size():
+		if tyre_smoke[i].emitting:
+			s.smoke |= 1 << i
+	return s
+
+
+## 照別台電腦送來的樣子顯示：車速、轉速、輪子、翼片、煙。位置由 RemoteCar 擺。
+func show_state(s: CarState) -> void:
+	forward_speed = s.forward_speed
+	speed_kmh = s.velocity.length() * MS_TO_KMH
+	steer_angle = s.steer_angle
+	rpm = s.rpm
+	gear = s.gear
+	command.throttle = s.throttle
+	command.brake = s.brake
+	if aero:
+		aero.amount = s.flaps
+		aero.is_open = s.flaps > 0.5
+	for i in _wheels.size():
+		_wheels[i].grounded = true
+		_wheels[i].compression = s.compression[i]
+	for i in tyre_smoke.size():
+		var on := s.smoke & (1 << i) != 0
+		if tyre_smoke[i].emitting != on:
+			tyre_smoke[i].emitting = on
+
+
+## 沒有消息的遠端車：停止轉動和冒煙。
+func set_silent() -> void:
+	show_state(CarState.new())
 
 
 func _apply_drivetrain() -> void:

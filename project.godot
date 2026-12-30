@@ -26,6 +26,7 @@ LapRecords="*res://scripts/autoload/lap_records.gd"
 MenuMusic="*res://scripts/autoload/menu_music.gd"
 Volume="*res://scripts/autoload/volume.gd"
 PlayTime="*res://scripts/autoload/play_time.gd"
+Online="*res://scripts/autoload/online.gd"
 
 [display]
 

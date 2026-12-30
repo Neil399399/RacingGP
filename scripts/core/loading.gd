@@ -86,6 +86,7 @@ func _warmup_and_start() -> void:
 	await get_tree().process_frame  # 先畫出文字，再做較重的生成
 	await get_tree().process_frame
 	var scene := packed.instantiate()
+	_scene = scene
 	get_tree().root.add_child(scene)
 	# 讓 _ready 與延遲呼叫（例如 CSG 烘焙）跑完
 	await get_tree().process_frame
@@ -131,17 +132,21 @@ func _warmup_and_start() -> void:
 		_set_progress(70.0 + 30.0 * float(f + 1) / warmup_frames, I18n.f("Warming up shaders · %d materials · %d particle systems", [materials.size(), particles.size()]))
 
 	warm.queue_free()
-	_scene = scene
 	_target = 100.0
 	while _shown < 100.0:  # 等賽道整圈填滿才算完成
 		await get_tree().process_frame
+	_phase = Phase.READY
+	if GameState.race_settings.is_online() and not GameState.split_screen:
+		status.text = I18n.t("Waiting for the other players")
+		Online.start_lights.connect(_enter, CONNECT_ONE_SHOT)
+		Online.finished_loading()
+		return
 	status.text = I18n.t("Ready")
 	enter_box.visible = true
-	_phase = Phase.READY
 
 
 func _input(event: InputEvent) -> void:
-	if _phase != Phase.READY:
+	if _phase != Phase.READY or not enter_box.visible:
 		return
 	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo) \
 		or (event is InputEventJoypadButton and event.pressed) \
@@ -149,11 +154,21 @@ func _input(event: InputEvent) -> void:
 	if not pressed:
 		return
 	get_viewport().set_input_as_handled()
+	_enter()
+
+
+func _enter() -> void:
 	_phase = Phase.DONE
 	get_tree().current_scene = _scene
 	if _scene.has_method(&"begin"):
 		_scene.begin()
 	queue_free()
+
+
+## 連線比賽可能在載入途中就取消；賽道還沒交出去，要自己收掉。
+func _exit_tree() -> void:
+	if _phase != Phase.DONE and is_instance_valid(_scene):
+		_scene.queue_free()
 
 
 # ---------------------------------------------------------------- 介面

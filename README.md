@@ -13,6 +13,7 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 - **Race up to 19 AI drivers** over a set number of laps, or practise alone
 - **Career mode:** a championship of 8 or 22 races against the same rivals, with F1 points
 - **Split screen (test version):** 2 to 4 players on one device, one gamepad each
+- **Online race (test version):** 2 to 4 players on the same network, each on their own device
 - **24 real circuits** of the 2026 calendar at real scale, with elevation and banking, plus a test circuit
 - **Five 2026 cars** with pace gaps modelled on the real season, and three tyre compounds with temperature and wear, in RWD or AWD
 - **Crash damage:** broken wings and suspension make the car handle worse until you reset it
@@ -22,7 +23,7 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 - **Chase, cockpit and T-cam** views, a live braking line, sector times and saved lap records
 - **English and Traditional Chinese**
 
-It is a prototype: there is no online multiplayer, and races have no pit stops or flags yet.
+It is a prototype: online races only work on the same network, and races have no pit stops or flags yet.
 
 ## Download
 
@@ -47,7 +48,7 @@ The builds are not signed by a paid developer account, so Windows and macOS show
 
 ## Home menu and background video
 
-The game opens on a home menu (start race, career, split screen, controllers, volume, language, quit). Its background is a looping video:
+The game opens on a home menu (start race, career, split screen, online race, controllers, volume, language, quit). Its background is a looping video:
 put an **Ogg Theora** file at `assets/video/menu_background.ogv` and it is picked up automatically, no code
 changes needed. Until that file exists, the menu crossfades between in-game stills from `assets/menu/`.
 
@@ -137,6 +138,16 @@ Home menu → **Split screen (test)** puts 2 to 4 players in one race on the sam
 - **Racing:** there are always four cars, and AI drives any without a player. If a gamepad disconnects, AI takes over until it is back. Straight mode is automatic, and each view shows its own SM and OT lights and overtake charge. Pause stops the race for everyone; reset only affects your own car.
 - **Performance:** buttons at the top change the number of views, 3D resolution, anti-aliasing, shadows and view distance during the race, and the frame rate is shown.
 - Lap times from split screen are not saved as personal records.
+
+## Online race (test version)
+
+Home menu → **Online race (test)** lets 2 to 4 players race each other over a local network (Windows, macOS and iPad can mix).
+
+- **Joining:** one player opens a room and becomes the host. The others type the IP address shown on the host's screen; it is remembered for next time. Everyone picks a car, tyres and drivetrain; the host also picks the circuit, laps and crash damage, and starts once everybody is ready. The grid order is drawn at random.
+- **Racing:** cars drive through each other and there are no AI cars. Opening the menu does not stop the race. A player who leaves or loses the connection is listed last. If the host leaves, the race ends for everyone. Lap times count as your own records.
+- **Not there yet:** playing over the internet with a room code, car contact, and finding rooms without typing an address. Until then a virtual LAN such as Tailscale should work, but that has not been tried.
+- **If joining fails:** check that both devices are on the same network (not a guest Wi-Fi), that the firewall on the host allows RacingGP (UDP port 24565), and on iPad that Settings → Privacy & Security → Local Network is on for RacingGP. All players need the same version of the game.
+- **How it works:** each device simulates only its own car and sends its position 30 times a second (`scripts/online/`). The others work out where the car is now from the last packet. Laps, penalties and finishing times come from the device that drives the car, so every screen shows the same result. All network calls are in `scripts/autoload/online.gd`; raise `PROTOCOL` there when a message changes.
 
 ## Cars & tyres
 

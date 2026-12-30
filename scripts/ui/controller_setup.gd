@@ -58,7 +58,8 @@ func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_was_paused = get_tree().paused
-	get_tree().paused = true
+	# 連線比賽不能讓別人等，照常進行
+	get_tree().paused = Online.state != Online.State.RACE
 	_build()
 	_refresh_texts()
 	I18n.changed.connect(_on_lang_changed)
