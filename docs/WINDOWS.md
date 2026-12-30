@@ -30,8 +30,8 @@ If panels are drawn stretched or garbled (seen on the car select page with a GeF
 RacingGP-<version>-Windows.exe --rendering-driver d3d12
 ```
 
-Direct3D 12 is not the default because v0.9.2 and v0.10.0, which used it, were reported to crash on a
-PC with integrated graphics.
+Direct3D 12 is not the default because v0.10.0, which used it, was reported to crash on a PC with
+integrated graphics.
 
 Settings, lap records and wheel profiles are kept in `%APPDATA%\Godot\app_userdata\RacingGP\`, shared
 with runs from the Godot editor, so they survive replacing the `.exe` with a newer version.
