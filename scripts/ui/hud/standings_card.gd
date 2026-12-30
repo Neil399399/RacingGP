@@ -102,6 +102,8 @@ func _draw_limits(e: RaceEntry, y: float) -> void:
 
 func _gap_text(i: int) -> String:
 	var e := director.order[i]
+	if e.retired:
+		return I18n.t("LEFT")
 	if e.finished and i > 0:
 		return I18n.t("FIN")
 	if i == 0:

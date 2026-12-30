@@ -58,7 +58,7 @@ func _process(_d: float) -> void:
 	if director:
 		var others := PackedVector2Array()
 		for e in director.entries:
-			if not e.is_player:
+			if not e.is_player and not e.retired:
 				others.append(Vector2(e.car.global_position.x, e.car.global_position.z))
 		map.set_others(others)
 	queue_redraw()

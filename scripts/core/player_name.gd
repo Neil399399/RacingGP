@@ -16,12 +16,12 @@ static func get_saved() -> String:
 		_loaded_path = path
 		var cfg := ConfigFile.new()
 		cfg.load(path)
-		_name = _clean(str(cfg.get_value("player", "name", "")))
+		_name = clean(str(cfg.get_value("player", "name", "")))
 	return _name
 
 
 static func save(value: String) -> void:
-	value = _clean(value)
+	value = clean(value)
 	if value == get_saved():
 		return
 	_name = value
@@ -38,5 +38,5 @@ static func display() -> String:
 	return I18n.t("YOU") if get_saved().is_empty() else get_saved()
 
 
-static func _clean(value: String) -> String:
+static func clean(value: String) -> String:
 	return value.strip_escapes().strip_edges().left(MAX_LENGTH)

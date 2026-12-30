@@ -29,7 +29,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
-	var near := not _car.freeze and (always or cam != null and cam.global_position.distance_squared_to(global_position) < HEAR_DISTANCE * HEAR_DISTANCE)
+	var near := (not _car.freeze or _car.remote and _car.visible) and (always or cam != null and cam.global_position.distance_squared_to(global_position) < HEAR_DISTANCE * HEAR_DISTANCE)
 	if near != playing:
 		if near:
 			play(randf() * stream.get_length())

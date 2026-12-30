@@ -1,0 +1,52 @@
+# Online race relay
+
+Players at home sit behind different routers and usually cannot reach each other directly. This small server passes
+their packets on, so a race over the internet needs only a five-letter room code. It runs on Cloudflare Workers
+(one Durable Object per room), never looks inside the packets and stores nothing.
+
+Races on the same network do not use it.
+
+## Deploying it
+
+You need a free Cloudflare account; no credit card.
+
+**In the browser:** open the link below, sign in, connect GitHub when asked and press the create / deploy button.
+Cloudflare copies this folder to a new repository in your GitHub account and deploys from there.
+
+<https://deploy.workers.cloudflare.com/?url=https://github.com/Neil399399/RacingGP/tree/master/server>
+
+**Or from a terminal** (needs Node.js 22+):
+
+```bash
+cd server
+npm install
+npx wrangler login
+npx wrangler deploy
+```
+
+Both end with an address such as `https://racinggp-relay.<your-name>.workers.dev`. Opening it shows "RacingGP relay".
+Put it in `project.godot`, with `wss://` instead of `https://`:
+
+```ini
+[racinggp]
+online/relay_url="wss://racinggp-relay.<your-name>.workers.dev"
+```
+
+While this is empty, the game only offers races on the same network.
+
+## Free limits
+
+The [free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/) allows 100,000 requests a day, and
+20 incoming WebSocket messages count as one. A car sends 20 messages a second, so that is about 7 hours of racing a day
+with four players, or 14 hours with two, for all rooms together. Past the limit online rooms stop working until
+00:00 UTC; there is no bill.
+
+The address is public, as it is part of the game. Somebody could use up the day's allowance with it, but not reach
+anything else.
+
+## Testing
+
+```bash
+cd server && npm install && npx wrangler dev --port 8787
+godot --headless res://tests/online_check.tscn -- ws://localhost:8787   # in another terminal
+```

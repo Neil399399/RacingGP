@@ -1,0 +1,8 @@
+{
+  // 連線比賽的轉送伺服器，部署方式見 server/README.md
+  "name": "racinggp-relay",
+  "main": "src/relay.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

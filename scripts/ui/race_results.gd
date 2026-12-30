@@ -76,9 +76,10 @@ func open(p_director: RaceDirector) -> void:
 	table.custom_minimum_size = Vector2(_table_width(), 44.0 + ROW * director.entries.size())
 	# 生涯的一站只比一次，成績已經算進積分
 	var in_career := director.settings.career != null
-	buttons[0].visible = not in_career
-	buttons[1].visible = not in_career
-	buttons[2].visible = in_career
+	var again := not in_career and not director.settings.is_online()
+	buttons[0].visible = again
+	buttons[1].visible = again
+	buttons[2].visible = not again
 	_link_focus()
 	visible = true
 	_update_text()
@@ -107,10 +108,13 @@ func _update_text() -> void:
 	if director == null:
 		return
 	_update_title()
+	var online := director.settings.is_online()
 	info.text = "%s   ·   %s   ·   %s" % [director.track.def.display_name.to_upper(), I18n.f("%d LAPS", director.settings.laps),
-		I18n.t(RaceSettings.LEVEL_NAMES[director.settings.level])]
+		I18n.t("ONLINE RACE" if online else RaceSettings.LEVEL_NAMES[director.settings.level])]
 	for i in buttons.size():
 		buttons[i].text = I18n.t(BUTTON_TEXTS[i])
+	if online:
+		buttons[2].text = I18n.t("BACK TO THE ROOM")
 	hint.text = I18n.t("D-PAD SELECT · A CONFIRM" if InputSetup.is_using_joypad() else "←→ SELECT · ENTER CONFIRM · CLICK OR TAP")
 	table.queue_redraw()
 
@@ -178,6 +182,8 @@ func _draw_table() -> void:
 ## 第 i 名的成績（含罰時）：冠軍是總時間，其他人是差距。分割畫面的成績表也用。
 static func result_text(director: RaceDirector, i: int) -> String:
 	var e := director.order[i]
+	if e.retired:
+		return I18n.t("LEFT")
 	if not e.finished:
 		return I18n.t("ON TRACK")
 	var first := director.order[0]

@@ -26,6 +26,7 @@ LapRecords="*res://scripts/autoload/lap_records.gd"
 MenuMusic="*res://scripts/autoload/menu_music.gd"
 Volume="*res://scripts/autoload/volume.gd"
 PlayTime="*res://scripts/autoload/play_time.gd"
+Online="*res://scripts/autoload/online.gd"
 
 [display]
 
@@ -44,6 +45,10 @@ window/handheld/orientation=4
 common/physics_ticks_per_second=120
 common/max_physics_steps_per_frame=12
 common/physics_interpolation=true
+
+[racinggp]
+
+online/relay_url=""
 
 [rendering]
 

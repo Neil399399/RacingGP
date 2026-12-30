@@ -27,6 +27,8 @@ var damage := true
 var auto_straight := OS.has_feature("mobile")
 ## 生涯賽季的一站：對手與發車格由賽季決定；一般比賽是 null，也不會存檔
 var career: Career
+## 連線比賽的所有玩家（包括自己），順序就是發車格；其他比賽是空的，也不會存檔
+var online: Array[OnlinePlayer] = []
 
 
 static func max_opponents() -> int:
@@ -88,10 +90,16 @@ func is_race() -> bool:
 	return opponents > 0 or laps > 0
 
 
+func is_online() -> bool:
+	return not online.is_empty()
+
+
 ## 玩家的發車格（0 = 桿位）。
 func player_slot() -> int:
 	if career:
 		return career.grid().find(Career.PLAYER)
+	if is_online():
+		return online.find(Online.me)
 	match grid:
 		Grid.POLE:
 			return 0
