@@ -62,9 +62,9 @@ jobs:
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE}"
           mkdir -p ~/godot && cd ~/godot
           # Since 4.8 the editor ships per architecture (no universal zip); this runner is Intel.
-          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_RELEASE}_macos.x86_64.zip"
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip "$base/Godot_v${GODOT_RELEASE}_macos.x86_64.zip"
           unzip -q godot.zip && rm godot.zip
-          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz"
+          curl -fsSL --retry 5 --retry-all-errors -o templates.tpz "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz"
           tdir="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tdir"
           unzip -q -j templates.tpz templates/macos.zip templates/ios.zip templates/version.txt -d "$tdir"
@@ -123,8 +123,16 @@ jobs:
           cp -R build/macos/RacingGP.app "$stage/"
           ln -s /Applications "$stage/Applications"
           mkdir -p dist
-          hdiutil create -volname "RacingGP" -srcfolder "$stage" -fs HFS+ -format UDZO -ov \
-            "dist/RacingGP-${{ steps.ver.outputs.version }}-macOS.dmg"
+          # macOS sometimes still holds the temporary image ("hdiutil: create failed - Resource busy"),
+          # so wait a little and try again.
+          for try in 1 2 3 4 5; do
+            if hdiutil create -volname "RacingGP" -srcfolder "$stage" -fs HFS+ -format UDZO -ov \
+            "dist/RacingGP-${{ steps.ver.outputs.version }}-macOS.dmg"; then
+              break
+            fi
+            [[ "$try" -lt 5 ]] || exit 1
+            sleep $((try * 5))
+          done
 
       - name: Export iOS Xcode project
         env:

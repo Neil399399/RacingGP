@@ -20,16 +20,18 @@ To add the `.exe` to a release that already exists, start a manual run and enter
 The `.exe` is not code-signed, so Windows SmartScreen may show "Windows protected your PC". Click
 **More info → Run anyway**.
 
-A graphics card with a current Direct3D 12 or Vulkan driver is required (Forward+ renderer). The game
-uses Direct3D 12 and falls back to Vulkan where Direct3D 12 is not supported: with Vulkan, the car
-select page was drawn with stretched, garbled panels on a GeForce GTX 1050 (driver 560.94).
+A graphics card with a current Vulkan or Direct3D 12 driver is required (Forward+ renderer). The game
+uses Vulkan and falls back to Direct3D 12 where Vulkan is not supported.
 
-If the game does not start or looks wrong, update the graphics driver first, then try the other
-driver from a command prompt:
+If panels are drawn stretched or garbled (seen on the car select page with a GeForce GTX 1050, driver
+560.94), update the graphics driver first, then try Direct3D 12 from a command prompt:
 
 ```
-RacingGP-<version>-Windows.exe --rendering-driver vulkan
+RacingGP-<version>-Windows.exe --rendering-driver d3d12
 ```
+
+Direct3D 12 is not the default because v0.10.0, which used it, was reported to crash on a PC with
+integrated graphics.
 
 Settings, lap records and wheel profiles are kept in `%APPDATA%\Godot\app_userdata\RacingGP\`, shared
 with runs from the Godot editor, so they survive replacing the `.exe` with a newer version.
