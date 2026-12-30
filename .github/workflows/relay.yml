@@ -1,0 +1,68 @@
+name: Online relay
+
+# Three real games race each other through the relay server (server/), run locally with wrangler.
+# checks.yml already covers races on the same network.
+
+on:
+  pull_request:
+    paths:
+      - "server/**"
+      - "scripts/online/**"
+      - scripts/autoload/online.gd
+      - "tests/online_*"
+      - .github/workflows/relay.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_RELEASE: "4.8-stable"
+
+jobs:
+  race:
+    concurrency:
+      group: relay-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download Godot ${{ env.GODOT_RELEASE }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_RELEASE}_linux.x86_64" >> "$GITHUB_ENV"
+
+      # The shared copy comes from import-cache.yml on master.
+      - name: Restore imported assets
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot/imported
+          key: imported-${{ env.GODOT_RELEASE }}-${{ hashFiles('assets/**', 'resources/**', 'ui/**', 'icon.svg', '**/*.import', 'project.godot') }}
+          restore-keys: imported-${{ env.GODOT_RELEASE }}-
+          enableCrossOsArchive: true
+
+      - name: Import project
+        run: '"$GODOT" --headless --import'
+
+      - name: Start the relay
+        working-directory: server
+        run: |
+          npm ci
+          npx wrangler dev --port 8787 > "$RUNNER_TEMP/relay.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8787/
+
+      - name: Race through it
+        run: '"$GODOT" --headless res://tests/online_check.tscn -- ws://localhost:8787'
+
+      - name: Relay log
+        if: failure()
+        run: cat "$RUNNER_TEMP/relay.log"

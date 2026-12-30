@@ -1,5 +1,6 @@
 extends Check
-## tests/online_check.gd 開的另一個遊戲，不單獨執行。參數：角色、連接埠、交換檔案用的資料夾。
+## tests/online_check.gd 開的另一個遊戲，不單獨執行。參數：角色、連接埠、交換檔案用的資料夾、
+## 房間代碼或位址、轉送伺服器的網址（可以是空的）。
 ## - old：版本不同，應該被拒絕
 ## - racer：加入、比賽、完賽、回房間，直到主機關閉房間
 ## - quitter：加入後一直開，等著被強制結束
@@ -29,6 +30,8 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	Online.port = int(args[1])
 	folder = args[2]
+	var where := args[3]
+	Online.relay_url = args[4]
 	survive_scene_changes()
 	PlayerName.save(args[0])
 	if args[0] == "old":
@@ -36,7 +39,7 @@ func _run() -> void:
 		Online.multiplayer.connected_to_server.connect(func():
 			Online._make_me(2)
 			Online._hello.rpc_id(1, Online.PROTOCOL + 1, Online.me.to_data()))
-		Online.join("127.0.0.1")
+		Online.join(where)
 		expect(await _until(func(): return Online.state == Online.State.OFFLINE, 10.0), "refused")
 		expect(Online.notice == "The host has a different version of the game.", "and told why")
 		return
@@ -44,10 +47,10 @@ func _run() -> void:
 	get_tree().change_scene_to_file(Online.LOBBY_SCENE)
 	await frames(3)
 	var lobby := get_tree().current_scene as OnlineLobby
-	lobby.address_row.edit.text = "127.0.0.1"
+	lobby.address_row.edit.text = where
 	lobby._join()
 	expect(await _until(func(): return Online.state == Online.State.LOBBY, 10.0), "in the room")
-	expect(OnlineLobby._saved_address() == "127.0.0.1", "the address is remembered")
+	expect(OnlineLobby._saved_address() == where, "the address is remembered")
 	var track := Online.track
 	lobby._change(&"track", 1)
 	expect(Online.track == track and track.id == "test", "only the host changes the circuit")

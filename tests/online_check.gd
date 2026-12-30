@@ -1,6 +1,7 @@
 extends Check
 ## 連線比賽：真的開另外幾個遊戲（tests/online_guest.gd），經由網路加入、一起比賽、中途斷線、完賽、回房間。
 ## 用法：godot --headless res://tests/online_check.tscn（不能加 --fixed-fps，幾個遊戲的時間才會一致）
+## 經由轉送伺服器：先在 server/ 執行 npx wrangler dev，再加上 -- ws://localhost:8787
 
 ## 比對對手車的位置時，允許的平均 / 最大誤差（公尺）。單獨跑約 0.4 / 0.6；機器忙的時候遊戲會卡住一下，要留餘裕
 const MEAN_ERROR := 1.5
@@ -9,16 +10,18 @@ const MAX_ERROR := 8.0
 var folder: DirAccess
 var guest := 0
 var quitter := 0
+## 轉送伺服器的網址；空的 = 直接連
+var relay := ""
 
 
 func _init() -> void:
 	time_limit = 240.0
 
 
-func _launch(mode: String) -> int:
+func _launch(mode: String, where := Online.room_code if relay else "127.0.0.1") -> int:
 	return OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
 		"res://tests/online_guest.tscn", "--log-file", folder.get_current_dir().path_join(mode + ".log"),
-		"--", mode, str(Online.port), folder.get_current_dir()])
+		"--", mode, str(Online.port), folder.get_current_dir(), where, relay])
 
 
 ## 等到條件成立；逾時回傳 false。
@@ -39,17 +42,27 @@ func _run() -> void:
 	folder = DirAccess.create_temp("racinggp-online-%d" % OS.get_process_id())
 	Online.port = 30000 + OS.get_process_id() % 20000
 	_check_data()
+	if not OS.get_cmdline_user_args().is_empty():
+		relay = OS.get_cmdline_user_args()[0]
+	Online.relay_url = relay
 	survive_scene_changes()
 	PlayerName.save("HOST")
 	GameState.selected_track = load("res://resources/tracks/test_circuit.tres")
 	get_tree().change_scene_to_file(Online.LOBBY_SCENE)
 	await frames(3)
 	var lobby := get_tree().current_scene as OnlineLobby
-	expect(lobby != null and lobby.entry_page.visible and get_viewport().gui_get_focus_owner() == lobby.host_button, "the page starts with OPEN A ROOM")
+	expect(lobby != null and lobby.entry_page.visible and get_viewport().gui_get_focus_owner() == (lobby.online_button if relay else lobby.host_button), "the page starts with OPEN A ROOM")
 	lobby.address_row.edit.text = "hello"
 	lobby._join()
 	expect(Online.state == Online.State.OFFLINE and not lobby.notice.text.is_empty(), "something that is not an IP address is explained")
-	lobby._open_room()
+	if relay:
+		lobby.address_row.edit.text = "zz zz2"
+		lobby._join()
+		expect(await _until(func(): return Online.state == Online.State.OFFLINE, 10.0) and Online.notice == "There is no room with this code.", "a wrong room code is explained")
+		lobby._open_online_room()
+		expect(await _until(func(): return Online.state == Online.State.LOBBY, 10.0) and lobby.address.text == Online.room_code, "the room gets a code (%s)" % Online.room_code)
+	else:
+		lobby._open_room()
 	expect(lobby.room_page.visible and Online.is_host() and Online.players.size() == 1, "opening a room")
 	Online.start_race()
 	expect(Online.state == Online.State.LOBBY, "nobody to race against: no start")
@@ -103,6 +116,7 @@ func _check_data() -> void:
 	expect(OnlinePlayer.from_data([1, "a"]) == null and OnlinePlayer.from_data("x") == null, "so is a malformed player")
 	var e := RaceEntry.new()
 	expect(not e.read_report([1, 2]) and not e.read_report([1, 0.0, 0.0, 0.0, true, INF, 0, 0.0]) and e.laps_done == 0, "and a malformed result")
+	expect(Online.read_code(" k7m-2p ") == "K7M2P" and Online.read_code("K7M20").is_empty() and Online.read_code("K7M2").is_empty(), "room codes can be typed loosely")
 	expect(Array(Online.sort_addresses(["::1", "127.0.0.1", "172.20.0.1", "10.0.0.5", "8.8.8.8", "192.168.1.2"])) == ["192.168.1.2", "10.0.0.5", "172.20.0.1"], "home network addresses come first")
 
 
@@ -158,7 +172,9 @@ func _check_race() -> void:
 	expect(await _until(func(): return FileAccess.file_exists(folder.get_current_dir().path_join("results.txt")), 20.0), "theirs too")
 	var here := d.order.map(func(e: RaceEntry) -> float: return e.finish_time)
 	var there: Array = _read("results.txt")
-	expect(here == there, "both games show the same finishing times (%s, %s)" % [here, there])
+	# 寫成文字再讀回來，最後一位小數可能不同
+	var same := here.size() == there.size() and range(here.size()).all(func(i: int) -> bool: return is_equal_approx(here[i], there[i]))
+	expect(same, "both games show the same finishing times (%s, %s)" % [here, there])
 
 	race.hud.results.buttons[2].pressed.emit()
 	await frames(3)

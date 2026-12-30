@@ -1,7 +1,7 @@
 class_name OnlineLobby
 extends Control
 ## 連線比賽的頁面，有兩個樣子：
-## - 還沒連線：填名稱，開房間，或輸入主機的 IP 位址加入
+## - 還沒連線：填名稱，開房間（網際網路或同一個網路），或輸入房間代碼 / 主機的 IP 位址加入
 ## - 在房間裡：左邊選車（主機還能選賽道與規則），右邊是玩家名單；大家都準備好後主機開始
 ## 連線本身在 Online，這裡只負責顯示和操作。
 
@@ -16,7 +16,8 @@ var hint: Label
 var entry_page: Control
 var intro: Label
 var name_row: PlayerNameRow
-var host_button: Button
+var online_button: Button    ## 開網際網路房間；沒有設定轉送伺服器時藏起來
+var host_button: Button      ## 開同一個網路的房間
 var address_row: TextRow
 var join_button: Button
 var home_button: Button
@@ -48,6 +49,11 @@ func _ready() -> void:
 func _open_room() -> void:
 	if Online.state == Online.State.OFFLINE:
 		Online.host()
+
+
+func _open_online_room() -> void:
+	if Online.state == Online.State.OFFLINE:
+		Online.host_online()
 
 
 func _join() -> void:
@@ -138,10 +144,15 @@ func _refresh() -> void:
 		hint.text = I18n.t("↑↓ SELECT · ←→ CHANGE · ENTER / A START · ESC / B BACK · F2 LANGUAGE" if Online.is_host() \
 			else "↑↓ SELECT · ←→ CHANGE · ENTER / A READY · ESC / B LEAVE · F2 LANGUAGE")
 	else:
-		intro.text = I18n.t("2 to 4 players on the same network, each on their own device. One opens a room; the others type the IP address shown on that screen.")
+		var internet := not Online.relay_url.is_empty()
+		online_button.visible = internet
+		intro.text = I18n.t("2 to 4 players, each on their own device. One opens a room; the others type the room code or IP address shown on that screen." if internet \
+			else "2 to 4 players on the same network, each on their own device. One opens a room; the others type the IP address shown on that screen.")
+		online_button.text = I18n.t("OPEN A ROOM · INTERNET")
+		_link([name_row.edit, online_button, host_button, address_row.edit, join_button, home_button])
 		name_row.update_text()
-		host_button.text = I18n.t("OPEN A ROOM")
-		address_row.label.text = I18n.t("HOST'S IP ADDRESS")
+		host_button.text = I18n.t("OPEN A ROOM · SAME NETWORK" if internet else "OPEN A ROOM")
+		address_row.label.text = I18n.t("ROOM CODE OR IP ADDRESS" if internet else "HOST'S IP ADDRESS")
 		join_button.text = I18n.t("CONNECTING…" if joining else "JOIN A ROOM")
 		home_button.text = I18n.t("◀  BACK")
 		hint.text = I18n.t("↑↓ SELECT · ENTER / A CONFIRM · ESC / B BACK · F2 LANGUAGE")
@@ -149,7 +160,7 @@ func _refresh() -> void:
 	if Online.state != _was_state:
 		var page_changed := in_room != (_was_state == Online.State.LOBBY)
 		if page_changed or _was_state < 0:
-			(rows[0 if Online.is_host() else HOST_ROWS.size()] if in_room else host_button).grab_focus()
+			(rows[0 if Online.is_host() else HOST_ROWS.size()] if in_room else (online_button if online_button.visible else host_button)).grab_focus()
 		_was_state = Online.state
 
 
@@ -186,9 +197,10 @@ func _refresh_room() -> void:
 
 	if hosting:
 		var mine := Online.local_addresses().slice(0, 2)
-		address_title.text = I18n.t("OTHERS JOIN WITH THIS IP ADDRESS")
-		address.text = I18n.t("NO NETWORK FOUND") if mine.is_empty() else "\n".join(mine)
-		if OS.get_name() == "Windows":
+		var by_code := not Online.room_code.is_empty()
+		address_title.text = I18n.t("OTHERS JOIN WITH THIS ROOM CODE" if by_code else "OTHERS JOIN WITH THIS IP ADDRESS")
+		address.text = Online.room_code if by_code else I18n.t("NO NETWORK FOUND") if mine.is_empty() else "\n".join(mine)
+		if OS.get_name() == "Windows" and not by_code:
 			room_note.text += "\n" + I18n.t("Windows may ask to allow RacingGP through the firewall: choose Allow.")
 	else:
 		var host := Online.find(Online.HOST_ID)
@@ -267,12 +279,14 @@ func _build_entry() -> Control:
 	col.add_child(_spacer(16))
 	name_row = PlayerNameRow.new()
 	col.add_child(name_row)
+	online_button = _button(Vector2(0, 72), 28, _open_online_room)
+	col.add_child(online_button)
 	host_button = _button(Vector2(0, 72), 28, _open_room)
 	col.add_child(host_button)
 	col.add_child(_spacer(24))
 	address_row = TextRow.new()
 	address_row.edit.max_length = 45
-	address_row.edit.placeholder_text = "192.168.1.23"
+	address_row.edit.placeholder_text = "192.168.1.23" if Online.relay_url.is_empty() else "K7M2P"
 	address_row.edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
 	address_row.edit.text_submitted.connect(func(_t): _join())
 	col.add_child(address_row)
@@ -282,7 +296,6 @@ func _build_entry() -> Control:
 	home_button = _button(Vector2(200, 60), 22, _back, true)
 	home_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(home_button)
-	_link([name_row.edit, host_button, address_row.edit, join_button, home_button])
 	return center
 
 
@@ -341,8 +354,9 @@ func _build_room() -> Control:
 
 
 ## 上下鍵依序移動、頭尾相接。頁面還沒進場景樹，用相對路徑要等 ready 之後。
-func _link(items: Array[Control]) -> void:
+func _link(all: Array[Control]) -> void:
 	var link := func():
+		var items := all.filter(func(c: Control) -> bool: return c.visible)
 		for i in items.size():
 			items[i].focus_neighbor_top = items[i].get_path_to(items[i - 1])
 			items[i].focus_neighbor_bottom = items[i].get_path_to(items[(i + 1) % items.size()])

@@ -7,6 +7,8 @@ signal player_left(entry: RaceEntry)
 
 ## 每幾個物理步送一次（120 Hz / 4 = 每秒 30 次）
 const SEND_EVERY := 4
+## 經過轉送伺服器時每秒 20 次：免費額度依封包數計算
+const SEND_EVERY_RELAY := 6
 
 var director: RaceDirector
 var _entries := {}   ## 網路編號 -> RaceEntry
@@ -39,7 +41,7 @@ func setup(p_director: RaceDirector) -> void:
 
 func _physics_process(_delta: float) -> void:
 	_step += 1
-	if _step % SEND_EVERY == 0:
+	if _step % (SEND_EVERY if Online.room_code.is_empty() else SEND_EVERY_RELAY) == 0:
 		var s := director.player.car.read_state()
 		s.time = director.time
 		Online.send_state(s.pack())

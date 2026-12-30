@@ -1,7 +1,9 @@
 extends Node
 ## 連線比賽：開房間、加入房間、房間裡的名單、一起開始，以及比賽中的封包收發。
 ##
-## 一位玩家開房間當主機，其他人輸入他的 IP 位址加入（同一個區網，或 Tailscale 這類虛擬區網）。
+## 一位玩家開房間當主機，其他人加入。有兩種連法：
+## - 網際網路：經由轉送伺服器（RoomCodePeer），其他人輸入五個字的房間代碼
+## - 同一個網路：直接連（ENet），其他人輸入主機的 IP 位址，不需要伺服器
 ## 主機決定賽道與規則、保管名單、宣布開始；車子則是各開各的：每台電腦只算自己那台車的物理，
 ## 再把位置送給大家（RaceSync、RemoteCar）。所有網路呼叫都在這個檔案，因為每台電腦上這個節點的路徑一定相同。
 ##
@@ -21,7 +23,12 @@ const PORT := 24565
 const MAX_PLAYERS := 4
 ## 封包格式改了就加 1，版本不同的遊戲不能連在一起
 const PROTOCOL := 1
-const JOIN_TIMEOUT := 8.0
+const JOIN_TIMEOUT := 10.0
+## 轉送伺服器的網址（wss://…），部署方式見 server/README.md。空的 = 不能用房間代碼
+const RELAY_SETTING := "racinggp/online/relay_url"
+## 房間代碼用的字；沒有容易看錯的 I、L、O、0、1。要和 server/src/relay.js 一樣
+const CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+const CODE_LENGTH := 5
 const HOST_ID := 1
 ## 多久沒回應算斷線（毫秒，[最短, 最長]）。載入賽道時程式會卡住好幾秒，要等久一點
 const PATIENCE_RACING := [6000, 12000]
@@ -43,6 +50,9 @@ var lights_delay := 1.0
 
 ## 檢查會換掉，才不會和開著的遊戲搶
 var port := PORT
+var relay_url: String = ProjectSettings.get_setting(RELAY_SETTING, "")
+## 網際網路房間的代碼；同一個網路的房間是空的
+var room_code := ""
 
 var _join_time := 0.0
 ## 主機用：這場比賽已經載入完成的人
@@ -53,7 +63,7 @@ var _lights_on := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func(): _drop("Could not connect to that address."))
+	multiplayer.connection_failed.connect(func(): _drop(_no_answer()))
 	multiplayer.server_disconnected.connect(func(): _drop("The host closed the room or the connection was lost."))
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -67,7 +77,19 @@ func _process(delta: float) -> void:
 	if state == State.JOINING:
 		_join_time += delta
 		if _join_time > JOIN_TIMEOUT:
-			_drop("Could not connect to that address.")
+			_drop(_no_answer())
+
+
+func _no_answer() -> String:
+	var relay := multiplayer.multiplayer_peer as RoomCodePeer
+	if relay == null:
+		return "Could not connect to that address."
+	match relay.refusal:
+		"full":
+			return "The room is full."
+		"no_room":
+			return "There is no room with this code."
+	return "Could not reach the online server. Check your internet connection."
 
 
 func is_connected_to_room() -> bool:
@@ -119,29 +141,75 @@ func host() -> bool:
 		_drop("Could not open a room. Is another copy of the game already hosting?")
 		return false
 	multiplayer.multiplayer_peer = peer
+	_enter_own_room()
+	return true
+
+
+## 開網際網路房間：要等伺服器給代碼。
+func host_online() -> bool:
+	leave()
+	var peer := _open_relay("")
+	if peer == null:
+		return false
+	peer.room_opened.connect(func():
+		room_code = peer.code
+		_enter_own_room())
+	return true
+
+
+func _enter_own_room() -> void:
 	_make_me(HOST_ID)
 	me.ready = true
 	players = [me]
 	track = GameState.get_selected_track()
 	state = State.LOBBY
 	lobby_changed.emit()
-	return true
 
 
-func join(address: String) -> bool:
-	leave()
-	address = address.strip_edges()
-	if not address.is_valid_ip_address():
-		_drop("Enter the IP address shown on the host's screen, for example 192.168.1.23.")
-		return false
-	var peer := ENetMultiplayerPeer.new()
-	if peer.create_client(address, port) != OK:
-		_drop("Could not connect to that address.")
-		return false
+func _open_relay(code: String) -> RoomCodePeer:
+	var peer := RoomCodePeer.new()
+	if relay_url.is_empty() or peer.open(relay_url, code) != OK:
+		_drop("Online rooms are not available in this version.")
+		return null
 	multiplayer.multiplayer_peer = peer
+	room_code = code
+	_wait_to_join()
+	return peer
+
+
+func _wait_to_join() -> void:
 	state = State.JOINING
 	_join_time = 0.0
 	lobby_changed.emit()
+
+
+## 使用者輸入的房間代碼整理成大寫、去掉空白；不是代碼就回傳空字串。
+static func read_code(typed: String) -> String:
+	var code := typed.to_upper().replace(" ", "").replace("-", "")
+	if code.length() != CODE_LENGTH:
+		return ""
+	for c in code:
+		if not CODE_LETTERS.contains(c):
+			return ""
+	return code
+
+
+## where：房間代碼或主機的 IP 位址。
+func join(where: String) -> bool:
+	leave()
+	var address := where.strip_edges()
+	if not address.is_valid_ip_address():
+		var code := read_code(where)
+		if not code.is_empty():
+			return _open_relay(code) != null
+		_drop("Enter the room code or the IP address shown on the host's screen.")
+		return false
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_client(address, port) != OK:
+		_drop(_no_answer())
+		return false
+	multiplayer.multiplayer_peer = peer
+	_wait_to_join()
 	return true
 
 
@@ -149,8 +217,9 @@ func leave() -> void:
 	notice = ""
 	state = State.OFFLINE
 	players = []
+	room_code = ""
 	_loaded.clear()
-	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+	if not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	lobby_changed.emit()

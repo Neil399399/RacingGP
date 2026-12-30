@@ -46,6 +46,10 @@ common/physics_ticks_per_second=120
 common/max_physics_steps_per_frame=12
 common/physics_interpolation=true
 
+[racinggp]
+
+online/relay_url=""
+
 [rendering]
 
 renderer/rendering_method="forward_plus"
