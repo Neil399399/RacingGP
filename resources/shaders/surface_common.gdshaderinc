@@ -53,3 +53,16 @@ vec3 surf_normal(vec3 nt, vec3 geo) {
 	vec3 B = normalize(vec3(0.0, 0.0, 1.0) - N * N.z);
 	return normalize(T * nt.x + N * nt.y + B * nt.z);
 }
+
+// 草地的自然變化：枯黃、深淺不一的草疊在一起，並降低整體飽和度。macro = Surf.macro（最大的尺度，不必再取樣）。
+vec3 surf_natural(vec3 albedo, sampler2D variation_t, vec2 pos, float macro, float amount) {
+	float mid = texture(variation_t, pos / 31.0 + 0.47).r;
+	float small = texture(variation_t, pos / 4.7).r;
+	float l = dot(albedo, vec3(0.3, 0.6, 0.1));
+	vec3 a = mix(vec3(l), albedo, 0.8);
+	float dry = smoothstep(0.42, 0.72, macro * 0.45 + mid * 0.35 + small * 0.2 + 0.03);
+	a = mix(a, l * vec3(1.42, 1.26, 0.62), dry * 0.5);
+	float lush = smoothstep(0.5, 0.75, mid * 0.5 + (1.0 - macro) * 0.5);
+	a *= mix(1.12, 0.82, lush) * (0.8 + small * 0.4);
+	return mix(albedo, a, amount);
+}

@@ -159,7 +159,7 @@ func _runoff_material(blend: bool) -> ShaderMaterial:
 	if not blend:
 		return m
 	var ground := load(TrackEnvironment.GROUND_MATS[def.style]) as ShaderMaterial
-	for param: String in ["albedo_tex", "normal_tex", "roughness_tex", "tint", "macro_tint", "tile_size", "detail_scale", "variation_size", "macro_strength", "normal_strength"]:
+	for param: String in ["albedo_tex", "normal_tex", "roughness_tex", "tint", "macro_tint", "tile_size", "detail_scale", "variation_size", "macro_strength", "normal_strength", "natural"]:
 		var v: Variant = ground.get_shader_parameter(param)
 		if v != null:
 			m.set_shader_parameter("ground_" + param, v)

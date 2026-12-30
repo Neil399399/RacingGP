@@ -264,9 +264,10 @@ Track surfaces and the sky use real photo-scanned PBR assets (albedo, normal and
 - **Engine:** twelve looped layers (six rpm points, on and off throttle) crossfaded by rpm and load, with the pitch following `CarController.rpm`. The layers hold the same engine cycles in the same phase and run in one `AudioStreamSynchronized`, so they never beat against each other.
 - **Upshift:** ignition cut, exhaust crack, and the pitch drops with the gear ratio. **Downshift:** throttle blip and a softer double pop as the revs jump up. Works for both the automatic and the manual gearbox.
 - Also: turbo whistle and bypass hiss on lift-off, MGU-K whine under power and braking, overrun crackle, rev-limiter stutter. Turbo and MGU-K are louder in the cockpit and T-cam views.
+- **One voice per car:** `CarDefinition.engine_voice` (`resources/cars/*_voice.tres`) holds each car's engine loops, turbo pitch and spool time, gearshift pitch and overrun crackle. AI cars use the voice of their own model.
 - All of it goes through an `Engine` audio bus and pauses with the race.
 
-The sounds are synthesised by `python3 tools/make_engine_sounds.py` (needs numpy). The game uses its `v6_deep` profile; `v6`, `v8`, `v10` and `v12` are also there (pass the name, then set `PITCH` in `engine_audio.gd` to the value it prints). There are no recordings or third-party samples.
+The sounds are synthesised by `python3 tools/make_engine_sounds.py` (needs numpy). It has one profile per car, plus `v6_deep`, `v6`, `v8`, `v10` and `v12`: `tr5=v10` puts one on a car (then set `revs` in its voice file to the value it prints). Only the turbo sizes (small Ferrari, large Mercedes and Audi) and the shared Mercedes / McLaren power unit follow the real 2026 cars; the timbres are an interpretation. There are no recordings or third-party samples.
 
 ## Volume
 

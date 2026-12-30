@@ -155,6 +155,7 @@ func _spawn(e: RaceEntry, parent: Node) -> CarController:
 	car.set_tyre(e.tyre)
 	var audio := RivalAudio.new()
 	audio.name = "RivalAudio"
+	audio.voice = e.car_def.engine_voice
 	car.add_child(audio)
 	# 防穿牆元件（車輛場景有掛才啟用）
 	var guard := car.get_node_or_null(^"BoundsGuard")

@@ -3,25 +3,31 @@ extends Node
 ## 引擎與換檔音效（掛在 CarController 底下）。
 ##
 ## 引擎聲 = 多層迴圈：每個轉速錨點各有「有油門 / 收油門」兩層，依轉速與負載交叉淡化，
-## 再用 rpm × PITCH / NOMINAL_RPM 調整音高。所有層的引擎循環數與相位都相同，放在同一個
+## 再用 rpm × 聲音設定的 revs / NOMINAL_RPM 調整音高。所有層的引擎循環數與相位都相同，放在同一個
 ## AudioStreamSynchronized 裡同步播放，淡化時不會互相抵消或產生拍頻。
 ## 換檔：轉速直接取自 CarController，所以音高會跟著齒比跳動；另外
 ## - 升檔：點火切斷（瞬間收掉負載層）+ 排氣爆裂聲
 ## - 降檔：補油（負載層短暫升起）+ 較悶的雙響
 ## 另有渦輪哨音、收油洩壓、MGU-K 嘯叫、收油回火與斷油跳動。
 ##
+## 每台車的音色、渦輪與換檔聲不同，由 CarDefinition.engine_voice（EngineVoice）決定。
+##
 ## 音檔全部由 tools/make_engine_sounds.py 合成，沒有使用錄音或第三方素材。
 
 const DIR := "res://assets/audio/engine/"
 const BUS := &"Engine"
-## 以下三項需與 tools/make_engine_sounds.py 一致（PITCH = 所用引擎設定的 revs）。
-## 目前是低沉 V6：聽起來的轉速是遊戲轉速的 0.8 倍。
-const PITCH := 0.8
+## 車款沒有指定引擎聲時用的（例如測試直接放一台車）
+const DEFAULT_VOICE := "res://resources/cars/gp1_voice.tres"
+## 以下兩項需與 tools/make_engine_sounds.py 一致
 const NOMINAL_RPM := 8000.0
 const ANCHORS: Array[float] = [4000.0, 6000.0, 8500.0, 11000.0, 13000.0, 15000.0]
 
 const SILENT_DB := -80.0
-const ENGINE_DB := -7.0
+const ENGINE_DB := -6.0
+const TURBO_DB := -27.0
+const SHIFT_UP_DB := -7.0
+const SHIFT_DOWN_DB := -10.0
+const POP_DB := -13.0
 ## 換檔 / 補油對負載層的影響時間（秒）
 const UPSHIFT_CUT_EXTRA := 0.012
 const DOWNSHIFT_BLIP := 0.11
@@ -36,6 +42,7 @@ var boost := 0.0        ## 渦輪轉速（0~1）
 var upshifts_played := 0
 var downshifts_played := 0
 
+var voice: EngineVoice
 var engine: AudioStreamPlayer
 var turbo: AudioStreamPlayer
 var ers: AudioStreamPlayer
@@ -61,22 +68,38 @@ func _ready() -> void:
 		set_process(false)
 		return
 	ensure_bus()
+	engine = _player(null, SILENT_DB)
+	turbo = _player(load(DIR + "turbo.wav"), SILENT_DB)
+	ers = _player(load(DIR + "ers.wav"), SILENT_DB)
+	_shift_up = _player(_variants("shift_up", 2), SHIFT_UP_DB, 3)
+	_shift_down = _player(_variants("shift_down", 2), SHIFT_DOWN_DB, 3)
+	_pop = _player(_variants("pop", 3), POP_DB, 4)
+	_bypass = _player(load(DIR + "bypass.wav"), -20.0, 2)
+	set_voice(load(DEFAULT_VOICE))
+	_gear = _car.gear
+	_car.gear_changed.connect(_on_gear_changed)
+
+
+## 換成某台車的引擎聲（進賽道前呼叫；播放中換會從頭播）。
+func set_voice(new_voice: EngineVoice) -> void:
+	if new_voice == null or new_voice == voice or engine == null:
+		return
+	voice = new_voice
 	_bank = AudioStreamSynchronized.new()
 	_bank.stream_count = ANCHORS.size() * 2
 	for i in ANCHORS.size():
-		_bank.set_sync_stream(i * 2, load(DIR + "engine_on_%d.wav" % int(ANCHORS[i])))
-		_bank.set_sync_stream(i * 2 + 1, load(DIR + "engine_off_%d.wav" % int(ANCHORS[i])))
+		_bank.set_sync_stream(i * 2, voice.loop(ANCHORS[i], true))
+		_bank.set_sync_stream(i * 2 + 1, voice.loop(ANCHORS[i], false))
 		_bank.set_sync_stream_volume(i * 2, SILENT_DB)
 		_bank.set_sync_stream_volume(i * 2 + 1, SILENT_DB)
-	engine = _player(_bank, SILENT_DB)
-	turbo = _player(load(DIR + "turbo.wav"), SILENT_DB)
-	ers = _player(load(DIR + "ers.wav"), SILENT_DB)
-	_shift_up = _player(_variants("shift_up", 2), -7.0, 3)
-	_shift_down = _player(_variants("shift_down", 2), -10.0, 3)
-	_pop = _player(_variants("pop", 3), -13.0, 4)
-	_bypass = _player(load(DIR + "bypass.wav"), -20.0, 2)
-	_gear = _car.gear
-	_car.gear_changed.connect(_on_gear_changed)
+	engine.stream = _bank
+	_shift_up.pitch_scale = voice.upshift_pitch
+	_shift_up.volume_db = SHIFT_UP_DB + voice.shift_db
+	_shift_down.pitch_scale = voice.downshift_pitch
+	_shift_down.volume_db = SHIFT_DOWN_DB + voice.shift_db
+	_pop.pitch_scale = voice.upshift_pitch
+	_pop.volume_db = POP_DB + voice.shift_db
+	_bypass.pitch_scale = voice.bypass_pitch()
 
 
 ## 引擎聲走自己的 bus（總音量在 Master，見 volume.gd）；限制器避免多個聲音疊加時破音。
@@ -129,7 +152,7 @@ func _process(delta: float) -> void:
 	var throttle := _engine_throttle()
 
 	_update_load(delta, throttle, rpm)
-	engine.pitch_scale = rpm * PITCH / NOMINAL_RPM
+	engine.pitch_scale = rpm * voice.revs / NOMINAL_RPM
 	engine.volume_db = ENGINE_DB + linear_to_db(maxf(_fade, 0.0001))
 	_mix_layers(rpm)
 	_update_turbo(delta, throttle, rev)
@@ -182,9 +205,9 @@ func _mix_layers(rpm: float) -> void:
 
 func _update_turbo(delta: float, throttle: float, rev: float) -> void:
 	var target := throttle * (0.35 + 0.65 * rev)
-	boost = lerpf(boost, target, 1.0 - exp(-delta / (0.45 if target > boost else 0.3)))
-	turbo.pitch_scale = lerpf(0.5, 1.15, boost)
-	turbo.volume_db = _db(boost * boost * _fade) - 27.0 + _onboard_db()
+	boost = lerpf(boost, target, 1.0 - exp(-delta / (voice.turbo_spool if target > boost else 0.3)))
+	turbo.pitch_scale = lerpf(voice.turbo_pitch_low, voice.turbo_pitch_high, boost)
+	turbo.volume_db = _db(boost * boost * _fade) + TURBO_DB + voice.turbo_db + _onboard_db()
 	# 全油門建立增壓後突然收油 → 洩壓聲
 	if boost > 0.55 and throttle > 0.6:
 		_boost_armed = true
@@ -205,7 +228,7 @@ func _update_ers(throttle: float, rev: float) -> void:
 func _update_overrun(delta: float, throttle: float, rev: float) -> void:
 	if throttle > 0.05 or rev < 0.45 or _car.launch_hold:
 		return
-	if randf() < delta * 7.0 * rev:
+	if randf() < delta * voice.pops * rev:
 		_pop.play()
 
 

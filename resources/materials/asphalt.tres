@@ -19,3 +19,4 @@ shader_parameter/macro_strength = 0.18
 shader_parameter/variation_size = 60.0
 shader_parameter/roughness_scale = 1.0
 shader_parameter/specular_amount = 0.5
+shader_parameter/aged = 1.0

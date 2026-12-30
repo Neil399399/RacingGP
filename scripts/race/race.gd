@@ -85,6 +85,7 @@ func _apply_garage_choice() -> void:
 	if car_def:
 		car.apply_setup(car_def.setup)
 		car.set_livery(car_def.livery)
+		(car.get_node(^"EngineAudio") as EngineAudio).set_voice(car_def.engine_voice)
 		var model_loader := car.get_node_or_null("ExternalModel") as CarModelLoader
 		if model_loader:
 			model_loader.load_model(car_def.model_path, car_def.model_yaw_degrees)

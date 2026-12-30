@@ -39,6 +39,7 @@ uniform float ground_variation_size = 90.0;
 uniform float ground_macro_strength = 0.25;
 uniform float ground_normal_strength = 1.0;
 uniform float ground_specular = 0.5;
+uniform float ground_natural : hint_range(0.0, 1.0) = 0.0;
 // 從路邊算起多遠開始變成地面；0 = 不混合（街道賽）
 uniform float blend_start = 0.0;
 
@@ -63,7 +64,11 @@ void fragment() {
 			Surf g = surf_sample(ground_albedo_tex, ground_normal_tex, ground_roughness_tex, variation_tex, world_pos.xz,
 					ground_tile_size, ground_detail_scale, detail_angle, ground_variation_size, ground_macro_strength,
 					ground_macro_tint.rgb, ground_normal_strength);
-			alb = mix(alb, g.albedo * ground_tint.rgb, k);
+			vec3 ground = g.albedo * ground_tint.rgb;
+			if (ground_natural > 0.0) {
+				ground = surf_natural(ground, variation_tex, world_pos.xz, g.macro, ground_natural);
+			}
+			alb = mix(alb, ground, k);
 			rough = mix(rough, g.rough, k);
 			s.n = normalize(mix(s.n, g.n, k));
 			spec = mix(spec, ground_specular, k);
