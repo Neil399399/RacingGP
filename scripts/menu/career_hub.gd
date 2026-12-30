@@ -70,7 +70,7 @@ func _apply_language() -> void:
 		var t := career.current_track()
 		var km := t.official_length_m * career.laps / 1000.0
 		sub_label.text = I18n.f("ROUND %d OF %d", [career.round_index() + 1, races])
-		headline.text = t.display_name
+		headline.text = I18n.t(t.display_name)
 		detail.text = "%s  ·  %.1f KM  ·  %s" % [I18n.f("%d LAPS", career.laps), km, I18n.f("YOU START P%d", career.grid().find(Career.PLAYER) + 1)]
 	sub_label.text += "  ·  " + I18n.t(RaceSettings.LEVEL_NAMES[career.level])
 	for r in rows:

@@ -95,7 +95,7 @@ The game is available in **English** and **Traditional Chinese (繁體中文)**.
 
 - Switch at any time with **F2** (also while paused), or with the `EN · 中文` button in the top-right corner of the menu.
 - The choice is saved to `user://settings.cfg`. On first launch the game follows the OS language.
-- All strings live in `scripts/autoload/i18n.gd`: the English text is the key and `ZH` holds the Chinese translation. Missing keys fall back to English.
+- All strings live in `scripts/autoload/i18n.gd`: the English text is the key and `ZH` holds the Chinese translation. Missing keys fall back to English. Circuit and place names are translated there too.
 
 ## Race settings and AI drivers
 
@@ -514,7 +514,7 @@ godot --headless res://tests/wheel_test.tscn   # simulated wheel: calibration wi
 godot --headless --fixed-fps 120 res://tests/engine_audio_check.tscn   # engine sound follows rpm, throttle and gear changes
 godot --headless res://tests/main_menu_check.tscn   # home menu navigation, video background
 godot --headless res://tests/menu_music_check.tscn   # menu music plays across the menus and stops at the race
-godot --headless res://tests/track_select_check.tscn   # track select with a gamepad: D-pad, stick, another device resting on an axis, after F3
+godot --headless res://tests/track_select_check.tscn   # track select with a gamepad: D-pad, stick, another device resting on an axis, after F3; Chinese circuit names
 godot --headless res://tests/menu_step_check.tscn   # left / right on tyres and race settings: one stick push or D-pad press is one step, holding a key keeps stepping
 godot --headless res://tests/track_model_check.tscn   # 3D circuit model: every track builds, signs not hiding the road, framing, loading fill
 godot --headless res://tests/touch_controls_check.tscn   # iPad touch layout: multi-touch steer + pedals, pause menu

@@ -109,7 +109,7 @@ func _update_text() -> void:
 		return
 	_update_title()
 	var online := director.settings.is_online()
-	info.text = "%s   ·   %s   ·   %s" % [director.track.def.display_name.to_upper(), I18n.f("%d LAPS", director.settings.laps),
+	info.text = "%s   ·   %s   ·   %s" % [I18n.t(director.track.def.display_name).to_upper(), I18n.f("%d LAPS", director.settings.laps),
 		I18n.t("ONLINE RACE" if online else RaceSettings.LEVEL_NAMES[director.settings.level])]
 	for i in buttons.size():
 		buttons[i].text = I18n.t(BUTTON_TEXTS[i])

@@ -88,7 +88,7 @@ func _refresh() -> void:
 ## 這組車款 / 輪胎 / 驅動方式在本賽道的最快圈，以及整條賽道紀錄。
 func _show_record(car: CarDefinition, tyre: TyreCompound) -> void:
 	var t := GameState.get_selected_track()
-	track_label.text = "%s · %s" % [t.display_name.to_upper(), t.country_code] if t else ""
+	track_label.text = "%s · %s" % [I18n.t(t.display_name).to_upper(), t.country_code] if t else ""
 	record_label.text = ""
 	if t == null:
 		return

@@ -92,7 +92,7 @@ func _update_text() -> void:
 	if _director == null:
 		return
 	_update_title()
-	_info.text = "%s   ·   %s" % [_director.track.def.display_name, I18n.f("%d LAPS", _director.settings.laps)]
+	_info.text = "%s   ·   %s" % [I18n.t(_director.track.def.display_name), I18n.f("%d LAPS", _director.settings.laps)]
 	for i in buttons.size():
 		buttons[i].text = I18n.t(BUTTON_TEXTS[i])
 

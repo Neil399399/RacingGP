@@ -6,6 +6,7 @@ extends Resource
 enum Style { PARK, CITY, DESERT }
 
 @export var id := ""
+## 原文賽道名與地名，也是翻譯的鍵：中文寫在 I18n.ZH，顯示時用 I18n.t()
 @export var display_name := ""
 @export var location := ""
 @export var country_code := ""

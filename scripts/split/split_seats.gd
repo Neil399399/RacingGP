@@ -260,7 +260,7 @@ func _refresh() -> void:
 		cards[i].player = players[i]
 		cards[i].refresh()
 	_title.text = I18n.t("PLAYERS")
-	_track.text = GameState.get_selected_track().display_name
+	_track.text = I18n.t(GameState.get_selected_track().display_name)
 	var laps := GameState.split_laps
 	_laps.text = I18n.f("%d LAPS", laps) if laps > 0 else I18n.t("UNLIMITED LAPS")
 	_lap_buttons[0].text = "◀ " + GamepadBindings.code_label("b%d" % JOY_BUTTON_LEFT_SHOULDER, InputSetup.last_joy_device)
