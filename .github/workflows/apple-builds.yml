@@ -62,9 +62,9 @@ jobs:
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE}"
           mkdir -p ~/godot && cd ~/godot
           # Since 4.8 the editor ships per architecture (no universal zip); this runner is Intel.
-          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_RELEASE}_macos.x86_64.zip"
+          curl -fsSL --retry 5 --retry-all-errors -o godot.zip "$base/Godot_v${GODOT_RELEASE}_macos.x86_64.zip"
           unzip -q godot.zip && rm godot.zip
-          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz"
+          curl -fsSL --retry 5 --retry-all-errors -o templates.tpz "$base/Godot_v${GODOT_RELEASE}_export_templates.tpz"
           tdir="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tdir"
           unzip -q -j templates.tpz templates/macos.zip templates/ios.zip templates/version.txt -d "$tdir"
