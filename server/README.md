@@ -6,12 +6,19 @@ their packets on, so a race over the internet needs only a five-letter room code
 
 Races on the same network do not use it.
 
-## Deploying it
+## The running copy
+
+The game uses `wss://racinggp.neil399399.workers.dev` (`racinggp/online/relay_url` in `project.godot`). Cloudflare builds it from this
+repository: Workers & Pages → racinggp → Settings → Build, with **Root directory** set to `server`. A push to `master`
+deploys it again, which can end races in progress.
+
+## Deploying your own
 
 You need a free Cloudflare account; no credit card.
 
 **In the browser:** open the link below, sign in, connect GitHub when asked and press the create / deploy button.
-Cloudflare copies this folder to a new repository in your GitHub account and deploys from there.
+Cloudflare copies this folder to a new repository in your GitHub account and deploys from there. If the Worker's page
+then shows workers.dev as disabled, enable it under Domains.
 
 <https://deploy.workers.cloudflare.com/?url=https://github.com/Neil399399/RacingGP/tree/master/server>
 
@@ -24,12 +31,12 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-Both end with an address such as `https://racinggp-relay.<your-name>.workers.dev`. Opening it shows "RacingGP relay".
+Both end with an address such as `https://racinggp.<your-name>.workers.dev`. Opening it shows "RacingGP relay".
 Put it in `project.godot`, with `wss://` instead of `https://`:
 
 ```ini
 [racinggp]
-online/relay_url="wss://racinggp-relay.<your-name>.workers.dev"
+online/relay_url="wss://racinggp.<your-name>.workers.dev"
 ```
 
 While this is empty, the game only offers races on the same network.

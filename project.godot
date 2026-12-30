@@ -48,7 +48,7 @@ common/physics_interpolation=true
 
 [racinggp]
 
-online/relay_url=""
+online/relay_url="wss://racinggp.neil399399.workers.dev"
 
 [rendering]
 

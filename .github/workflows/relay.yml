@@ -1,6 +1,7 @@
 name: Online relay
 
 # Three real games race each other through the relay server (server/), run locally with wrangler.
+# A manual run can use the deployed relay instead, to see that it works over the real internet.
 # checks.yml already covers races on the same network.
 
 on:
@@ -12,6 +13,11 @@ on:
       - "tests/online_*"
       - .github/workflows/relay.yml
   workflow_dispatch:
+    inputs:
+      server:
+        description: "Race through this running relay (wss://...) instead of a local one"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -54,6 +60,7 @@ jobs:
         run: '"$GODOT" --headless --import'
 
       - name: Start the relay
+        if: ${{ !inputs.server }}
         working-directory: server
         run: |
           npm ci
@@ -61,8 +68,10 @@ jobs:
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8787/
 
       - name: Race through it
-        run: '"$GODOT" --headless res://tests/online_check.tscn -- ws://localhost:8787'
+        env:
+          SERVER: ${{ inputs.server || 'ws://localhost:8787' }}
+        run: '"$GODOT" --headless res://tests/online_check.tscn -- "$SERVER"'
 
       - name: Relay log
-        if: failure()
+        if: ${{ failure() && !inputs.server }}
         run: cat "$RUNNER_TEMP/relay.log"
