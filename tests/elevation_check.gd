@@ -12,9 +12,6 @@ const MAX_EDGE_GRADE := 0.35
 ## 路邊量到哪裡（離路面邊緣多遠，公尺），以及取樣間距
 const EDGE_INSET := 0.5
 const EDGE_STEP := 2.0
-## 街道賽的牆貼著路：彎心半徑比牆到中心線的距離還小時，內側的牆會往回折，露出牆頭擋在路緣上。
-## 這些賽道還有這種彎，修好（convert_f1_circuits.py 的 ROUNDED）就從這裡拿掉
-const FOLDED_WALLS := ["mc-1929", "sg-2008", "us-2022", "us-2023", "sa-2021", "es-2026"]
 
 
 func _run() -> void:
@@ -29,7 +26,7 @@ func _run() -> void:
 		await physics_frames(2)
 		_measure(track, def)
 		_measure_edges(track.geometry, def)
-		if def.style == TrackDefinition.Style.CITY and def.id not in FOLDED_WALLS:
+		if def.style == TrackDefinition.Style.CITY:
 			_measure_walls(track.geometry, def)
 		track.queue_free()
 		await frames()
@@ -95,7 +92,8 @@ func _measure_edges(geometry: TrackGeometry, def: TrackDefinition) -> void:
 	expect(worst <= MAX_EDGE_GRADE, "%-8s 路邊最大坡度 %.0f%%（進度 %.0f m）" % [def.id, worst * 100.0, worst_at])
 
 
-## 沿左右護牆走一圈，每一小段都要往行駛方向前進。
+## 沿左右護牆走一圈，每一小段都要往行駛方向前進。街道賽的牆貼著路：彎心半徑比牆到中心線的距離還小時，
+## 內側的牆會往回折，露出牆頭擋在路緣上（修法：convert_f1_circuits.py 的 ROUNDED）。
 func _measure_walls(geometry: TrackGeometry, def: TrackDefinition) -> void:
 	var folded: Array[int] = []
 	var n := int(geometry.length)
