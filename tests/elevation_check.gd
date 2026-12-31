@@ -1,5 +1,6 @@
 extends Check
-## 檢查每條賽道的高低起伏：有高度資料、地形不會凸出路面 / 緩衝區、路面可被射線打到、坡度合理。
+## 檢查每條賽道的高低起伏：有高度資料、地形不會凸出路面 / 緩衝區、路面可被射線打到、坡度合理，
+## 街道賽的急彎內側不會折過頭。
 ## 用法：godot --headless res://tests/elevation_check.tscn [-- 賽道 id ...]
 ## 通過條件：elevation 不是空的、沒有地形凸出、射線全部命中、中心線坡度不超過 MAX_GRADE、路邊坡度不超過 MAX_EDGE_GRADE。
 
@@ -11,6 +12,9 @@ const MAX_EDGE_GRADE := 0.35
 ## 路邊量到哪裡（離路面邊緣多遠，公尺），以及取樣間距
 const EDGE_INSET := 0.5
 const EDGE_STEP := 2.0
+## 街道賽的牆貼著路：彎心半徑比牆到中心線的距離還小時，內側的牆會往回折，露出牆頭擋在路緣上。
+## 這些賽道還有這種彎，修好（convert_f1_circuits.py 的 ROUNDED）就從這裡拿掉
+const FOLDED_WALLS := ["mc-1929", "sg-2008", "us-2022", "us-2023", "sa-2021", "es-2026"]
 
 
 func _run() -> void:
@@ -25,6 +29,8 @@ func _run() -> void:
 		await physics_frames(2)
 		_measure(track, def)
 		_measure_edges(track.geometry, def)
+		if def.style == TrackDefinition.Style.CITY and def.id not in FOLDED_WALLS:
+			_measure_walls(track.geometry, def)
 		track.queue_free()
 		await frames()
 
@@ -87,3 +93,18 @@ func _measure_edges(geometry: TrackGeometry, def: TrackDefinition) -> void:
 				worst = grade
 				worst_at = from
 	expect(worst <= MAX_EDGE_GRADE, "%-8s 路邊最大坡度 %.0f%%（進度 %.0f m）" % [def.id, worst * 100.0, worst_at])
+
+
+## 沿左右護牆走一圈，每一小段都要往行駛方向前進。
+func _measure_walls(geometry: TrackGeometry, def: TrackDefinition) -> void:
+	var folded: Array[int] = []
+	var n := int(geometry.length)
+	for side: float in [-1.0, 1.0]:
+		for i in n:
+			var from := geometry.length * i / n
+			var a := geometry.frame_at(from)
+			var b := geometry.frame_at(from + EDGE_STEP)
+			var d: Vector3 = (b[0] + b[2] * side * geometry.wall_offset) - (a[0] + a[2] * side * geometry.wall_offset)
+			if d.dot(a[1]) <= 0.0:
+				folded.append(int(from))
+	expect(folded.is_empty(), "%-8s 護牆沒有往回折（折回的進度：%s）" % [def.id, folded])
