@@ -1,9 +1,10 @@
 class_name MainMenu
 extends Control
-## 首頁選單：影片背景 + 開始比賽 / 生涯 / 分割畫面 / 連線 / 控制器 / 音量 / 語言 / 離開遊戲。
+## 首頁選單：影片背景 + 開始比賽 / 生涯 / 分割畫面 / 連線 / 排行榜 / 控制器 / 音量 / 語言 / 離開遊戲。
 ## 滑鼠、觸控、鍵盤 ↑↓ + Enter、手把十字鍵 + A 都能操作。
 
 const TRACK_SELECT_SCENE := "res://scenes/menu/track_select.tscn"
+const LEADERBOARD_SCENE := "res://scenes/menu/leaderboard.tscn"
 
 ## [id, 英文文字（I18n 鍵）, 鍵盤快捷鍵提示]
 const ITEMS := [
@@ -11,6 +12,7 @@ const ITEMS := [
 	[&"career", "CAREER", ""],
 	[&"split", "SPLIT SCREEN (TEST)", ""],
 	[&"online", "ONLINE RACE (TEST)", ""],
+	[&"leaderboard", "ONLINE LEADERBOARD", ""],
 	[&"controllers", "CONTROLLERS", "F3"],
 	[&"volume", "VOLUME", ""],
 	[&"language", "中文 / EN", "F2"],
@@ -106,6 +108,8 @@ func _on_pressed(id: StringName) -> void:
 		&"online":
 			GameState.split_screen = false
 			get_tree().change_scene_to_file(Online.LOBBY_SCENE)
+		&"leaderboard":
+			get_tree().change_scene_to_file(LEADERBOARD_SCENE)
 		&"controllers":
 			InputSetup.open_controller_setup()
 		&"volume":

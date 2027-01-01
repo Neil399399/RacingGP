@@ -39,6 +39,8 @@ var wheel_screen: HudWheelScreen   ## 方向盤螢幕；車模沒有螢幕時為
 
 var _center_time := 0.0
 var _toast_time := 0.0
+## 等目前的提示結束後再顯示
+var _next_toast := ""
 var _fps_accum := 0.0
 var _hud_visible_before_pause := true
 
@@ -211,6 +213,7 @@ func bind(p_car: CarController, p_timer: LapTimer, p_camera: RaceCamera) -> void
 	_setup_wheel_screen()
 	timer.lap_completed.connect(_on_lap_completed)
 	timer.record_broken.connect(_on_record_broken)
+	Leaderboard.ranked.connect(_on_ranked)
 
 
 ## 有名次的比賽：計時卡顯示圈數 / 名次、地圖標出對手、顯示名次表。
@@ -342,6 +345,9 @@ func _process(delta: float) -> void:
 		_toast_time -= delta
 		if _toast_time <= 0.0:
 			toast_panel.visible = false
+	elif _next_toast != "":
+		toast(_next_toast, 3.0)
+		_next_toast = ""
 
 
 func _on_lap_completed(lap_time: float, is_best: bool, valid: bool) -> void:
@@ -361,3 +367,8 @@ func _on_record_broken(lap_time: float, previous: float, is_track_record: bool) 
 		toast(I18n.f("Record saved · %.3f s faster than %s", [previous - lap_time, UiStyle.fmt_time(previous)]))
 	else:
 		toast(I18n.t("Record saved"))
+
+
+func _on_ranked(track_id: String, place: int, total: int) -> void:
+	if track_id == timer.record_track_id:
+		_next_toast = I18n.f("Online leaderboard: P%d of %d", [place, total])

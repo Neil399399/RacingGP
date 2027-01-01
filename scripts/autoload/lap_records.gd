@@ -121,17 +121,23 @@ func clear(track_id := "") -> void:
 static func describe(rec: Dictionary) -> String:
 	if rec.is_empty():
 		return ""
-	var car_name: String = rec.get("car", "")
-	var tyre_letter: String = String(rec.get("tyre", "")).left(1).to_upper()
+	var names := part_names(rec.get("car", ""), rec.get("tyre", ""))
+	return "%s · %s · %s" % [names[0], names[1], String(rec.get("drivetrain", "")).to_upper()]
+
+
+## [car name, tyre letter] for ids. Ids the garage does not know stay readable.
+static func part_names(car_id: String, tyre_id: String) -> PackedStringArray:
+	var car_name := car_id
+	var tyre_letter := tyre_id.left(1).to_upper()
 	var garage := GameState.get_garage()
 	if garage:
 		for c in garage.cars:
-			if c.id == car_name:
+			if c.id == car_id:
 				car_name = c.display_name
 		for t in garage.tyres:
-			if t.id == rec.get("tyre", ""):
+			if t.id == tyre_id:
 				tyre_letter = t.letter
-	return "%s · %s · %s" % [car_name, tyre_letter, String(rec.get("drivetrain", "")).to_upper()]
+	return PackedStringArray([car_name, tyre_letter])
 
 
 func _config() -> ConfigFile:
