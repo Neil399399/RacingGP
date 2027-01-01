@@ -58,8 +58,32 @@ func _run() -> void:
 	await _until_synced()
 	expect(_server.requests == before, "nothing is sent twice")
 
+	await _check_track_select(track)
 	await _check_page(track)
 	await _check_hud(track)
+
+
+func _check_track_select(track: TrackDefinition) -> void:
+	get_tree().change_scene_to_file("res://scenes/menu/track_select.tscn")
+	await wait(0.2)
+	var page := get_tree().current_scene
+	await _online_time_shown(page, track)
+	var text: String = page.online_label.text
+	expect(page.online_label.visible and "1:27.000" in text and "NEIL" in text, "track select shows the fastest lap online and who drove it (%s)" % text.c_escape())
+	await _press(&"ui_down")
+	await _online_time_shown(page, GameState.get_catalog().tracks[1])
+	expect(page.online_label.text.ends_with(I18n.t("NO RECORD YET")), "and says so when nobody has driven the circuit")
+	Leaderboard.url = "http://127.0.0.1:9"
+	await _press(&"ui_down")
+	await wait(1.0)
+	expect(not page.online_label.visible, "without a connection it shows nothing")
+	Leaderboard.url = _address()
+	GameState.selected_track = track
+
+
+func _online_time_shown(page: Node, track: TrackDefinition) -> void:
+	while not page._boards.has(track):
+		await frames()
 
 
 func _check_hud(track: TrackDefinition) -> void:

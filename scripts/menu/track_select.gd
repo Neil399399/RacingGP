@@ -15,6 +15,14 @@ var _tracks: Array[TrackDefinition] = []
 var back_button: Button
 var lang_button: Button
 var controllers_button: Button
+## 線上最快圈：時間、車手、車款
+var online_label: Label
+
+## 在清單上快速移動時，停下來才讀取
+const FETCH_DELAY := 0.25
+## 這次開頁讀過的線上排名：TrackDefinition -> Leaderboard.fetch()
+var _boards := {}
+var _shown: TrackDefinition
 
 
 func _ready() -> void:
@@ -99,6 +107,8 @@ func _style_static() -> void:
 	info_label.add_theme_font_override(&"font", UiStyle.mono_wide())
 	info_label.add_theme_font_size_override(&"font_size", 15)
 	info_label.add_theme_color_override(&"font_color", UiStyle.TEXT_DIM)
+	online_label = UiStyle.label("", UiStyle.mono_wide(), 15, UiStyle.ACCENT)
+	info_label.add_sibling(online_label)
 	var hint := $Margin/VBox/Hint as Label
 	hint.add_theme_font_override(&"font", UiStyle.mono_wide())
 	hint.add_theme_font_size_override(&"font_size", 13)
@@ -145,6 +155,37 @@ func _show(i: int) -> void:
 		lines.append(I18n.f("FASTEST LAP  %s", UiStyle.fmt_time(rec.time)))
 		lines.append("  %s" % LapRecords.describe(rec))
 	info_label.text = "\n".join(lines)
+	_show_online(t)
+
+
+func _show_online(t: TrackDefinition) -> void:
+	var moved := _shown != t
+	_shown = t
+	_refresh_online()
+	if not moved or _boards.has(t) or not Leaderboard.is_available():
+		return
+	await get_tree().create_timer(FETCH_DELAY).timeout
+	if _shown != t:
+		return
+	_boards[t] = await Leaderboard.fetch(t)
+	_refresh_online()
+	if _boards[t].is_empty():
+		_boards.erase(t)  # 沒連上，下次選到再試
+
+
+## 沒連上就不顯示，選賽道不受影響。
+func _refresh_online() -> void:
+	online_label.visible = Leaderboard.is_available() and _boards.get(_shown) != {}
+	if not _boards.has(_shown):
+		online_label.text = I18n.f("ONLINE FASTEST LAP  %s", I18n.t("LOADING"))
+		return
+	var top: Array = _boards[_shown].get("top", [])
+	if top.is_empty():
+		online_label.text = I18n.f("ONLINE FASTEST LAP  %s", I18n.t("NO RECORD YET"))
+		return
+	var best: Dictionary = top[0]
+	var setup := LapRecords.describe({"car": best.car, "tyre": best.tyre, "drivetrain": best.drive})
+	online_label.text = "%s\n  %s\n  %s" % [I18n.f("ONLINE FASTEST LAP  %s", UiStyle.fmt_time(best.time)), PlayerName.clean(best.name), setup]
 
 
 func _start() -> void:

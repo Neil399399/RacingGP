@@ -154,7 +154,7 @@ Home menu → **Online race (test)** lets 2 to 4 players race each other over th
 
 Home menu → **Online leaderboard** ranks the fastest lap of every driver on each circuit, and shows your own place.
 
-- **Joining is your choice.** Until you enter a driver name and press **Join the leaderboard**, nothing is sent. After that your [lap records](#lap-records) are sent by themselves, including earlier ones, and ones set without a connection follow later. The race shows your place after a new record.
+- **Joining is your choice.** Until you enter a driver name and press **Join the leaderboard**, none of your times are sent. After that your [lap records](#lap-records) are sent by themselves, including earlier ones, and ones set without a connection follow later. The race shows your place after a new record.
 - **What others see:** your driver name, lap time, car, tyre and drivetrain. Names are not unique.
 - **Leaving** removes your times from the server. The records on your device stay.
 - **Fair comparison:** laps from before a change to the cars' performance (`CAR_REVISION`) or to a circuit's start line (`start_revision`) are on a separate board and are not shown. The server only rejects impossible data; it cannot tell whether a time was really driven.
@@ -364,7 +364,7 @@ Your fastest valid lap on every circuit is saved between sessions in `user://lap
 car + tyre + drivetrain combination, so a soft-tyre lap does not hide your hard-tyre best, and the
 fastest of those is the circuit's track record.
 
-- Track select shows the circuit's track record and the setup it was set with.
+- Track select shows the circuit's track record and the setup it was set with, and below it the fastest lap on the [online leaderboard](#online-leaderboard) with the driver's name.
 - Pre-race setup shows your best for the chosen car / tyre / drivetrain, and the track record if another setup holds it.
 - In the HUD, PB is the saved record for this setup and RECORD the track record. The delta bar races against your saved record lap from the first lap, and purple sectors mean a sector faster than your record.
 - Switching RWD / AWD during a race voids the current lap. Later laps count for the new combination, and PB, purple sectors and the delta switch to its record.

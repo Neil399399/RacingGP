@@ -297,6 +297,7 @@ const ZH := {
 	# Lap records (menus)
 	"FASTEST LAP  NO RECORD YET": "最快圈  尚無紀錄",
 	"FASTEST LAP  %s": "最快圈  %s",
+	"ONLINE FASTEST LAP  %s": "線上最快圈  %s",
 	"NO RECORD YET": "尚無紀錄",
 	"YOUR BEST (THIS SETUP)  %s": "此組合最快圈  %s",
 	"TRACK RECORD  %s  (%s)": "賽道紀錄  %s（%s）",
