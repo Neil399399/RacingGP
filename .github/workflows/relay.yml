@@ -1,7 +1,8 @@
-name: Online relay
+name: Online server
 
 # Three real games race each other through the relay server (server/), run locally with wrangler.
 # A manual run can use the deployed relay instead, to see that it works over the real internet.
+# The leaderboard on the same server is checked too, but never on the deployed one.
 # checks.yml already covers races on the same network.
 
 on:
@@ -10,6 +11,8 @@ on:
       - "server/**"
       - "scripts/online/**"
       - scripts/autoload/online.gd
+      - scripts/autoload/leaderboard.gd
+      - "tests/leaderboard_*"
       - "tests/online_*"
       - .github/workflows/relay.yml
   workflow_dispatch:
@@ -71,6 +74,15 @@ jobs:
         env:
           SERVER: ${{ inputs.server || 'ws://localhost:8787' }}
         run: '"$GODOT" --headless res://tests/online_check.tscn -- "$SERVER"'
+
+      - name: Leaderboard, from the game
+        if: ${{ !inputs.server }}
+        run: '"$GODOT" --headless res://tests/leaderboard_check.tscn -- http://localhost:8787'
+
+      # Last, because it ends by using up the changes allowed in a minute
+      - name: Leaderboard, server only
+        if: ${{ !inputs.server }}
+        run: node server/test_leaderboard.mjs
 
       - name: Relay log
         if: ${{ failure() && !inputs.server }}

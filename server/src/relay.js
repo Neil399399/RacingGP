@@ -4,12 +4,17 @@
 //   wss://…/host         opens a room; the server picks the code
 //   wss://…/join/CODE    joins it
 //
+// The same Worker keeps the online leaderboard, see leaderboard.js.
+//
 // One room = one Durable Object. It never looks inside the packets and stores nothing.
 // Binary frames: 4 bytes little-endian player number, then the packet.
 //   from a player: who to send it to (0 = everyone, -n = everyone except n)
 //   to a player:   who sent it
 // Text frames to a player: JSON, see tell(). A player sends "ping" now and then to show it is alive.
 import { DurableObject } from "cloudflare:workers";
+import { leaderboard } from "./leaderboard.js";
+
+export { Leaderboard } from "./leaderboard.js";
 
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no I, L, O, 0, 1
 const CODE_LENGTH = 5;
@@ -26,7 +31,7 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname.toUpperCase().split("/").filter(Boolean);
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
-      return new Response("RacingGP relay\n");
+      return (await leaderboard(request, env)) ?? new Response("RacingGP relay\n");
     }
     if (path[0] === "HOST") {
       for (let attempt = 0; attempt < 5; attempt++) {

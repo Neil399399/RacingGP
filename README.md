@@ -14,6 +14,7 @@ Goals: high frame rate, low input latency, and no stutter when entering the trac
 - **Career mode:** a championship of 8 or 22 races against the same rivals, with F1 points
 - **Split screen (test version):** 2 to 4 players on one device, one gamepad each
 - **Online race (test version):** 2 to 4 players over the internet or the same network, each on their own device
+- **Online leaderboard:** compare your fastest lap on every circuit with other players
 - **24 real circuits** of the 2026 calendar at real scale, with elevation and banking, plus a test circuit
 - **Five 2026 cars** with pace gaps modelled on the real season, and three tyre compounds with temperature and wear, in RWD or AWD
 - **Crash damage:** broken wings and suspension make the car handle worse until you reset it
@@ -48,7 +49,7 @@ The builds are not signed by a paid developer account, so Windows and macOS show
 
 ## Home menu and background video
 
-The game opens on a home menu (start race, career, split screen, online race, controllers, volume, language, quit). Its background is a looping video:
+The game opens on a home menu (start race, career, split screen, online race, online leaderboard, controllers, volume, language, quit). Its background is a looping video:
 put an **Ogg Theora** file at `assets/video/menu_background.ogv` and it is picked up automatically, no code
 changes needed. Until that file exists, the menu crossfades between in-game stills from `assets/menu/`.
 
@@ -148,6 +149,16 @@ Home menu → **Online race (test)** lets 2 to 4 players race each other over th
 - **Not there yet:** car contact, AI cars, and a list of open rooms.
 - **If joining by IP address fails:** check that both devices are on the same network (not a guest Wi-Fi), that the firewall on the host allows RacingGP (UDP port 24565), and on iPad that Settings → Privacy & Security → Local Network is on for RacingGP. All players need the same version of the game.
 - **How it works:** each device simulates only its own car and sends its position 30 times a second (20 through the relay) (`scripts/online/`). The others work out where the car is now from the last packet. Laps, penalties and finishing times come from the device that drives the car, so every screen shows the same result. All network calls are in `scripts/autoload/online.gd`; raise `PROTOCOL` there when a message changes.
+
+## Online leaderboard
+
+Home menu → **Online leaderboard** ranks the fastest lap of every driver on each circuit, and shows your own place.
+
+- **Joining is your choice.** Until you enter a driver name and press **Join the leaderboard**, none of your times are sent. After that your [lap records](#lap-records) are sent by themselves, including earlier ones, and ones set without a connection follow later. The race shows your place after a new record.
+- **What others see:** your driver name, lap time, car, tyre and drivetrain. Names are not unique.
+- **Leaving** removes your times from the server. The records on your device stay.
+- **Fair comparison:** laps from before a change to the cars' performance (`CAR_REVISION`) or to a circuit's start line (`start_revision`) are on a separate board and are not shown. The server only rejects impossible data; it cannot tell whether a time was really driven.
+- **How it works:** `scripts/autoload/leaderboard.gd` talks to the same small server as online races, see [server/README.md](server/README.md).
 
 ## Cars & tyres
 
@@ -353,7 +364,7 @@ Your fastest valid lap on every circuit is saved between sessions in `user://lap
 car + tyre + drivetrain combination, so a soft-tyre lap does not hide your hard-tyre best, and the
 fastest of those is the circuit's track record.
 
-- Track select shows the circuit's track record and the setup it was set with.
+- Track select shows the circuit's track record and the setup it was set with, and below it the fastest lap on the [online leaderboard](#online-leaderboard) with the driver's name.
 - Pre-race setup shows your best for the chosen car / tyre / drivetrain, and the track record if another setup holds it.
 - In the HUD, PB is the saved record for this setup and RECORD the track record. The delta bar races against your saved record lap from the first lap, and purple sectors mean a sector faster than your record.
 - Switching RWD / AWD during a race voids the current lap. Later laps count for the new combination, and PB, purple sectors and the delta switch to its record.
@@ -384,7 +395,7 @@ The home menu shows your total play time. It counts while the game is open and i
 ## Project layout
 
 ```
-scenes/      menu/main_menu.tscn (entry), menu/track_select.tscn, menu/car_select.tscn, menu/race_setup.tscn, menu/career_setup.tscn, menu/career_hub.tscn, loading.tscn, race.tscn, car/f1_car.tscn, track/track.tscn
+scenes/      menu/main_menu.tscn (entry), menu/track_select.tscn, menu/car_select.tscn, menu/race_setup.tscn, menu/career_setup.tscn, menu/career_hub.tscn, menu/leaderboard.tscn, loading.tscn, race.tscn, car/f1_car.tscn, track/track.tscn
 scripts/
   autoload/  graphics.gd      graphics quality levels
              input_setup.gd   InputMap registration, deadzones, active device detection
@@ -393,6 +404,7 @@ scripts/
              volume.gd        game volume (Master bus), saved
              play_time.gd     total time played, saved
              lap_records.gd   saved fastest laps per circuit and car / tyre / drivetrain
+             leaderboard.gd   sends your records to the online leaderboard and reads the rankings
              menu_music.gd    music from the home menu until the race starts (built-in or player-supplied)
   career/    career.gd        a championship season: calendar, rivals, results, points, saving
   core/      loading.gd       threaded loading + material / particle warmup

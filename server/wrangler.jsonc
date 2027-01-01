@@ -1,10 +1,16 @@
 {
-  // 連線比賽的轉送伺服器，部署方式見 server/README.md
+  // 連線比賽的轉送伺服器和線上排行榜，部署方式見 server/README.md
   "name": "racinggp",
   // 遊戲連的就是 workers.dev 的網址，每次部署都要開著
   "workers_dev": true,
   "main": "src/relay.js",
   "compatibility_date": "2026-12-01",
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "durable_objects": { "bindings": [
+    { "name": "ROOMS", "class_name": "Room" },
+    { "name": "LEADERBOARD", "class_name": "Leaderboard" }
+  ] },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["Leaderboard"] }
+  ]
 }

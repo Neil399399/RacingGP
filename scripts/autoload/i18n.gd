@@ -96,6 +96,24 @@ const ZH := {
 	"The host has a different version of the game.": "主機的遊戲版本不同。",
 	"A race is in progress. Try again when it is over.": "房間正在比賽，等比完再加入。",
 	"The room is full.": "房間滿了。",
+	# Online leaderboard
+	"ONLINE LEADERBOARD": "線上排行榜",
+	"%d DRIVERS": "%d 位車手",
+	"LOADING": "載入中",
+	"No lap times on this circuit yet.": "這條賽道還沒有人上榜。",
+	"JOIN THE LEADERBOARD": "加入排行榜",
+	"LEAVE AND REMOVE MY TIMES": "退出並刪除我的成績",
+	"Enter a driver name first.": "請先填車手名稱。",
+	"Your latest lap times are not online yet. They are sent the next time there is a connection.": "最新的成績還沒傳上去，下次連上網路時會自動補傳。",
+	"Your records are sent automatically. The fastest lap of each driver counts.": "破紀錄時會自動上傳，每位車手以最快的一圈排名。",
+	"Joining sends your driver name, lap times and car setup to the game's server, where every player can see them.":
+		"加入後，你的車手名稱、單圈成績和車輛設定會傳到遊戲伺服器，所有玩家都看得到。",
+	"↑↓ CIRCUIT · ←→ LIST / BUTTONS · ENTER / A CONFIRM · ESC / B BACK · F2 LANGUAGE": "↑↓ 選賽道 · ←→ 清單 / 按鈕 · ENTER / A 確認 · ESC / B 返回 · F2 語言",
+	"Online leaderboard: P%d of %d": "線上排行榜：第 %d 名（共 %d 位車手）",
+	"DRIVE": "驅動",
+	"TYRE": "輪胎",
+	"GAP": "差距",
+	"LAP TIME": "單圈時間",
 	# Career
 	"CAREER": "生涯模式",
 	"NEW SEASON": "開新賽季",
@@ -279,6 +297,7 @@ const ZH := {
 	# Lap records (menus)
 	"FASTEST LAP  NO RECORD YET": "最快圈  尚無紀錄",
 	"FASTEST LAP  %s": "最快圈  %s",
+	"ONLINE FASTEST LAP  %s": "線上最快圈  %s",
 	"NO RECORD YET": "尚無紀錄",
 	"YOUR BEST (THIS SETUP)  %s": "此組合最快圈  %s",
 	"TRACK RECORD  %s  (%s)": "賽道紀錄  %s（%s）",
